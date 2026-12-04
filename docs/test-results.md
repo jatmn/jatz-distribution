@@ -2,6 +2,15 @@
 
 The latest test result for each area of the mod. When you test an area again, replace its entry rather than adding another; superseded rounds stay in git history. Screenshots and reports from before November 3, 2026 are kept in the private `jatz-distribution-archive` repository.
 
+## Depot settings sections and road network monitor (December 4, 2026)
+
+Issue #148 on `feat/depot-settings-sections` (PR #150), based on `342a4aa`. Lua 5.2.4 harness on Linux (`tools/test_mod_setup.py`, `tools/test_emulate_ups.py`, `tools/test_releases.py`, `tools/test_portal_page.py`, `luacheck`, `stylua`, `ruff`); Factorio 2.1.26 headless suite verified via Pullfrog on PR #150 (`412ddba`) in both the base game and Space Age.
+
+- `tests/lua/control-events.lua` verifies the Concept C `inside_shallow_frame` / `subheader_frame` / `repeated_subheader_frame` section ordering and empty-section omission across all eight depot types plus the Mining Drones depot, legacy untagged panel rebuilds on `refresh()`, and strict Factorio 2.1 `LuaStyle` spacing validation on GUI elements.
+- Road network monitor regressions verify that `connect()` includes storage depots in both `supply` and `providers` readings, that switching readings updates both the combinator output and the live `Output signals` grid immediately (confirming buffer-only signals drop from the grid), and that virtual signals (`virtual-signal/<name>` sprites and `prototypes.virtual_signal` tooltips) and omitted-type item signals render cleanly.
+- All 16 `tools/test_mod_setup.py` tests, 7 `tools/test_emulate_ups.py` tests, 14 `tools/test_releases.py` tests, 7 `tools/test_portal_page.py` tests, and locale rich-text/placeholder checks passed. Engine-free UPS emulation (`tools/emulate_ups.py --base origin/main`, preset `standard`) measured +0.0% across all metrics; no local Factorio binary was available on this host to run `tools/benchmark_ups.py --factorio`.
+- **Still needed:** graphical-client visual check of all sectioned depot settings panels, the refreshed Road network monitor window, and updated tooltips.
+
 ## Depot circuit outputs (December 4, 2026)
 
 Issue #152 on `fix/depot-circuit-outputs`, based on `843eba9`. Factorio 2.1.25 (build 88022) headless on Linux, with Lua 5.2.4 for the harness.
@@ -19,14 +28,13 @@ Issue #138 on `queue/depot-138`, based on `fa6e8ec`. Factorio 2.1.25 (build 8802
 - The control event harness reproduced leading zeros on Enter and after a pause before the fix. Both checks now pass. The harness also verifies that the field preserves text during typing, keeps an empty zero-quantity field blank, and displays capacity limits.
 - The packaged mod passed `tools/test_mod.py` with the base game and Space Age. The `drop-freighters` scenario supplies GUI input to the production handlers and confirms `0000` becomes `0` in the real numeric textfield on both item depot panels. The scenario failed when the original request GUI was substituted.
 
-## Freighter network window: automated checks passed (November 17, 2026)
+## Freighter network window: automated checks passed (December 4, 2026)
 
-PR #119 at `f66fbba` plus its surface-selection repair; Factorio 2.1.25 (build 88022) headless on Linux, Lua 5.2.4.
+PR #150 on `feat/depot-settings-sections`, based on `342a4aa` (`LAYOUT = 10`). Lua 5.2.4 harness on Linux (`tools/test_mod_setup.py`, `tools/test_emulate_ups.py`); Factorio 2.1.26 headless suite (base game and Space Age, including `scenarios/network`) verified via Pullfrog on PR #150 (`412ddba`).
 
-- The window opens on the viewed surface. Rebuilds after travelling keep its selected surface or explicit All surfaces choice. If a shared snapshot predates the viewed surface's first depot, the next snapshot selects it; explicitly choosing All surfaces cancels that initial choice.
-- Both new surface-selection regressions fail on the starting PR head and pass with the repair. `tools/test_mod_setup.py` passed all 16 tests, including the production GUI handlers and shared snapshot collection against a fake runtime. It covers configuration, layout, age-refresh and force-change rebuilds, pin lifecycle and the stale shared snapshot.
-- `tools/test_mod.py` passed with base and Space Age, including the extended `network` scenario's real GUI rebuilds, explicit All surfaces and remote-view checks. Its existing pin check proves event timing, not the pin's appearance or persistence in this scenario (the mod's separate Lua state closes the scenario's namesake frame).
-- **Still needed:** graphical confirmation of the pin's normal, toggled and hover states, alignment and spacing, that seven rows show with no scrollbar, and live multiplayer. Headless checks do not establish these results.
+- `tests/lua/control-events.lua` verifies the Concept C flush `inside_shallow_frame`, top `subheader_frame` toolbar (with item/fluid resource picker synced immediately on tab changes before the first snapshot), compact fleet and depot count chip strip (including Storage, Fuel, liquid, and optional Mining Drones chips), dark column header bar, localized resource names distinct from internal item names, `repeated_subheader_frame` footer, layout/age/force rebuilds, pin lifecycle, and strict Factorio 2.1 `LuaStyle` frame-spacing rejection (catching the `horizontal_spacing` on `frame` crash reported during owner testing).
+- Pullfrog ran `tools/test_mod.py` on Factorio 2.1.26 headless in both the base game and Space Age, passing the updated `scenarios/network` checks.
+- **Still needed:** graphical-client confirmation of the refreshed toolbar, compact depot chip strip, named resource column alignment, pin states, seven-row fit with no scrollbar, and live multiplayer. Headless checks do not establish visual layout.
 
 ## Z-key freighter drops: passed (November 16, 2026)
 

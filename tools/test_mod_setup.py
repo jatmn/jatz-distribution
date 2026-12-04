@@ -269,7 +269,14 @@ class LocaleTests(unittest.TestCase):
     def test_roads_and_request_panel_have_text(self):
         keys = locale_keys()
         for key in ('tile-name.jatz-road', 'tile-description.jatz-road', 'item-name.jatz-road',
-                    'jatz-gui.request-title'):
+                    'jatz-gui.request-title', 'jatz-gui.section-request', 'jatz-gui.section-fuel',
+                    'jatz-gui.section-rules', 'jatz-gui.section-network', 'jatz-gui.section-freighters',
+                    'jatz-gui.section-circuit', 'jatz-gui.monitor-output', 'jatz-gui.monitor-depots',
+                    'jatz-gui.monitor-status-no-road', 'jatz-gui.monitor-status-no-wire',
+                    'jatz-gui.monitor-status-red', 'jatz-gui.monitor-status-green',
+                    'jatz-gui.monitor-status-both', 'jatz-gui.monitor-output-empty',
+                    'jatz-gui.monitor-output-more', 'jatz-gui.monitor-signal-tooltip',
+                    'jatz-gui.monitor-signal-quality-tooltip'):
             self.assertIn(key, keys)
         # Every status the dispatcher can show (scripts/logistics.lua) has a line in the panel.
         source = (Path(__file__).resolve().parents[1] / 'scripts/logistics.lua').read_text()

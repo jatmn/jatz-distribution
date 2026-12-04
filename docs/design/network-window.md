@@ -33,13 +33,15 @@ An open window must never scan the whole network in one tick.
 
 ## Layout and force changes
 
+- The window (`LAYOUT = 10`) uses a flush `inside_shallow_frame` containing: a top `subheader_frame` toolbar (surface selector, filter drop-down, and item/fluid resource picker synced immediately on tab changes by `sync_picker`), a compact summary strip with `inside_deep_frame` chips for total/active freighters and every depot type (item depots with Storage, Fuel, liquid depots, and optional Mining Drones), tabbed Items/Fluids tables with a dark `inside_deep_frame` column header bar and named resource cells (icon + localized name), and a `repeated_subheader_frame` paging and snapshot-age footer.
 - The frame carries `tags.layout`, set to `LAYOUT`. Bump `LAYOUT` on any change to the window's element tree.
-- `rebuilt(player, frame)` reopens a window whose `tags.layout` differs. Both `show` and the age refresh call it before writing to elements, so a window saved by an earlier build is rebuilt instead of erroring.
+- `rebuilt(player, frame)` reopens a window whose `tags.layout` differs. Both `show`, `on_gui_selected_tab_changed` (before syncing the picker), and the age refresh call it before writing to elements, so a window saved by an earlier build is rebuilt instead of erroring.
 - A force change reopens the window at once, so no data of the previous force stays. A mod change discards every snapshot and reopens every window.
 
 ## Engine traps
 
 - A GUI child can't be named like a `LuaGuiElement` member: an item table named `items` failed in game.
+- Factorio 2.1 rejects `horizontal_spacing` and `vertical_spacing` on `frame` styles (`Expected Table or Flow or HorizontalFlow style type but was Frame`): use child margins (`right_margin` / `bottom_margin`) on frame containers instead. `tests/lua/control-events.lua` enforces this restriction in its fake GUI.
 - `on_lua_shortcut` can't be raised by script, so the check mod's `scenarios/network` calls the handler directly.
 
 ## Tests

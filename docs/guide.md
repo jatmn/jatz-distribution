@@ -201,7 +201,7 @@ With the Quality mod (it comes with Space Age), depots and freighters can be of 
 - **Better depots** have the game's bigger chests and tanks, a better Fuel depot's liquid tank included.
 - **Upgrading a depot** to another quality keeps everything: request, settings, freighters and what they are bringing. A request is still limited to what the depot holds.
 - Robots asked for freighters bring the quality of the ghost in your cursor. A depot replacing a lost freighter asks for one of the same quality.
-- A road network monitor reading **What request depots still need** gives each need the quality the request names (normal for **Any quality**).
+- A road network monitor reading **Unmet request demand** gives each need the quality the request names (normal for **Any quality**).
 
 ## Mining Drones
 
@@ -214,7 +214,7 @@ With [Mining Drones](https://mods.factorio.com/mod/Mining_Drones), [Mining Drone
 
 After **Freight system** research, the **Freighter network** button on the shortcut bar opens an overview of your freighters, depots and stock. Hover any icon or number for its exact amount, breakdown and meaning.
 
-- **At the top:** **Freighters** (parked and out) and **Active** (out on the road), then how many of each kind of depot you have, with Fuel and Mining Drones depots under **Support**.
+- **At the top:** the toolbar holds the surface selector, filter drop-down and resource picker. Below it, a compact summary strip shows **Freighters** (total and **Active** on the road) alongside count chips for each depot type (item depots with Storage, Fuel, liquid depots, and optional Mining Drones depots).
 - **Surface:** with Space Age, or with depots on more than one surface, a drop-down picks **All surfaces** or one. The window opens on the surface you're on or, in remote view, the planet or platform you're looking at; where you have no depots, on **All surfaces**. It keeps your choice across window rebuilds. If a shared snapshot hasn't counted that surface's first depot yet, it shows **All surfaces** until the next snapshot includes it. Choosing **All surfaces** keeps that choice. Stock on another planet isn't available to a request depot here.
 - **Pin:** the pin button beside × keeps the window open while you play: E, Esc and opening other windows no longer close it. Click it again to unpin. The shortcut and × close it either way, and it opens unpinned.
 - **Items** and **Fluids** tabs list one row per item or fluid. Under **Providers**, **Requesters** and **Buffers**, each row has the **Stock** held and a count (**Depots** or **Requests**). **Still needed** is what active request and buffer depots still lack, after what they hold and what is on its way.
@@ -251,17 +251,18 @@ Provider, request and buffer depots, item and liquid, also have an **Enable/disa
 
 ### Road network monitor
 
-To switch depots on what the road network holds or needs, build a **road network monitor** right beside a road, as you would a depot's loading zone, and wire it to the depots. Once a second it sends one reading of the depots on that road network, like a roboport. Open it to choose the reading:
+To switch depots on what the road network holds or needs, build a **road network monitor** right beside a road, as you would a depot's loading zone, and wire it to the depots. Once a second it sends one reading of the depots on that road network, like a roboport. Open it to choose the reading and inspect its road/wire status, enabled matching depot count, and live **Output signals**:
 
-- **What provider and buffer depots hold** (the default)
-- **What provider depots hold**
-- **What request depots hold**: fluid waiting in a liquid request depot's parked freighters (**Use freighter storage**) counts with its tank's.
-- **What request depots still need**
+- **All supply stock** (the default): what provider, storage and buffer depots hold (all stock freighters can fetch).
+- **Provider & storage stock**: what provider and storage depots hold, excluding buffer depots.
+- **Request depot stock**: what item and liquid request depots hold; fluid waiting in a liquid request depot's parked freighters (**Use freighter storage**) counts with its tank's.
+- **Unmet request demand**: what active request depots still need (requested amount minus stock on hand and inbound freighters).
 
 More about it:
 
 - Its road network is all the road joined to one of the four tiles beside it. A depot is on it when its loading zone is.
-- Storage inventory counts with provider stock. Freighters on the road and depots switched off by their circuit condition aren't counted.
+- Storage depots connect to the road network and count alongside provider depots in both supply readings. Freighters on the road and depots switched off by their circuit condition aren't counted.
+- Switching readings updates the monitor's combinator output and live signal preview immediately.
 - Use one monitor per reading, each on its own wire, so a condition reads one thing at a time.
 
 For example, wire a backup provider to a monitor and give it the condition *iron plate < 100*: it supplies only while the other providers on the road run low.

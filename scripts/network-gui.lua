@@ -12,23 +12,23 @@ local PREVIOUS, NEXT = "jatz_network_previous", "jatz_network_next"
 -- Seven single-line rows fit the window without scrolling at the default UI scale.
 local INTERVAL, PER_TICK, PAGE_SIZE = 300, 8, 7
 local ROLES = { "provider", "request", "buffer" }
-local CONTENT_WIDTH, ROW_WIDTH, SLOT_SIZE, ROLE_WIDTH, NEED_WIDTH = 760, 744, 48, 176, 120
+local CONTENT_WIDTH, ROW_WIDTH, CHIP_ICON_SIZE, ROLE_WIDTH, NEED_WIDTH = 760, 744, 20, 132, 92
 -- Each role spans a stock column and a depot-count column; every number has its own fixed,
 -- right-aligned column so values line up from row to row whatever their width.
-local RESOURCE_SIZE, HEADER_DEPOT_SIZE, STOCK_WIDTH, COUNT_WIDTH, GAP = 40, 32, 104, 64, 8
+local RESOURCE_COL_WIDTH, RESOURCE_SIZE, HEADER_DEPOT_SIZE, STOCK_WIDTH, COUNT_WIDTH, GAP = 176, 24, 18, 76, 48, 8
 -- Bumped whenever the window's element tree changes, so a window saved by an older build rebuilds.
-local LAYOUT = 9
+local LAYOUT = 10
 network_gui.shortcut = SHORTCUT
--- The depots in the crafting menu's order; any other (Mining Drones' mining depot) after them.
+-- Compact summary chip order: item depots (with storage), fuel, liquid depots, then optional mods.
 local KINDS = {
   "jatz-provider-depot",
   "jatz-request-depot",
   "jatz-buffer-depot",
+  "jatz-storage-depot",
+  "jatz-fuel-depot",
   "jatz-liquid-provider-depot",
   "jatz-liquid-request-depot",
   "jatz-liquid-buffer-depot",
-  "jatz-fuel-depot",
-  "jatz-storage-depot",
 }
 do
   local listed, others = {}, {}
@@ -215,6 +215,17 @@ local function rebuilt(player, frame)
   return false
 end
 
+local function sync_picker(inner)
+  local tabs = inner and inner[TABS]
+  local controls = inner and inner.controls
+  if not (tabs and controls and controls.jatz_network_item and controls.jatz_network_fluid) then
+    return
+  end
+  local kind = tabs.selected_tab_index == 2 and "fluid" or "item"
+  controls.jatz_network_item.visible = kind == "item"
+  controls.jatz_network_fluid.visible = kind == "fluid"
+end
+
 local function show(player, frame, counts)
   if rebuilt(player, frame) then
     return
@@ -261,15 +272,15 @@ local function show(player, frame, counts)
   fleet.total.caption = tostring(shown.freighters)
   freighters.on_road.count.caption = tostring(shown.active)
   local depots = overview.depot_summary.depots
-  local support = overview.support.depots
-  for index, name in ipairs(KINDS) do
-    local summary = (index >= 7 and support or depots)[name]
+  for _, name in ipairs(KINDS) do
+    local summary = depots[name]
     if summary then
       local total = shown.depots[name] or 0
       local count, caption = summary.count, tostring(total)
       if count.caption ~= caption then
         local tooltip = { "jatz-network.depot-tooltip", prototypes.entity[name].localised_name, total }
         count.caption, count.tooltip = caption, tooltip
+        count.style.font_color = total > 0 and { 0.95, 0.95, 0.95 } or { 0.55, 0.55, 0.55 }
         summary.tooltip, summary.icon.tooltip = tooltip, tooltip
       end
     end
@@ -278,6 +289,7 @@ local function show(player, frame, counts)
   local paging, tabs = inner.paging, inner[TABS]
   paging.snapshot.caption = { "jatz-network.snapshot", math.floor((game.tick - counts.tick) / 60) }
   local kind = tabs.selected_tab_index == 2 and "fluid" or "item"
+  sync_picker(inner)
   local content = tabs[kind .. "_content"]
   local rows = {}
   local totals = { item = 0, fluid = 0 }
@@ -323,9 +335,11 @@ local function show(player, frame, counts)
     if item then
       local row = group.cells
       local prototype = prototypes[item.type][item.name]
-      local resource = row.resource_icon
-      resource.sprite = item.type .. "/" .. item.name
-      resource.tooltip = { "", prototype.localised_name, "\n", { "jatz-network.resource-tooltip" } }
+      local cell = row.resource_cell
+      local resource, name_label = cell.resource_icon, cell.resource_name
+      local resource_tip = { "", prototype.localised_name or item.name, "\n", { "jatz-network.resource-tooltip" } }
+      resource.sprite, resource.tooltip = item.type .. "/" .. item.name, resource_tip
+      name_label.caption, name_label.tooltip = prototype.localised_name or item.name, resource_tip
       for _, role in ipairs(ROLES) do
         local r = item[role]
         local stock = row[role .. "_stock"]
@@ -437,15 +451,22 @@ function network_gui.open(player)
   local inner = frame.add({
     type = "frame",
     name = "inner",
-    style = "inside_shallow_frame_with_padding",
+    style = "inside_shallow_frame",
     direction = "vertical",
   })
 
-  local controls = inner.add({ type = "flow", name = "controls", direction = "horizontal" })
+  local controls = inner.add({
+    type = "frame",
+    name = "controls",
+    style = "subheader_frame",
+    direction = "horizontal",
+  })
+  controls.style.horizontally_stretchable = true
   controls.style.width = CONTENT_WIDTH
-  controls.style.bottom_margin = 8
-  controls.add({ type = "drop-down", name = SURFACE }).style.width = 220
-  controls.add({
+  local surface_drop = controls.add({ type = "drop-down", name = SURFACE })
+  surface_drop.style.width = 180
+  surface_drop.style.right_margin = 6
+  local filter_drop = controls.add({
     type = "drop-down",
     name = FILTER,
     items = {
@@ -454,27 +475,41 @@ function network_gui.open(player)
       { "jatz-network.filter-idle" },
     },
     selected_index = 1,
-  }).style.width = CONTENT_WIDTH
-    - 224
+  })
+  filter_drop.style.horizontally_stretchable = true
+  filter_drop.style.right_margin = 6
+  for _, kind in ipairs({ "item", "fluid" }) do
+    local chooser = controls.add({
+      type = "choose-elem-button",
+      name = "jatz_network_" .. kind,
+      elem_type = kind,
+      tooltip = { "jatz-network.find-resource-tooltip" },
+      visible = kind == "item",
+    })
+    chooser.style.size = 28
+  end
+
   local overview = inner.add({
-    type = "frame",
+    type = "flow",
     name = "overview",
-    style = "inside_shallow_frame_with_padding",
     direction = "horizontal",
   })
   overview.style.width = CONTENT_WIDTH
-  overview.style.vertical_align = "top"
+  overview.style.padding = { 6, 10 }
+  overview.style.horizontal_spacing = 6
+  overview.style.vertical_align = "center"
   local freighters = overview.add({
-    type = "flow",
+    type = "frame",
     name = "freighters",
-    direction = "vertical",
+    style = "inside_deep_frame",
+    direction = "horizontal",
   })
-  freighters.style.width, freighters.style.right_margin = 136, 12
-  freighters.style.vertical_spacing = 4
-  label(freighters, { "jatz-network.freighters" }, 136).style.font = "default-semibold"
+  freighters.style.padding = { 3, 8 }
+  freighters.style.vertical_align = "center"
   local fleet = freighters.add({ type = "flow", name = "fleet", direction = "horizontal" })
-  fleet.style.height = SLOT_SIZE
   fleet.style.vertical_align = "center"
+  fleet.style.horizontal_spacing = 5
+  fleet.style.right_margin = 6
   fleet.add({
     type = "sprite",
     name = "freighter_icon",
@@ -482,14 +517,19 @@ function network_gui.open(player)
     resize_to_sprite = false,
     tooltip = { "jatz-network.freighters-tooltip" },
   }).style.size =
-    SLOT_SIZE
-  fleet.add({ type = "label", name = "total", caption = "…", tooltip = { "jatz-network.freighters-tooltip" } }).style.font =
-    "default-large-semibold"
+    CHIP_ICON_SIZE
+  local total_label =
+    fleet.add({ type = "label", name = "total", caption = "…", tooltip = { "jatz-network.freighters-tooltip" } })
+  total_label.style.font = "default-semibold"
+  total_label.style.font_color = { 1, 0.9, 0.75 }
+  local sep = freighters.add({ type = "label", caption = "·" })
+  sep.style.font_color = { 0.6, 0.6, 0.6 }
+  sep.style.right_margin = 6
   local active = freighters.add({ type = "flow", name = "on_road", direction = "horizontal" })
-  active.style.height = SLOT_SIZE
   active.style.vertical_align = "center"
+  active.style.horizontal_spacing = 4
   local marker = active.add({ type = "flow", name = "marker", direction = "horizontal" })
-  marker.style.size = SLOT_SIZE
+  marker.style.size = 12
   marker.style.horizontal_align, marker.style.vertical_align = "center", "center"
   marker.add({
     type = "sprite",
@@ -497,84 +537,74 @@ function network_gui.open(player)
     resize_to_sprite = false,
     tooltip = { "jatz-network.active-tooltip" },
   }).style.size =
-    10
-  active.add({ type = "label", name = "count", caption = "…", tooltip = { "jatz-network.active-tooltip" } })
-  active.add({ type = "label", caption = { "jatz-network.active" } })
+    8
+  local active_count =
+    active.add({ type = "label", name = "count", caption = "…", tooltip = { "jatz-network.active-tooltip" } })
+  active_count.style.font = "default-semibold"
+  active.add({ type = "label", caption = { "jatz-network.active" }, tooltip = { "jatz-network.active-tooltip" } })
+
+  local overview_spacer = overview.add({ type = "empty-widget" })
+  overview_spacer.style.horizontally_stretchable = true
+
   local depot_summary = overview.add({
     type = "flow",
     name = "depot_summary",
-    direction = "vertical",
+    direction = "horizontal",
   })
-  depot_summary.style.width, depot_summary.style.right_margin = 372, 12
-  local depots = depot_summary.add({ type = "table", name = "depots", column_count = 4 })
-  depots.style.horizontal_spacing, depots.style.vertical_spacing = 12, 8
-  depots.add({ type = "empty-widget" })
-  -- Headings start where their icons start, in fixed-width columns.
-  for index, role in ipairs(ROLES) do
-    label(depots, { "jatz-network." .. role }, 96).style.font = "default-semibold"
-    depots.style.column_alignments[index + 1] = "middle-left"
-  end
-  depots.style.column_alignments[1] = "middle-left"
-  -- Support depots have their own group, so Mining Drones does not add a mostly empty third row.
-  local support = overview.add({ type = "flow", name = "support", direction = "vertical" })
-  support.style.width = 196
-  -- The same heading-to-icon spacing as the depot matrix, so both headings sit on one line.
-  support.style.vertical_spacing = 8
-  label(support, { "jatz-network.support" }, 196).style.font = "default-semibold"
-  local support_depots = support.add({ type = "table", name = "depots", column_count = 2 })
-  support_depots.style.horizontal_spacing, support_depots.style.vertical_spacing = 4, 8
-  local function depot_slot(parent, name)
+  depot_summary.style.vertical_align = "center"
+  local depots = depot_summary.add({ type = "flow", name = "depots", direction = "horizontal" })
+  depots.style.horizontal_spacing = 4
+  depots.style.vertical_align = "center"
+  for _, name in ipairs(KINDS) do
     local prototype = prototypes.entity[name]
     if prototype then
-      local summary = parent.add({
-        type = "flow",
+      local summary = depots.add({
+        type = "frame",
         name = name,
+        style = "inside_deep_frame",
         direction = "horizontal",
         tooltip = prototype.localised_name,
       })
-      summary.style.width, summary.style.height = 96, SLOT_SIZE
+      summary.style.padding = { 3, 6 }
       summary.style.vertical_align = "center"
-      summary.add({
+      local chip_icon = summary.add({
         type = "sprite",
         name = "icon",
         resize_to_sprite = false,
         sprite = "entity/" .. name,
         tooltip = prototype.localised_name,
-      }).style.size =
-        SLOT_SIZE
+      })
+      chip_icon.style.size = CHIP_ICON_SIZE
+      chip_icon.style.right_margin = 4
       local count = summary.add({ type = "label", name = "count", caption = "…", tooltip = prototype.localised_name })
-      count.style.width, count.style.font = 40, "default-semibold"
-    else
-      parent.add({ type = "empty-widget" })
+      count.style.font = "default-semibold"
     end
   end
-  label(depots, { "jatz-network.items" }, 48)
-  for index = 1, 3 do
-    depot_slot(depots, KINDS[index])
-  end
-  label(depots, { "jatz-network.fluids" }, 48)
-  for index = 4, 6 do
-    depot_slot(depots, KINDS[index])
-  end
-  for index = 7, #KINDS do
-    depot_slot(support_depots, KINDS[index])
-  end
+
+  local overview_line = inner.add({ type = "line", direction = "horizontal" })
+  overview_line.style.width = CONTENT_WIDTH
+
   local tabs = inner.add({ type = "tabbed-pane", name = TABS, style = "tabbed_pane_with_no_side_padding" })
-  tabs.style.top_margin = 12
+  tabs.style.top_margin = 6
   for _, kind in ipairs({ "item", "fluid" }) do
     local tab = tabs.add({ type = "tab", name = kind .. "_tab", caption = { "jatz-network." .. kind .. "s" } })
     local content = tabs.add({ type = "flow", name = kind .. "_content", direction = "vertical" })
     content.style.width = CONTENT_WIDTH
-    -- Two header lines: each role's depot icon and name over its pair of columns, then what each
-    -- column counts. Rows below hold numbers only, in exactly these columns.
-    local picker = resource_grid(content, "headers", 5)
-    local chooser = picker.add({
-      type = "choose-elem-button",
-      name = "jatz_network_" .. kind,
-      elem_type = kind,
-      tooltip = { "jatz-network.find-resource-tooltip" },
+    content.style.vertical_spacing = 0
+    local header_frame = content.add({
+      type = "frame",
+      name = "header_frame",
+      style = "inside_deep_frame",
+      direction = "vertical",
     })
-    chooser.style.size, chooser.style.right_margin = RESOURCE_SIZE, SLOT_SIZE - RESOURCE_SIZE
+    header_frame.style.width = CONTENT_WIDTH
+    -- Two header lines: each role's depot icon and name over its pair of columns, then what each
+    -- column counts. Rows below hold resource icon + name and aligned numbers in these exact columns.
+    local picker = resource_grid(header_frame, "headers", 5)
+    picker.style.bottom_padding = 1
+    local res_heading = label(picker, { "jatz-network.resource" }, RESOURCE_COL_WIDTH)
+    res_heading.style.font = "default-semibold"
+    res_heading.style.font_color = { 1, 0.9, 0.75 }
     for _, role in ipairs(ROLES) do
       local heading = picker.add({ type = "flow", name = role, direction = "horizontal" })
       heading.style.width, heading.style.horizontal_align = ROLE_WIDTH, "center"
@@ -588,22 +618,27 @@ function network_gui.open(player)
         HEADER_DEPOT_SIZE
       heading.add({ type = "label", caption = { "jatz-network." .. role } }).style.font = "default-semibold"
     end
-    picker.add({ type = "empty-widget" }).style.width = NEED_WIDTH
-    local columns = resource_grid(content, "columns", 8)
+    local needed_heading = number(picker, "needed", NEED_WIDTH, "default-semibold")
+    needed_heading.caption, needed_heading.tooltip =
+      { "jatz-network.needed" }, { "jatz-network.needed-heading-tooltip" }
+    needed_heading.style.font_color = { 1, 0.9, 0.75 }
+
+    local columns = resource_grid(header_frame, "columns", 8)
     columns.style.top_padding = 0
-    columns.add({ type = "empty-widget" }).style.width = SLOT_SIZE
+    columns.add({ type = "empty-widget" }).style.width = RESOURCE_COL_WIDTH
     for _, role in ipairs(ROLES) do
       local stock = number(columns, role .. "_stock", STOCK_WIDTH, "default-semibold")
       stock.caption, stock.tooltip = { "jatz-network.stock" }, { "jatz-network.stock-tooltip" }
+      stock.style.font_color = { 0.8, 0.8, 0.8 }
       local count = number(columns, role .. "_count", COUNT_WIDTH, "default-semibold")
       local caption = role == "provider" and "depots" or "requests"
       count.caption, count.tooltip = { "jatz-network." .. caption }, { "jatz-network." .. caption .. "-tooltip" }
+      count.style.font_color = { 0.8, 0.8, 0.8 }
     end
-    local needed_heading = number(columns, "needed", NEED_WIDTH, "default-semibold")
-    needed_heading.caption, needed_heading.tooltip =
-      { "jatz-network.needed" }, { "jatz-network.needed-heading-tooltip" }
-    content.add({ type = "line", direction = "horizontal" }).style.width = ROW_WIDTH
-    content.add({ type = "label", name = "no_items", caption = { "jatz-network.no-items" } })
+    columns.add({ type = "empty-widget" }).style.width = NEED_WIDTH
+
+    local empty_label = content.add({ type = "label", name = "no_items", caption = { "jatz-network.no-items" } })
+    empty_label.style.padding = { 8, 12 }
     local pane = content.add({ type = "scroll-pane", name = "resource_rows", style = "naked_scroll_pane" })
     -- No height cap: the pane fits a whole page, so no row is ever cut off behind a scrollbar.
     pane.style.width, pane.style.padding = CONTENT_WIDTH, 0
@@ -615,34 +650,49 @@ function network_gui.open(player)
       for column = 2, 8 do
         row.style.column_alignments[column] = "middle-right"
       end
-      local resource = row.add({ type = "sprite", name = "resource_icon", resize_to_sprite = false })
-      resource.style.size, resource.style.right_margin = RESOURCE_SIZE, SLOT_SIZE - RESOURCE_SIZE
+      local cell = row.add({ type = "flow", name = "resource_cell", direction = "horizontal" })
+      cell.style.width = RESOURCE_COL_WIDTH
+      cell.style.vertical_align = "center"
+      cell.style.horizontal_spacing = 6
+      cell.add({ type = "sprite", name = "resource_icon", resize_to_sprite = false }).style.size = RESOURCE_SIZE
+      local name_label = cell.add({ type = "label", name = "resource_name" })
+      name_label.style.font = "default-semibold"
+      name_label.style.maximal_width = RESOURCE_COL_WIDTH - RESOURCE_SIZE - 8
       for _, role in ipairs(ROLES) do
         number(row, role .. "_stock", STOCK_WIDTH, "default-semibold")
-        number(row, role .. "_count", COUNT_WIDTH, "default")
+        local cnt = number(row, role .. "_count", COUNT_WIDTH, "default")
+        cnt.style.font_color = { 0.78, 0.78, 0.78 }
       end
       number(row, "needed", NEED_WIDTH, "default-semibold")
       local separator = group.add({ type = "line", name = "separator", direction = "horizontal" })
       separator.style.width = ROW_WIDTH
-      separator.style.top_margin, separator.style.bottom_margin = 2, 2
+      separator.style.top_margin, separator.style.bottom_margin = 1, 1
     end
     tabs.add_tab(tab, content)
   end
   tabs.selected_tab_index = 1
-  local paging = inner.add({ type = "flow", name = "paging", direction = "horizontal" })
-  paging.style.width, paging.style.horizontal_spacing = CONTENT_WIDTH, 8
+
+  local paging = inner.add({
+    type = "frame",
+    name = "paging",
+    style = "repeated_subheader_frame",
+    direction = "horizontal",
+  })
+  paging.style.horizontally_stretchable = true
+  paging.style.width = CONTENT_WIDTH
   paging.style.vertical_align = "center"
-  paging.style.top_margin = 12
-  paging.add({
+  local prev_button = paging.add({
     type = "sprite-button",
     name = PREVIOUS,
     style = "tool_button",
     sprite = "utility/backward_arrow",
     tooltip = { "jatz-network.previous" },
     enabled = false,
-  }).style.size =
-    28
-  paging.add({ type = "label", name = "page_label", caption = { "jatz-network.page", 1, 1 } })
+  })
+  prev_button.style.size = 24
+  prev_button.style.right_margin = 8
+  local page_label = paging.add({ type = "label", name = "page_label", caption = { "jatz-network.page", 1, 1 } })
+  page_label.style.right_margin = 8
   paging.add({
     type = "sprite-button",
     name = NEXT,
@@ -651,10 +701,13 @@ function network_gui.open(player)
     tooltip = { "jatz-network.next" },
     enabled = false,
   }).style.size =
-    28
+    24
+  local paging_spacer = paging.add({ type = "empty-widget" })
+  paging_spacer.style.horizontally_stretchable = true
   paging.add({
     type = "label",
     name = "snapshot",
+    style = "subheader_right_aligned_label",
     caption = { "jatz-network.loading" },
     tooltip = { "jatz-network.snapshot-tooltip" },
   })
@@ -745,6 +798,11 @@ function network_gui.on_gui_selection_state_changed(event)
       state.surface = state.listed and state.listed[element.selected_index - 1]
     elseif element.name == FILTER then
       state.filter = element.selected_index
+    elseif element.name == TABS then
+      local frame = frame_of(player)
+      if frame and not rebuilt(player, frame) then
+        sync_picker(frame.inner)
+      end
     end
     show_cached(player)
   end
