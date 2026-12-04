@@ -599,6 +599,42 @@ local function setup_storage_delivery()
   storage.storage_stack_fit = { collector = collector, near = near, far = far }
 end
 
+local function setup_storage_charged()
+  local area = game.create_surface("jatz-storage-charged", { width = 48, height = 80 })
+  area.request_to_generate_chunks({ 0, 0 }, 2)
+  area.force_generate_chunk_requests()
+  for _, object in pairs(area.find_entities()) do
+    object.destroy()
+  end
+  local rows = {
+    { key = "limited_repair", item = "repair-pack", field = "durability", stock = 100, charge = 30, split = true },
+    { key = "limited_ammo", item = "firearm-magazine", field = "ammo", stock = 100, charge = 1, split = true },
+    { key = "full_stack", item = "repair-pack", field = "durability", stock = 100, charge = 30 },
+    { key = "packed", item = "repair-pack", field = "durability", stock = 99, charge = 150 },
+  }
+  for index, row in ipairs(rows) do
+    local y = -25 + (index - 1) * 15
+    row.collector = depot(area, "storage", -9.5, y + 0.5, 1)
+    row.source = depot(area, "request", 7.5, y + 0.5, 0)
+    row.chest = row.collector.get_inventory(defines.inventory.chest)
+    local source = row.source.get_inventory(defines.inventory.chest)
+    lay_road(area, -10, y + 2, 7, y + 2)
+    assert(row.chest[1].set_stack({ name = row.item, count = row.stock }))
+    row.chest[1][row.field] = row.charge
+    row.chest.set_bar(row.split and 3 or 2)
+    if row.split then
+      -- The other occupied slot defeats the full-inventory shortcut and forces a limited pickup.
+      assert(row.chest[2].set_stack({ name = "iron-plate", count = 1 }))
+    end
+    for slot = 1, row.key == "packed" and 3 or 1 do
+      assert(source[slot].set_stack({ name = row.item, count = row.split and 2 or 1 }))
+      source[slot][row.field] = row.charge
+    end
+    assert(remote.call("jatz-distribution", "set_trash_unrequested", row.source, true))
+  end
+  storage.storage_charged = rows
+end
+
 local function check_trash_unrequested(surface)
   for index, role in ipairs({ "request", "buffer" }) do
     local entity = depot(surface, role, 10.5 * index, 0.5, 1)
@@ -2406,6 +2442,19 @@ local function check_milestones(result)
 end
 
 local function watch_storage_delivery(result)
+  result.storage_charged = result.storage_charged or {}
+  for _, row in ipairs(storage.storage_charged) do
+    local stack = row.chest[1]
+    -- Wait for the freighter to be available again, including a return trip if any cargo overflowed.
+    if
+      not result.storage_charged[row.key]
+      and (stack.count ~= row.stock or stack[row.field] ~= row.charge)
+      and remote.call("jatz-distribution", "freighter_counts", row.collector) == 1
+    then
+      result.storage_charged[row.key] =
+        { count = stack.count, charge = stack[row.field], left = count(row.source, row.item) }
+    end
+  end
   local fit = storage.storage_stack_fit
   local collected = count(fit.collector, "stone-furnace")
   if not result.storage_stack_fit and collected > 5 then
@@ -3373,6 +3422,7 @@ script.on_init(function()
   check_trash_unrequested(surface)
   setup_deliveries(surface, result)
   setup_storage_delivery()
+  setup_storage_charged()
   setup_mining(surface)
   setup_robot_access(result)
   check_milestones(result)

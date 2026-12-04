@@ -377,6 +377,10 @@ EXPECTED = {'recipes': RECIPES,
             'storage_delivery': {'collected_left': 28, 'source_left': 0, 'buffer_left': 0, 'opted_out_left': 20,
                                  'provider_left': 20, 'requested_iron': 12, 'requested_copper': 14, 'fleet': 2},
             'storage_stack_fit': {'collected': 7, 'intact_left': 10, 'far_left': 3, 'health': 0.5},
+            'storage_charged': {'limited_repair': {'count': 100, 'charge': 60, 'left': 1},
+                                'limited_ammo': {'count': 100, 'charge': 2, 'left': 1},
+                                'full_stack': {'count': 100, 'charge': 60, 'left': 0},
+                                'packed': {'count': 100, 'charge': 300, 'left': 0}},
             # Liquid depots: 1200 water in loads of 750 from a liquid provider holding 2000; a liquid
             # request depot set to request from buffers takes 300 steam from a liquid buffer, at its
             # 500 degrees, not from a nearer provider; only liquid request depots get a truck chest;

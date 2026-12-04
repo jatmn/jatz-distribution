@@ -10,6 +10,8 @@ local trash = require("scripts.trash")
 
 local collection = {}
 local SOURCE_ROLES = { "request", "buffer" }
+local CHARGED_ITEMS = { ammo = "ammo", ["repair-tool"] = "durability", tool = "durability" }
+local charged_items = {}
 local logistics, depots_at, enabled, loading_tile, new_token, start_trip, retry_ticks
 
 function collection.install(owner, shared)
@@ -58,16 +60,41 @@ local function storage_space(depot, except)
   return { chest = chest, reserved = reserved, free = empty - reserved, full = empty == 0 and chest.is_full() }
 end
 
+local function usable_slots(chest)
+  return chest.supports_bar() and chest.get_bar() - 1 or #chest
+end
+
+-- A count-full stack has room only when it can absorb charge of the same item and quality.
+local function has_charge_room(chest, item, field)
+  local prototype = prototypes.item[item.name]
+  local maximum = field == "ammo" and prototype.magazine_size or prototype.get_durability(item.quality)
+  if not maximum then
+    return false
+  end
+  for index = 1, usable_slots(chest) do
+    local stack = chest[index]
+    if
+      stack.valid_for_read
+      and stack.name == item.name
+      and stack.quality.name == item.quality
+      and stack[field] < maximum
+    then
+      return true
+    end
+  end
+  return false
+end
+
 -- Storage inventories have a bar and unfiltered slots. Copy the usable inventory in order,
 -- omitting empty slots reserved for other freighters. Factorio decides which actual stacks merge
 -- when we insert into the copy. Neither inventory in the world is changed by the probe.
-local function copy_unreserved_space(space)
+local function copy_unreserved_space(space, copy)
   local chest, reserved = space.chest, space.reserved
-  local usable = chest.supports_bar() and chest.get_bar() - 1 or #chest
+  local usable = usable_slots(chest)
   if usable <= reserved then
     return nil
   end
-  local copy = game.create_inventory(usable - reserved)
+  copy = copy or game.create_inventory(usable - reserved)
   local target = 1
   for index = 1, usable do
     local slot = chest[index]
@@ -77,6 +104,7 @@ local function copy_unreserved_space(space)
     elseif reserved > 0 then
       reserved = reserved - 1
     else
+      copy[target].clear()
       target = target + 1
     end
   end
@@ -99,7 +127,47 @@ local function cargo_room(source, target, sample, trial, size, limit)
   return source.count - (sample.valid_for_read and sample.count or 0)
 end
 
-local function fit_stacks(from, space, stacks, item, into, size, limit)
+-- Packing partly used tools or magazines can change the count and charge of the resulting
+-- cargo. Try the proposed stack, then replay all cargo in the same order as a real unload.
+local function charged_load_fits(probe, source, slot, count)
+  local target = probe.hold[slot]
+  if target.valid_for_read then
+    probe.trial.set_stack(target)
+  else
+    probe.trial.clear()
+  end
+  probe.sample.set_stack(source)
+  if not probe.trial.transfer_stack(probe.sample, count) then
+    return false
+  end
+  copy_unreserved_space(probe.space, probe.destination)
+  for index = 1, #probe.hold do
+    local stack = index == slot and probe.trial or probe.hold[index]
+    if stack.valid_for_read and probe.destination.insert(stack) < stack.count then
+      return false
+    end
+  end
+  return true
+end
+
+local function charged_room(probe, source, slot, limit)
+  local max = math.min(source.count, limit)
+  if charged_load_fits(probe, source, slot, max) then
+    return max
+  end
+  local low, high = 0, max - 1
+  while low < high do
+    local count = math.floor((low + high + 1) / 2)
+    if charged_load_fits(probe, source, slot, count) then
+      low = count
+    else
+      high = count - 1
+    end
+  end
+  return low
+end
+
+local function fit_stacks(from, space, stacks, item, into, size, limit, charged)
   local copy = copy_unreserved_space(space)
   if not copy then
     return 0
@@ -108,6 +176,7 @@ local function fit_stacks(from, space, stacks, item, into, size, limit)
   local hold = into or game.create_inventory(stacks)
   local scratch = game.create_inventory(into and 2 or 3)
   local sample, trial = scratch[1], scratch[2]
+  local probe = charged and { hold = hold, space = space, destination = copy, sample = sample, trial = trial }
   local moved = 0
   for index = 1, #from do
     if moved == limit then
@@ -124,14 +193,22 @@ local function fit_stacks(from, space, stacks, item, into, size, limit)
           break
         end
         local target = hold[slot]
-        local room = cargo_room(source, target, sample, trial, size, limit - moved)
-        if room > 0 then
-          sample.set_stack(source)
-          sample.count = room
-          local count = copy.insert(sample)
-          if count == 0 then
-            break
+        local count
+        if charged then
+          count = charged_room(probe, source, slot, limit - moved)
+        else
+          local room = cargo_room(source, target, sample, trial, size, limit - moved)
+          if room > 0 then
+            sample.set_stack(source)
+            trial.clear()
+            trial.transfer_stack(sample, room)
+            count = copy.insert(trial)
+            if count == 0 then
+              break
+            end
           end
+        end
+        if count and count > 0 then
           target.transfer_stack(source, count)
           moved = moved + count
         end
@@ -147,7 +224,7 @@ local function fit_stacks(from, space, stacks, item, into, size, limit)
 end
 
 local function fit_load(from, space, stacks, item, into)
-  if space.full or space.free < 0 then
+  if space.free < 0 then
     return 0
   end
   local size = cargo.stack_size_of(item.name)
@@ -159,7 +236,15 @@ local function fit_load(from, space, stacks, item, into)
     -- Even a cargo full of nonmerging stacks has an empty destination slot for each one.
     return into and cargo.load(from, into, item.name, limit, nil, item.quality) or limit
   end
-  return fit_stacks(from, space, stacks, item, into, size, limit)
+  local field = charged_items[item.name]
+  if field == nil then
+    field = CHARGED_ITEMS[prototypes.item[item.name].type] or false
+    charged_items[item.name] = field
+  end
+  if space.full and (not field or not has_charge_room(space.chest, item, field)) then
+    return 0
+  end
+  return fit_stacks(from, space, stacks, item, into, size, limit, field)
 end
 
 -- Offer the largest usable load at this source. Ties use item and quality names so the result
