@@ -5305,22 +5305,30 @@ do -- Network command center: real GUI events and production snapshots, fake eng
   )
   sample()
   local depot_grid = frame.inner.overview.depot_summary.depots
-  check("depot summary groups roles in an item/liquid matrix", depot_grid.column_count == 4)
+  check(
+    "network window uses Concept C flush shallow frame with subheader controls and footer",
+    frame.inner.style.name == "inside_shallow_frame"
+      and frame.inner.controls.style.name == "subheader_frame"
+      and frame.inner.paging.style.name == "repeated_subheader_frame"
+      and depot_grid.type == "flow"
+  )
   for _, name in ipairs({
     "jatz-provider-depot",
     "jatz-request-depot",
     "jatz-buffer-depot",
+    "jatz-storage-depot",
     "jatz-fuel-depot",
     "jatz-liquid-provider-depot",
     "jatz-liquid-request-depot",
     "jatz-liquid-buffer-depot",
     "mining-depot",
   }) do
-    local slot = depot_grid[name] or frame.inner.overview.support.depots[name]
+    local slot = depot_grid[name]
     check(
-      "depot icon retains the exact count and name: " .. name,
+      "depot chip retains the exact count and name: " .. name,
       slot
-        and slot.type == "flow"
+        and slot.type == "frame"
+        and slot.style.name == "inside_deep_frame"
         and slot.icon.type == "sprite"
         and slot.icon.sprite == "entity/" .. name
         and slot.count.caption == tostring(storage.network_data[30].all.depots[name] or 0)
@@ -5355,10 +5363,11 @@ do -- Network command center: real GUI events and production snapshots, fake eng
       and row("item").needed.caption == "19"
   )
   check(
-    "resource icons replace names without losing hover definitions",
-    row("item").resource_icon.sprite == "item/iron-plate"
-      and row("item").resource_icon.tooltip[2] == "iron-plate"
-      and row("item").resource_icon.tooltip[4][1] == "jatz-network.resource-tooltip"
+    "resource cells show icon, name and hover definitions",
+    row("item").resource_cell.resource_icon.sprite == "item/iron-plate"
+      and row("item").resource_cell.resource_name.caption == "iron-plate"
+      and row("item").resource_cell.resource_icon.tooltip[2] == "iron-plate"
+      and row("item").resource_cell.resource_icon.tooltip[4][1] == "jatz-network.resource-tooltip"
   )
   check(
     "one depot count per role, with holding, offering and request details on hover",
@@ -5425,7 +5434,9 @@ do -- Network command center: real GUI events and production snapshots, fake eng
     reads == before
       and row("fluid").provider_stock.caption == "1500"
       and row("fluid").request_stock.caption == "350"
-      and row("fluid").resource_icon.sprite == "fluid/water"
+      and row("fluid").resource_cell.resource_icon.sprite == "fluid/water"
+      and not frame.inner.controls.jatz_network_item.visible
+      and frame.inner.controls.jatz_network_fluid.visible
   )
   local dropdown = frame.inner.controls.jatz_network_surface
   check("opened where the force has no depots, the window shows all surfaces", dropdown.selected_index == 1)
@@ -5484,7 +5495,7 @@ do -- Network command center: real GUI events and production snapshots, fake eng
   )
   filter.selected_index = 1
   fire("on_gui_selection_state_changed", { player_index = 30, element = filter })
-  local picker = tabs.item_content.children[1].jatz_network_item
+  local picker = frame.inner.controls.jatz_network_item
   picker.elem_value = "wood"
   fire("on_gui_elem_changed", { player_index = 30, element = picker })
   check(
