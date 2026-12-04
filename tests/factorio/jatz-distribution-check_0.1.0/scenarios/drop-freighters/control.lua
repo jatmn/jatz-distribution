@@ -64,8 +64,9 @@ local function check_storage_panel(player, surface)
   local inner = frame.children[1]
   local priority, robots = inner.priority_row, inner.jatz_depot_robot_access
   assert(not inner.request_row and inner.freighter_row.jatz_request_freighters, "storage fleet panel")
-  assert(priority.jatz_depot_priority_value.caption == "8" and robots.state == false, "storage panel defaults")
-  priority.jatz_depot_priority.slider_value = 5
+  assert(priority.jatz_depot_priority_value.caption == "5" and robots.state == false, "storage panel defaults")
+  assert(not (logistics.settings_tags(collector) or {}).jatz_priority, "default storage priority tag")
+  priority.jatz_depot_priority.slider_value = 8
   script.get_event_handler(defines.events.on_gui_value_changed)({
     player_index = player.index,
     element = priority.jatz_depot_priority,
@@ -91,13 +92,13 @@ local function check_storage_panel(player, surface)
   assert(logistics.match_freighters(collector, 2) == 2, "storage cargo was counted in the fleet")
   assert(cargo_plan.valid and cargo_plan.proxy_target == collector, "storage cargo plan was redirected to the fleet")
   local tags = logistics.settings_tags(collector)
-  assert(tags.jatz_priority == 5 and tags.jatz_robot_access and tags.jatz_freighters == 2, "storage settings tags")
+  assert(tags.jatz_priority == 8 and tags.jatz_robot_access and tags.jatz_freighters == 2, "storage settings tags")
   logistics.apply_tags(built, tags)
-  assert(logistics.get_priority(built) == 5 and logistics.requested_freighters(built) == 2)
+  assert(logistics.get_priority(built) == 8 and logistics.requested_freighters(built) == 2)
   assert(built.get_logistic_point()[1].enabled, "storage robot access was not restored")
   logistics.set_priority(built, 1)
   logistics.on_entity_settings_pasted({ source = collector, destination = built })
-  assert(logistics.get_priority(built) == 5, "storage priority was not pasted")
+  assert(logistics.get_priority(built) == 8, "storage priority was not pasted")
   script.get_event_handler(defines.events.on_gui_closed)({ player_index = player.index, entity = collector })
   frame.destroy()
 end

@@ -102,11 +102,10 @@ The line beside the slot shows how many freighters are out, and a green **+N** w
 
 Of the depots that have the item and can be reached by road, freighters go to the one that comes first in this order:
 
-Storage counts as a provider in this order.
-
-1. **Buffer depots before providers** for a request depot with **Request from buffer depots** ticked; **providers before buffer depots** when it's unticked. See [Buffer depots](#buffer-depots).
-2. **Higher priority before lower**, even when the lower one is nearer. See [Priority](#priority).
-3. **Nearest by road among equals**, not in a straight line.
+1. **Storage depots first** at any slider setting.
+2. **Buffer depots before providers** for a request depot with **Request from buffer depots** ticked. Providers come before buffers when it's unticked. See [Buffer depots](#buffer-depots).
+3. **Higher priority before lower**, even when the lower one is nearer. See [Priority](#priority).
+4. **Shortest road route among equals**.
 
 If no road leads to a depot, the depot that asked shows why and tries the next one in this order.
 
@@ -144,11 +143,11 @@ A light beside the request shows at a glance whether it can be filled. Hover it 
 
 ## Buffer depots
 
-Buffer depots keep stock close to where it's needed. They work like request depots, with their own request and freighters, but by default fetch only from provider depots.
+Buffer depots keep stock close to where it's needed. They work like request depots, with their own request and freighters, and fetch from storage and provider depots by default.
 
 Turn on **Buffers pull by priority** under **Settings → Mod settings → Startup** (off by default) to let buffer depots also fetch from buffer depots with a strictly lower priority: local buffers at priority 3 can supply a central buffer at priority 8. Buffers of equal priority never send freighters to each other. A buffer depot ranks those buffers and provider depots together, by priority, then by road distance; providers stay in the running whatever their priority.
 
-Request depots take from buffer depots too. The **Request from buffer depots** checkbox (like a requester chest's "request from buffer chests") decides which come first:
+Request depots take from buffer depots too. After storage, the **Request from buffer depots** checkbox (like a requester chest's "request from buffer chests") decides whether buffers or providers come first:
 
 - **Ticked:** buffer depots first, even when a provider is nearer.
 - **Unticked** (the default): provider depots first. Buffers supply only what no provider can: none has it, none can be reached, or theirs is already promised.
@@ -163,10 +162,10 @@ The depot supplies anything in its main chest, including collected items and sto
 
 ## Priority
 
-Provider, buffer and storage depots have a **priority** slider from 1 to 10 with a number beside it. Providers and buffers start at 5. Storage starts at 8, so its items are used first at the default priorities when storage and an ordinary provider can both supply the request.
+Provider, buffer and storage depots have a **priority** slider from 1 to 10. New depots start at 5.
 
-- Freighters go to the highest-priority depot they can reach by road, even when a lower one is nearer, and to the nearest among equals.
-- For request depots, priority only orders depots of the same kind: with **Request from buffer depots** ticked, a buffer at 1 still comes before a provider at 10, and the other way round when unticked.
+- Within each dispatch tier, freighters take from the highest-priority reachable depot and choose the shortest road route among equals.
+- A storage depot at 5 still comes before a provider or buffer at 10. For request depots, **Request from buffer depots** orders the provider and buffer tiers.
 
 ## Logistic robots
 

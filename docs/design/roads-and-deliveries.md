@@ -38,8 +38,8 @@ Roles are in `logistics.depots`. Request and buffer depots fetch configured stoc
 
 `search_providers` looks for the supplier nearest **by road** holding the item unpromised; both loading zones must be road.
 
-- Buffers take providers, and with `jatz-buffer-priority-pull` buffers of strictly lower priority (`logistics.buffer_source`); never equal, never itself.
-- Ranked by kind, then priority. Storage shares the provider tier and defaults to priority 8 versus 5 for providers and buffers. With `from_buffers`, buffers come first. Unset, a buffer is asked only when no provider holding the item unpromised and off cooldown has a road (the owner's choice, November 4, 2026).
+- Buffers take from storage and providers. With `jatz-buffer-priority-pull`, they also take from other buffers of strictly lower priority (`logistics.buffer_source`), ranked with providers.
+- Storage has its own supplier index role and ranks first at every slider value. After storage, a request depot ranks buffers ahead of providers with `from_buffers` set, and providers ahead when unset. Slider priority orders depots within a tier and defaults to 5 for all suppliers.
 - Within a rank: straight-line distance, then unit number, so every player's game agrees.
 - One candidate at a time is asked of the pathfinder; the search stops once a rank has a road, or at a candidate farther in a straight line than the best road. No route puts it on a 10 s cooldown for that depot.
 - Each search has a token held by its owner; changes or the 10 s timeout replace it, so stale answers neither set cooldowns nor send freighters ([runtime state](../runtime-state.md)). A busy pathfinder ends a depot's search; a freighter's asks the same question again at its next check, keeping answered candidates: restarting re-asked all of them and kept the pathfinder busy for good.

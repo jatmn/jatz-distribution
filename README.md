@@ -41,7 +41,7 @@ You'll feel at home: roads, provider and request depots, buffers, fluids and fue
 
 - **Cargo you can read at a glance.** A freighter's cargo bays are light grey while empty, then take the color of what it picked up: copper orange, sulfur yellow, water blue. In alt mode, loaded freighters show their cargo's icon.
 - **Cargo stays intact.** Armor keeps its equipment and food keeps track of its spoilage on the way.
-- **You choose who supplies whom.** Rank providers, buffers and storage depots from 1 to 10. Storage starts at 8, ahead of providers and buffers at 5. Storage competes with providers by priority. Requests can still put buffers first. A startup setting lets buffers pull from lower-priority buffers, to gather stock centrally.
+- **You choose who supplies whom.** Set the priority of providers, buffers and storage depots from 1 to 10. All start at 5. Freighters prefer reachable storage, then use the request depot's buffer preference to choose between buffers and providers. A startup setting lets buffers pull from lower-priority buffers, to gather stock centrally.
 - **Road tunnels.** Like underground belts for your roads: freighters drive in at one end and come out at the other, under whatever stands between.
 - **Circuit control built in.** Switch provider, request, buffer and storage depots on or off with a circuit condition that reads the network or just the depot's own contents. The **road network monitor** reads what a whole road network holds, or what its request depots still need.
 - **See your whole network.** The **Freighter network** button on the shortcut bar shows your freighters and depots, and every item and fluid: what your depots hold, how many request it, and what is still needed. With Space Age, pick a planet or platform.
