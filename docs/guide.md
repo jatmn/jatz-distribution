@@ -57,7 +57,7 @@ Freighters can't drive over buildings, but they can go under them. Road tunnels 
 ## Setting up a delivery
 
 1. Lay road between a provider depot's loading zone and a request depot's.
-2. Open the request depot and choose an item and an amount to keep in stock. A request can't be more than fills every slot of the depot (with the default 48 slots, 4,800 of an item that stacks to 100). Choosing an item without typing an amount requests one stack (**Default item request (stacks)** under **Settings → Mod settings → Startup**); a fluid starts at 1,000 (**Default fluid request**). Changing these doesn't change requests already set.
+2. Open the request depot and choose an item and an amount to keep in stock. A request can't be more than fills every slot of the depot (with the default 48 slots, 4,800 of an item that stacks to 100). The amount field removes leading zeros when you press Enter or pause typing. Choosing an item without typing an amount requests one stack (**Default item request (stacks)** under **Settings → Mod settings → Startup**); a fluid starts at 1,000 (**Default fluid request**). Changing these doesn't change requests already set.
 3. Put freighters in its freighter slot.
 
 Within a second, a freighter sets off for a provider depot that has the item. It stops for about a second to load what the request depot still needs and has room for, up to two stacks (more with item capacity research), then drives back, unloads and parks in the slot again. If one freighter or one provider isn't enough, the depot sends more, one a second, each to the next provider that still has some.

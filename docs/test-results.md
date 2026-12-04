@@ -2,6 +2,13 @@
 
 The latest test result for each area of the mod. When you test an area again, replace its entry rather than adding another; superseded rounds stay in git history. Screenshots and reports from before November 3, 2026 are kept in the private `jatz-distribution-archive` repository.
 
+## Depot request quantity (December 3, 2026)
+
+Issue #138 on `queue/depot-138`, based on `fa6e8ec`. Factorio 2.1.25 (build 88022) headless on Linux, with Lua 5.2.4 for the event harness.
+
+- The control event harness reproduced leading zeros on Enter and after a pause before the fix. Both checks now pass. The harness also verifies that the field preserves text during typing, keeps an empty zero-quantity field blank, and displays capacity limits.
+- The packaged mod passed `tools/test_mod.py` with the base game and Space Age. The `drop-freighters` scenario supplies GUI input to the production handlers and confirms `0000` becomes `0` in the real numeric textfield on both item depot panels. The scenario failed when the original request GUI was substituted.
+
 ## Freighter network window: automated checks passed (November 17, 2026)
 
 PR #119 at `f66fbba` plus its surface-selection repair; Factorio 2.1.25 (build 88022) headless on Linux, Lua 5.2.4.
