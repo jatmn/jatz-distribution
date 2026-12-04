@@ -98,7 +98,7 @@ That's it. Freighters set off, load up and bring the goods home. A status light 
 
 ## Circuit signals
 
-Wire any depot and it sends what it holds, as a chest or tank does, plus three signals of its own. Find them in any signal picker, in the **Signals** tab, in the row right under **Everything**, **Anything** and **Each**:
+Wire any depot and it sends what it holds, as a chest or tank does. Request, buffer and storage depots also send signals of their own, as the table shows. Find them in any signal picker, in the **Signals** tab, in the row right under **Everything**, **Anything** and **Each**:
 
 | Signal | Its icon | Sent by | The amount |
 | --- | --- | --- | --- |
@@ -114,7 +114,7 @@ Some uses:
 - **Spot a depot missing freighters.** Light a lamp with *Freighters present < Freighters wanted* while robots are still bringing trucks or replacing lost ones.
 - **Watch a whole fleet.** Several depots on one wire add up, so a combinator reading **Freighters present** from all of them counts every truck on that wire.
 
-Fuel depots also send the liquid fuel in their tank, and liquid depots send their own tank, never their whole pipe segment, plus any fluid parked in their freighters. The [player guide](docs/guide.md#circuit-network) has the details.
+Fuel depots also send the liquid fuel in their tank, and liquid depots send their own tank, never their whole pipe segment, plus, while **Use freighter storage** is ticked, the fluid parked in their freighters. The [player guide](docs/guide.md#circuit-network) has the details.
 
 ---
 
