@@ -37,6 +37,15 @@ data:extend({
   },
   {
     type = "int-setting",
+    name = "jatz-storage-depot-slots",
+    setting_type = "startup",
+    default_value = 48,
+    minimum_value = 1,
+    maximum_value = 1000,
+    order = "a[cargo]-d[storage]",
+  },
+  {
+    type = "int-setting",
     name = "jatz-liquid-provider-depot-capacity",
     setting_type = "startup",
     default_value = 25000,

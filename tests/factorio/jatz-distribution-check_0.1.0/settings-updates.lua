@@ -10,6 +10,9 @@ data.raw["int-setting"]["jatz-fuel-depot-capacity"].default_value = 30000
 data.raw["int-setting"]["jatz-provider-depot-slots"].default_value = 60
 data.raw["int-setting"]["jatz-request-depot-slots"].default_value = 52
 data.raw["int-setting"]["jatz-buffer-depot-slots"].default_value = 56
+local storage_slots = data.raw["int-setting"]["jatz-storage-depot-slots"]
+assert(storage_slots and storage_slots.default_value == 48, "Storage depot slots must default to 48")
+storage_slots.default_value = 64
 data.raw["int-setting"]["jatz-fuel-depot-slots"].default_value = 24
 -- Exercise upward buffer transfers in the engine; the Lua tests also cover the disabled default.
 assert(data.raw["bool-setting"]["jatz-buffer-priority-pull"].default_value == false)

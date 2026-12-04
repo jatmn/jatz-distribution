@@ -70,7 +70,7 @@ Every depot is 3×3, can face any direction, and has a worn "no parking: loading
 | **Liquid request** | Keeps a fluid in stock. Fluids keep their temperature on the way |
 | **Liquid buffer** | Stocks a fluid from liquid providers. Two pipe connections |
 
-Every depot takes red and green wires. Item depots and the fuel depot have 48 slots, and liquid depots connect to ordinary pipes and hold 25,000 fluid. You can change the slots of the provider, request, buffer and fuel depots, and the tanks of liquid provider, liquid request, liquid buffer and fuel depots, in the startup settings.
+Every depot takes red and green wires. Item depots and the fuel depot have 48 slots, and liquid depots connect to ordinary pipes and hold 25,000 fluid. You can change the slots of the provider, request, buffer, storage and fuel depots, and the tanks of liquid provider, liquid request, liquid buffer and fuel depots, in the startup settings.
 
 Item request and buffer depots replace each other in place, as chests do: build one over the other, or use an upgrade planner, and it keeps its stock, request and freighters.
 

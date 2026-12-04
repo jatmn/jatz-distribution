@@ -128,6 +128,7 @@ local SLOT_SETTINGS = {
   provider = "jatz-provider-depot-slots",
   request = "jatz-request-depot-slots",
   buffer = "jatz-buffer-depot-slots",
+  storage = "jatz-storage-depot-slots",
   fuel = "jatz-fuel-depot-slots",
 }
 -- Item provider and buffer depots are logistic containers, so logistic robots can take from them as

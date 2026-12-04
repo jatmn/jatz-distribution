@@ -411,7 +411,7 @@ EXPECTED = {'recipes': RECIPES,
             'hand_fill_same_proxy': True, 'hand_fill_requested': 4,
             # Slots and tank sizes: the check mod sets the depots' settings to these
             # (settings-updates.lua).
-            'slot_counts': {'provider': 60, 'request': 52, 'buffer': 56, 'storage': 48, 'fuel': 24},
+            'slot_counts': {'provider': 60, 'request': 52, 'buffer': 56, 'storage': 64, 'fuel': 24},
             'tank_sizes': {'fuel': 30000, 'liquid-provider': 40000, 'liquid-request': 35000,
                            'liquid-buffer': 15000},
             # Fuel: a freighter short of fuel for the leg fills up at a Fuel depot first (5 of 10

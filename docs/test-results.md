@@ -55,6 +55,8 @@ Issue #147 against `main` at `a278f6d`. Factorio 2.1.25 (build 88022) headless o
 - The Lua dispatch harness confirmed that storage at 5 beats a provider at 10 with the buffer preference off. Between storage depots, higher priority wins and equal priorities use the shortest road, including when the closest depot in a straight line needs a detour.
 - Lua regressions confirmed that a full collector with eligible trash allocates no temporary inventories, that search completion and pickup recheck eligibility, that in-flight collection reserves destination capacity, and that overflow returns to the source with its quality when storage fills in transit. The rendered scene was not checked in the graphical client.
 
+Issue #153 on the same engine verified the Storage depot chest at its default 48 slots and at a distinct 64-slot startup override, in both the base game and Space Age. The regression failed on the original code because the startup setting was missing.
+
 ## Buffers pull by priority: passed (automated)
 
 PR #112: the feature on November 15, 2026 (against `main` at `a826850`), its review repair on November 16 (`7bbe417`, against `51c25b6`); Factorio 2.1.24 headless on Linux, base game and Space Age.

@@ -10,6 +10,10 @@
 
 Prototypes load sprites straight from `assets/`; the mod never copies art. `prototypes/depot-definitions.lua` exists only because `depot-pictures.lua` requires that path.
 
+## Depot chest sizes
+
+The provider, request, buffer, Storage and Fuel depots read their chest sizes from the startup settings in `settings.lua`. Each defaults to 48 slots and accepts 1 to 1,000 slots.
+
 ## Depot orientation and the loading zone
 
 Placed unrotated, every depot loads from the south, one tile beyond its 3x3 footprint. Item depots and the Fuel depot are turned half a turn from their artwork, ports included, so their opening faces south; liquid depots keep their pipes north. The loading zone marking is the depot's `integration_patch`, so it rotates with the depot.
