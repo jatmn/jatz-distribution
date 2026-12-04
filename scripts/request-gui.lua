@@ -7,7 +7,7 @@
 --    liquid "Use freighter storage" and its stored-amount line).
 -- 3. Network & priority (the priority slider and "Logistic robots can use it").
 -- 4. Freighters & fuel (the freighter slot, out/in counts, storage status light, fuel line).
--- 5. Circuit control ("Enable/disable", mode radios and condition editor).
+-- 5. Circuit control ("Enable/disable", mode radios, condition editor, and extra output signals).
 -- Liquid depots attach beside their storage tank window (a pipe window in Factorio 2.1). That
 -- window does not show the character inventory a chest does, so a liquid depot also shows the
 -- player's inventory on its left. Changes apply as they are made. Factorio shows the panel only

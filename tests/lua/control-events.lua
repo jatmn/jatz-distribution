@@ -5848,6 +5848,9 @@ do -- Every depot panel uses labeled sections in a fixed order, omitting empty s
     if case.storage then
       ok = ok and inner.section_freighters.freighter_row.jatz_request_status ~= nil
     end
+    if inner.section_circuit then
+      ok = ok and (inner.section_circuit.outputs_row ~= nil) == (inner.section_freighters ~= nil)
+    end
     check(case.name .. ": sections, order, headings and spacing match", ok)
     -- Refresh keeps the current sectioned panel in place.
     nth[30]()
