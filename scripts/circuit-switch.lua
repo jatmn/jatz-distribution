@@ -8,8 +8,13 @@
 -- it shares with it once they are defined (switching.install).
 local depot_circuit = require("scripts.depot-circuit")
 local quality = require("scripts.quality")
+local output = require("scripts.circuit-output")
 
 local switching = {}
+
+local function combinator_valid(depot)
+  return depot.circuit_output and depot.circuit_output.valid
+end
 
 -- scripts/logistics.lua, and its helpers, from switching.install.
 local logistics, inventory, file_promises
@@ -101,6 +106,11 @@ local function enabled(depot, claims, held)
   local live = held
   if
     not depot_circuit.allows(depot.entity, depot.circuit_enabled, depot.circuit_condition, depot.circuit_mode, {
+      -- (Its combinator destroyed by another mod: no wire of its own until its next check.)
+      wires = combinator_valid(depot) and depot.output_wires,
+      output = depot.output_wires and function(colour)
+        return output.sent(depot, colour)
+      end,
       held = function()
         live = live or own_signals(depot)
         return live
@@ -219,7 +229,7 @@ function switching.get_circuit(entity)
     enabled = depot.circuit_enabled == true,
     condition = depot_circuit.condition(depot.circuit_condition or {}),
     mode = depot.circuit_mode or depot_circuit.network,
-    connected = depot_circuit.connected(entity),
+    connected = depot_circuit.connected(entity, combinator_valid(depot) and depot.output_wires),
     fulfilled = enabled(depot),
   }
 end
@@ -244,6 +254,18 @@ function switching.set_circuit(entity, enable, condition, mode)
   show_switched(depot)
   return true
 end
+
+-- What a depot sends besides its contents (scripts/circuit-output.lua).
+function switching.refresh_output(depot)
+  output.refresh(depot, logistics)
+end
+-- What a delivery depot sends besides its contents (output.signals), or nil for anything else.
+function switching.circuit_outputs(entity)
+  local depot = delivery_depot(entity)
+  return depot and output.signals(depot, logistics)
+end
+switching.remove_output = output.remove
+switching.output_name = output.name
 
 switching.own_signals = own_signals
 switching.watch = watch

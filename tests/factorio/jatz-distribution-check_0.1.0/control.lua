@@ -2312,6 +2312,131 @@ local function setup_mining(surface)
   storage.deliveries.mining = { mine = mine, request = request, zone = surface.get_tile(4, -62).name }
 end
 
+-- What depots send on their wires besides their contents (scripts/circuit-output.lua), on a
+-- surface of their own: one depot of each kind, wired red to an empty constant combinator, and a
+-- request depot never wired. The request depot (125 wood asked for, 50 held, 5 freighters) is
+-- wired green too but sends on red only, also reads its empty slots (signal-E), and has a
+-- condition reading the network, "Depot requested amount > 100". The liquid provider is set to
+-- send its pipe segment, as saves from before did.
+local function setup_circuit_outputs()
+  local area = game.create_surface("jatz-circuit-outputs", { width = 96, height = 32 })
+  area.request_to_generate_chunks({ 0, 0 }, 2)
+  area.force_generate_chunk_requests()
+  for _, object in pairs(area.find_entities()) do
+    object.destroy()
+  end
+  local tiles = {}
+  for x = -40, 40 do
+    for y = -6, 6 do
+      tiles[#tiles + 1] = { name = "concrete", position = { x = x, y = y } }
+    end
+  end
+  area.set_tiles(tiles)
+  local red, green = defines.wire_connector_id.circuit_red, defines.wire_connector_id.circuit_green
+  local function hub(target, wire, y)
+    local combinator = area.create_entity({
+      name = "constant-combinator",
+      position = { target.position.x, target.position.y + y },
+      force = "player",
+    })
+    assert(target.get_wire_connector(wire, true).connect_to(combinator.get_wire_connector(wire, true), false))
+    return combinator
+  end
+  local outputs = {
+    provider = depot(area, "provider", -30.5, 0.5),
+    request = depot(area, "request", -20.5, 0.5, 5),
+    buffer = depot(area, "buffer", -10.5, 0.5, 2),
+    storage = depot(area, "storage", -0.5, 0.5, 2),
+    fuel = depot(area, "fuel", 9.5, 0.5),
+    water = depot(area, "liquid-provider", 19.5, 0.5),
+    unwired = depot(area, "request", 29.5, 0.5, 1),
+  }
+  assert(outputs.provider.insert({ name = "iron-plate", count = 20 }) == 20)
+  assert(remote.call("jatz-distribution", "set_request", outputs.request, "wood", 125))
+  assert(outputs.request.insert({ name = "wood", count = 50 }) == 50)
+  assert(remote.call("jatz-distribution", "set_request", outputs.buffer, "stone", 30))
+  assert(remote.call("jatz-distribution", "set_request", outputs.unwired, "stone", 30))
+  -- Freighter items in a storage depot's chest are cargo, not its fleet.
+  assert(outputs.storage.insert({ name = FREIGHTER, count = 7 }) == 7)
+  assert(outputs.fuel.insert({ name = "coal", count = 20 }) == 20)
+  local tank = area.find_entity(FUEL_TANK, outputs.fuel.position)
+  assert(tank.insert_fluid({ name = "petroleum-gas", amount = 50.5 }) == 50.5, "circuit outputs: no liquid fuel")
+  assert(outputs.water.insert_fluid({ name = "water", amount = 1000 }) == 1000)
+  outputs.hubs = {}
+  for _, name in ipairs({ "provider", "request", "buffer", "storage", "fuel", "water" }) do
+    outputs.hubs[name] = hub(outputs[name], red, 3)
+  end
+  outputs.green = hub(outputs.request, green, -3)
+  local behavior = outputs.request.get_or_create_control_behavior()
+  behavior.output_networks = { red = true, green = false }
+  behavior.read_empty_slots = true
+  local modes = defines.control_behavior.single_fluid_box.exclusive_mode
+  outputs.water.get_or_create_control_behavior().circuit_exclusive_mode_of_operation = modes.send_segment_contents
+  assert(
+    remote.call(
+      "jatz-distribution",
+      "set_circuit",
+      outputs.request,
+      true,
+      { first_signal = { type = "virtual", name = "jatz-signal-requested" }, comparator = ">", constant = 100 },
+      "network"
+    ),
+    "circuit outputs: condition refused"
+  )
+  storage.circuit_outputs = outputs
+end
+
+-- The signals on an entity's `wire`, as "type:name=count", sorted.
+local function wire_signals(entity, wire)
+  local network = entity.get_circuit_network(wire)
+  local list = {}
+  for _, signal in ipairs(network and network.signals or {}) do
+    local id = signal.signal
+    list[#list + 1] = (id.type or "item") .. ":" .. id.name .. "=" .. signal.count
+  end
+  table.sort(list)
+  return table.concat(list, ", ")
+end
+
+-- At tick 150, every depot has had its checks: what they send. Then the request depot's own wire
+-- gets 200 Depot requested amount from elsewhere, and the buffer depot's wire is taken away.
+local function watch_circuit_outputs(result)
+  local outputs = storage.circuit_outputs
+  local red, green = defines.wire_connector_id.circuit_red, defines.wire_connector_id.circuit_green
+  local area = outputs.request.surface
+  local row = { { -40, -6 }, { 40, 6 } }
+  if game.tick == 150 then
+    local found = {}
+    for _, name in ipairs({ "provider", "request", "buffer", "storage", "fuel", "water" }) do
+      found[name] = wire_signals(outputs[name], red)
+    end
+    local modes = defines.control_behavior.single_fluid_box.exclusive_mode
+    result.circuit_outputs = {
+      red = found,
+      request_green = wire_signals(outputs.request, green),
+      empty_slots = outputs.request.get_inventory(defines.inventory.chest).count_empty_stacks(),
+      water_mode = outputs.water.get_control_behavior().circuit_exclusive_mode_of_operation == modes.send_contents
+          and "send_contents"
+        or "other",
+      combinators = area.count_entities_filtered({ name = "jatz-depot-circuit-output", area = row }),
+      unwired = outputs.unwired.get_control_behavior() == nil,
+      fulfilled = remote.call("jatz-distribution", "get_circuit", outputs.request).fulfilled,
+    }
+    local behavior = outputs.hubs.request.get_or_create_control_behavior()
+    behavior.add_section().filters = {
+      { value = { type = "virtual", name = "jatz-signal-requested", quality = "normal" }, min = 200 },
+    }
+    outputs.hubs.buffer.destroy()
+  elseif game.tick == 152 then
+    result.circuit_outputs.fulfilled_with_200 =
+      remote.call("jatz-distribution", "get_circuit", outputs.request).fulfilled
+  elseif game.tick == 240 then
+    result.circuit_outputs.unwired_buffer = wire_signals(outputs.buffer, red)
+    result.circuit_outputs.combinators_after =
+      area.count_entities_filtered({ name = "jatz-depot-circuit-output", area = row })
+  end
+end
+
 -- Our Milestones preset addon (control.lua) must name only real items, as "name xquantity":
 -- Milestones drops unknown names without a word. tools/test_mod.py --mod with Milestones checks
 -- that Milestones loads the addon (it tracks only forces with players, so nothing is reached here).
@@ -3495,6 +3620,7 @@ script.on_init(function()
   setup_storage_charged()
   setup_storage_promises()
   setup_mining(surface)
+  setup_circuit_outputs()
   setup_robot_access(result)
   check_milestones(result)
   local start = { 0.5, 30.5 }
@@ -3534,6 +3660,7 @@ script.on_event(defines.events.on_tick, function(event)
   end
   watch_researched(surface)
   watch_storage_delivery(result)
+  watch_circuit_outputs(result)
   interfere(surface)
   lay_road_under(surface, result)
   if not result.driven_tiles and event.tick >= DRIVE_TICKS then

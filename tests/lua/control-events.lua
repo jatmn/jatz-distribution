@@ -330,7 +330,13 @@ prototypes = {
   fluid = { water = { fuel_value = 0 } },
   -- As with one of the Mining Drones mods installed (tests/lua/logistics.lua checks without).
   entity = { ["mining-depot"] = { type = "assembling-machine" } },
-  virtual_signal = { ["signal-A"] = {}, ["signal-each"] = {} },
+  virtual_signal = {
+    ["signal-A"] = {},
+    ["signal-each"] = {},
+    ["jatz-signal-requested"] = { localised_name = { "virtual-signal-name.jatz-signal-requested" } },
+    ["jatz-signal-freighters"] = { localised_name = { "virtual-signal-name.jatz-signal-freighters" } },
+    ["jatz-signal-freighters-wanted"] = { localised_name = { "virtual-signal-name.jatz-signal-freighters-wanted" } },
+  },
   quality = {
     normal = { name = "normal", level = 0, default_multiplier = 1 },
     uncommon = { name = "uncommon", level = 1, default_multiplier = 1.3 },
@@ -1172,6 +1178,15 @@ local function element(spec, parent)
     end
     return child
   end
+  function self.clear()
+    for _, child in ipairs(self.children) do
+      child.valid = false
+      if child.name then
+        self[child.name] = nil
+      end
+    end
+    self.children = {}
+  end
   function self.add_tab(tab, content)
     assert(self.type == "tabbed-pane" and tab.type == "tab" and tab.parent == self and content.parent == self)
   end
@@ -1207,6 +1222,14 @@ do -- With qualities (the Quality mod), an item request's quality has its own ro
   assert(logistics.set_request(request, "iron-plate", 50, "uncommon", "≥"))
   fire("on_gui_opened", { player_index = 15, entity = request })
   local inner = relative.jatz_request_frame.children[1]
+  local sends = inner.outputs_row.children
+  check(
+    "the panel shows what the depot also sends, each signal by its own icon and name",
+    sends[1].caption[1] == "jatz-gui.circuit-outputs"
+      and sends[2].sprite == "virtual-signal/jatz-signal-requested"
+      and sends[2].number == 50
+      and sends[2].tooltip[2] == prototypes.virtual_signal["jatz-signal-requested"].localised_name
+  )
   local row, graded = inner.request_row, inner.quality_row
   local chooser = row.jatz_request_item
   check(
@@ -3186,7 +3209,12 @@ do -- Every delivery depot's panel ends with its enable/disable circuit conditio
   fire("on_built_entity", { entity = request })
   fire("on_gui_opened", { player_index = 14, entity = request })
   inner = relative.jatz_request_frame.children[1]
-  check("so does a request depot's", inner.circuit_row and inner.children[#inner.children] == inner.condition_row)
+  check(
+    "so does a request depot's, with what it also sends under it",
+    inner.circuit_row
+      and inner.children[#inner.children - 1] == inner.condition_row
+      and inner.children[#inner.children] == inner.outputs_row
+  )
 
   -- Copy and Paste settings, and blueprints, carry it.
   fire("on_entity_settings_pasted", { source = provider, destination = request })

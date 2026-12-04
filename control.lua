@@ -11,6 +11,7 @@ local depot_settings = require("scripts.depot-settings")
 local request_gui = require("scripts.request-gui")
 local research = require("scripts.research")
 local road_monitor = require("scripts.road-monitor")
+local circuit_output = require("scripts.circuit-output")
 local tunnels = require("scripts.tunnels")
 local undo = require("scripts.undo")
 local legacy_depots = require("scripts.legacy-depots")
@@ -134,11 +135,13 @@ for _, event in ipairs({
 }) do
   script.on_event(event, on_built, built_filters)
 end
--- Freighters and request and buffer depots' truck chests cloned along with an area are removed: they belong to
--- the original's trips and depots, and a cloned depot makes its own. A Fuel depot's tank cloned with
--- its depot stays with the clone, fluid and all; one cloned without its depot is removed.
+-- Freighters, request and buffer depots' truck chests and depots' circuit output combinators cloned
+-- along with an area are removed: they belong to the original's trips and depots, and a cloned
+-- depot makes its own. A Fuel depot's tank cloned with its depot stays with the clone, fluid and
+-- all; one cloned without its depot is removed.
 local clone_filters = {
   { filter = "name", name = logistics.truck_chest },
+  { filter = "name", name = circuit_output.name },
   { filter = "name", name = logistics.fuel_tank },
   { filter = "name", name = tunnels.name },
 }

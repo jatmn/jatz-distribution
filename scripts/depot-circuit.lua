@@ -144,11 +144,21 @@ function depot_circuit.reads(condition)
   return key(first)
 end
 
--- The red and green circuit networks wired to an entity (none, one or two), with their colour.
-local function networks(entity)
+-- The red and green circuit networks a player's wire reaches the entity on (none, one or two),
+-- with their colour. `ours`: the colours the depot's own combinator is wired to it on
+-- (scripts/circuit-output.lua), which alone is no player's wire.
+local function networks(entity, ours)
   local found = {}
   for _, colour in ipairs({ "red", "green" }) do
     local network = entity.get_circuit_network(WIRES[colour])
+    if
+      network
+      and ours
+      and ours[colour]
+      and entity.get_wire_connector(WIRES[colour], false).real_connection_count < 2
+    then
+      network = nil
+    end
     if network then
       found[#found + 1] = { network = network, colour = colour }
     end
@@ -156,9 +166,9 @@ local function networks(entity)
   return found
 end
 
--- Whether any red or green wire reaches the entity.
-function depot_circuit.connected(entity)
-  return #networks(entity) > 0
+-- Whether a player's red or green wire reaches the entity (`ours` as for networks).
+function depot_circuit.connected(entity, ours)
+  return #networks(entity, ours) > 0
 end
 
 -- What the entity itself put on its `colour` wire as its contents, as signal counts by key, from
@@ -234,7 +244,8 @@ local function contents_reading(own)
 end
 
 -- The wires in `found`, red and green added together, each less what the depot put on it: its own
--- contents (`sent`, from `own`), and what `counted(network)` says road network monitors on that
+-- contents (`sent`, from `own`), what its own combinator sent there (`own.output(colour)`,
+-- scripts/circuit-output.lua), and what `counted(network)` says road network monitors on that
 -- network counted for it (a list of counts by key).
 local function external(entity, found, own, counted)
   local minus = {}
@@ -243,6 +254,10 @@ local function external(entity, found, own, counted)
     local mine = sent(entity, wire.colour, own)
     if mine then
       list[#list + 1] = mine
+    end
+    local extra = own.output and own.output(wire.colour)
+    if extra then
+      list[#list + 1] = extra
     end
     for _, counts in ipairs(counted and counted(wire.network) or {}) do
       list[#list + 1] = counts
@@ -320,7 +335,9 @@ end
 -- Whether a depot with this setting may take part in deliveries now: always unless the condition
 -- is in effect; then only while `condition` holds. `own` gives the depot's contents as counts by
 -- key: own.held() what it holds now, for the "contents" reading; own.sent() and own.segment() what
--- it put on its wires (its contents, its pipe segment's fluid), for "network" to take back out.
+-- it put on its wires (its contents, its pipe segment's fluid), and own.output(colour) what its own
+-- combinator sent on that colour, with own.wires the colours it is wired on, for "network" to take
+-- back out.
 -- Those must be what the wires carry: their signals are what every entity sent at the last circuit
 -- update, so a transfer since (earlier this tick) is not on them yet. `counted(network)` gives
 -- what road network monitors on that network counted for it.
@@ -331,12 +348,12 @@ function depot_circuit.allows(entity, enabled, condition, mode, own, counted)
   if mode == CONTENTS then
     return fulfilled(contents_reading(own.held()), condition or {})
   end
-  local found = networks(entity)
+  local found = networks(entity, own.wires)
   if #found == 0 then
     return true
   end
   local cache = {}
-  local once = {}
+  local once = { output = own.output }
   for _, name in ipairs({ "sent", "segment" }) do
     once[name] = function()
       cache[name] = cache[name] or own[name]()

@@ -997,6 +997,7 @@ logistics.enabled = switching.enabled
 logistics.holds_less = switching.holds_less
 logistics.claims_ahead = switching.claims_ahead
 logistics.get_circuit = switching.get_circuit
+logistics.circuit_outputs = switching.circuit_outputs
 logistics.set_circuit = switching.set_circuit
 
 -- Set by scripts/road-monitor.lua: what the road network monitors on a circuit network counted for
@@ -2582,6 +2583,10 @@ local function check_depot(id, depot)
   elseif depot.role == "fuel" then
     fuel_tank(depot.entity)
   end
+  -- What it sends on its wires besides its contents (scripts/circuit-output.lua).
+  if depot.entity.valid then
+    switching.refresh_output(depot)
+  end
 end
 
 -- Every trip's and every depot's check at once.
@@ -3774,6 +3779,7 @@ function logistics.on_object_destroyed(event)
     if depot.tank and depot.tank.valid then
       depot.tank.destroy()
     end
+    switching.remove_output(depot)
     storage.depots[id] = nil
     index_depot(id, depot, false)
     depot_removed(id)
@@ -3820,14 +3826,19 @@ end
 
 function logistics.on_cloned(source, destination)
   -- A Fuel depot's tank cloned with its depot stays, with its fluid (the depot adopts it); one cloned
-  -- without its depot goes, as do cloned freighters and truck chests: the cloned depot makes its own.
+  -- without its depot goes, as do cloned freighters, truck chests and circuit output combinators:
+  -- the cloned depot makes its own.
   if destination.name == FUEL_TANK then
     if not cloned_tank_kept(destination) then
       destination.destroy()
     end
     return
   end
-  if paint.is_drone(destination.name) or destination.name == TRUCK_CHEST then
+  if
+    paint.is_drone(destination.name)
+    or destination.name == TRUCK_CHEST
+    or destination.name == switching.output_name
+  then
     destination.destroy()
     return
   end
@@ -3879,6 +3890,8 @@ function logistics.replaced(old_id, entity)
   -- The old entity's inventory, and its custom status, which the new one doesn't show yet. A Fuel
   -- depot's tank follows its quality (fuel_tank), which the new one may not have.
   depot.stock_inventory, depot.shown_off, depot.tank_graded = nil, nil, nil
+  -- Its circuit output combinator was wired to the old one: the next check makes a new one.
+  switching.remove_output(depot)
   script.register_on_object_destroyed(entity)
   for _, other in pairs(depots) do
     local cooldowns = other.cooldowns
@@ -4068,6 +4081,13 @@ function logistics.add_all()
   -- Mods changed: roads, freighters and research may have too. The depot index is built afresh.
   storage.road_lengths, storage.road_answers, storage.research_levels = nil, nil, nil
   storage.depot_index = nil
+  -- What depots send on their wires, at once: a liquid depot from before sending its whole pipe
+  -- segment's fluid sends its own tank's from now on (scripts/circuit-output.lua).
+  for _, depot in pairs(storage.depots) do
+    if depot.entity.valid then
+      switching.refresh_output(depot)
+    end
+  end
 end
 
 -- A request depot's freighters: how many are in its slot, how many are out on trips, and the most
@@ -4122,6 +4142,7 @@ logistics.request_freighters = robot_requests.request_freighters
 logistics.remove_freighters = robot_requests.remove_freighters
 logistics.freighter_total = robot_requests.freighter_total
 logistics.match_freighters = robot_requests.match_freighters
+logistics.freighter_target = robot_requests.target
 logistics.trim_freighter_requests = robot_requests.trim_freighter_requests
 
 -- Depot settings in blueprints, copy and paste and undo (scripts/blueprints.lua).

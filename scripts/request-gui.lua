@@ -470,6 +470,56 @@ local function show_condition(inner, entity)
   show_circuit_status(inner, entity)
 end
 
+-- What the depot sends on its wires besides its contents (scripts/circuit-output.lua), as signal
+-- slots with their amounts, after a caption: our own signals (the requested amount, freighters
+-- present and wanted), a liquid depot's parked fluid. Only depots with a fleet have the row
+-- (`sends_more`): providers, Mining Drones' mining depot among them, send nothing more. Built again
+-- only when the signals change, so a tooltip being read stays.
+local function sends_more(entity)
+  return FLEET[entity.name]
+end
+
+local function show_outputs(inner, entity)
+  local row = inner.outputs_row
+  local list = row and logistics.circuit_outputs(entity)
+  if not list then
+    return
+  end
+  local slots = row.children
+  local same = #slots == #list + 1 or (#list == 0 and #slots == 2 and slots[2].type == "label")
+  for index, filter in ipairs(list) do
+    same = same and slots[index + 1].name == filter.value.type .. "/" .. filter.value.name
+  end
+  if same then
+    for index, filter in ipairs(list) do
+      slots[index + 1].number = filter.min
+    end
+    return
+  end
+  row.clear()
+  row.add({
+    type = "label",
+    caption = { "jatz-gui.circuit-outputs" },
+    tooltip = { "jatz-gui.circuit-outputs-tooltip" },
+  })
+  if #list == 0 then
+    row.add({ type = "label", caption = { "jatz-gui.circuit-outputs-none" } })
+  end
+  for _, filter in ipairs(list) do
+    local value = filter.value
+    local virtual = value.type == "virtual"
+    local prototype = (virtual and prototypes.virtual_signal or prototypes[value.type])[value.name]
+    row.add({
+      type = "sprite-button",
+      name = value.type .. "/" .. value.name,
+      style = "transparent_slot",
+      sprite = (virtual and "virtual-signal" or value.type) .. "/" .. value.name,
+      number = filter.min,
+      tooltip = { "jatz-gui.circuit-output-tooltip", prototype.localised_name },
+    })
+  end
+end
+
 -- The enable/disable circuit condition of every delivery depot.
 local function add_circuit(inner, entity)
   inner.add({ type = "line", direction = "horizontal" })
@@ -527,6 +577,11 @@ local function add_circuit(inner, entity)
   })
   constant.style.width = 80
   show_condition(inner, entity)
+  if sends_more(entity) then
+    local outputs = inner.add({ type = "flow", name = "outputs_row", direction = "horizontal" })
+    outputs.style.vertical_align = "center"
+    show_outputs(inner, entity)
+  end
 end
 
 -- Store what the condition editor shows, then show it as stored.
@@ -1284,6 +1339,7 @@ local function refresh()
         or (requesting and not LIQUID[entity.name] and not inner[TRASH_UNREQUESTED])
         or (requesting and not LIQUID[entity.name] and not inner.minimum_load_row)
         or not inner.circuit_mode_row
+        or (sends_more(entity) and not inner.outputs_row)
         or (robot_access.get(entity) ~= nil and not inner[ROBOT_ACCESS])
       then
         -- A panel opened before an update that changed its layout: build it again.
@@ -1326,6 +1382,7 @@ local function refresh()
         show_robot_access(inner[ROBOT_ACCESS], entity)
       end
       show_circuit_status(inner, entity)
+      show_outputs(inner, entity)
     else
       storage.request_gui[index] = nil
     end

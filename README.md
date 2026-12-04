@@ -43,7 +43,7 @@ You'll feel at home: roads, provider and request depots, buffers, fluids and fue
 - **Cargo stays intact.** Armor keeps its equipment and food keeps track of its spoilage on the way.
 - **You choose who supplies whom.** Set the priority of providers, buffers and storage depots from 1 to 10. All start at 5. Freighters prefer reachable storage, then use the request depot's buffer preference to choose between buffers and providers. A startup setting lets buffers pull from lower-priority buffers, to gather stock centrally.
 - **Road tunnels.** Like underground belts for your roads: freighters drive in at one end and come out at the other, under whatever stands between.
-- **Circuit control built in.** Switch provider, request, buffer and storage depots on or off with a circuit condition that reads the network or just the depot's own contents. The **road network monitor** reads what a whole road network holds, or what its request depots still need.
+- **Circuit control built in.** Depots send their stock, their request and their freighters present and wanted on their wires, with signals of their own. Switch provider, request, buffer and storage depots on or off with a circuit condition that reads the network or just the depot's own contents. The **road network monitor** reads what a whole road network holds, or what its request depots still need.
 - **See your whole network.** The **Freighter network** button on the shortcut bar shows your freighters and depots, and every item and fluid: what your depots hold, how many request it, and what is still needed. With Space Age, pick a planet or platform.
 - **Robots welcome, if you want them.** Tick a box to let logistic robots use a provider or storage depot as a passive provider chest, or a buffer depot as a buffer chest.
 - **Losses replace themselves.** A request depot that loses a freighter asks construction robots for a new one.
@@ -93,6 +93,28 @@ That's it. Freighters set off, load up and bring the goods home. A status light 
 ## Recipes and research
 
 **Freight system** (after Engine, 200 × red and green) unlocks the item and fuel depots, the freighter and road. **Liquid freight**, **Road network monitor** and **Road tunnels** follow, and upgrades make freighters faster (with infinite levels) and carry up to 12 stacks or 4,500 fluid. Every recipe uses things you can already make when its research finishes. The [Mod Portal page](https://mods.factorio.com/mod/jatz-distribution) shows each recipe, and the [player guide](docs/guide.md#research) has the research tree.
+
+---
+
+## Circuit signals
+
+Wire any depot and it sends what it holds, as a chest or tank does. Request, buffer and storage depots also send signals of their own, as the table shows. Find them in any signal picker, in the **Signals** tab, in the row right under **Everything**, **Anything** and **Each**:
+
+| Signal | Its icon | Sent by | The amount |
+| --- | --- | --- | --- |
+| **Depot requested amount** | ![Depot requested amount: the request depot icon with a blue "i"](portal/images/signal-requested.png) | Request and buffer depots, item and liquid | The amount the depot asks for |
+| **Freighters present** | ![Freighters present: the freighter icon with a green check mark](portal/images/signal-freighters.png) | Request, buffer and storage depots | Freighters in its slot plus those out on trips |
+| **Freighters wanted** | ![Freighters wanted: the freighter icon with a plus](portal/images/signal-freighters-wanted.png) | Request, buffer and storage depots | How many it is being brought up to by robots, or else the freighters present |
+
+They look like the depot and the freighter with a small mark in the corner. They're not the game's own check mark, plus or info signals, so they never mix with your other wiring. The request is never added to the item's own signal: a depot holding 50 wood with a request for 125 sends 50 wood and a **Depot requested amount** of 125, even with no wood at all. A depot's panel lists what it sends under **Also sends**.
+
+Some uses:
+
+- **Feed a depot only while it's short.** Wire an inserter to the request depot with *wood < Depot requested amount*: it loads wood until the chest holds the request, then stops.
+- **Spot a depot missing freighters.** Light a lamp with *Freighters present < Freighters wanted* while robots are still bringing trucks or replacing lost ones.
+- **Watch a whole fleet.** Several depots on one wire add up, so a combinator reading **Freighters present** from all of them counts every truck on that wire.
+
+Fuel depots also send the liquid fuel in their tank, and liquid depots send their own tank, never their whole pipe segment, plus, while **Use freighter storage** is ticked, the fluid parked in their freighters. The [player guide](docs/guide.md#circuit-network) has the details.
 
 ---
 
