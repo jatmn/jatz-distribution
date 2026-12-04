@@ -273,5 +273,5 @@ With [Milestones](https://mods.factorio.com/mod/Milestones) installed, its list 
 - Freighters out on deliveries make a little pollution.
 - Cargo keeps its data on the way: armor keeps its equipment, food how far it has spoiled.
 - In alt mode, a loaded freighter shows the icon of what it carries.
-- Provider, request, buffer and fuel depots have 48 slots each by default, like a steel chest. Each kind's slot count (1 to 1,000) is under **Settings → Mod settings → Startup**. Making it smaller on an existing save can lose the items in the slots taken away.
+- Provider, request, buffer, storage and fuel depots have 48 slots each by default, like a steel chest. Each kind's slot count (1 to 1,000) is under **Settings → Mod settings → Startup**. Making it smaller on an existing save can lose the items in the slots taken away.
 - Provider depots are red, request depots blue, buffer depots green, storage depots yellow and the fuel depot amber. See [the depot art](../assets/depots/README.md#paint-layers) for the paint layers.

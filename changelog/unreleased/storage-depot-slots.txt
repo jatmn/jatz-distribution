@@ -1,0 +1,2 @@
+  Bugfixes:
+    - Storage depots now have a startup setting for chest slots, with 48 slots by default.
