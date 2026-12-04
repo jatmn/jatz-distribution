@@ -16,7 +16,7 @@ Placed unrotated, every depot loads from the south, one tile beyond its 3x3 foot
 
 Some decoratives draw on `floor` or `object`, above any ground layer, so `scripts/loading-zone.lua` clears decoratives from the loading zone whenever a depot is built by any means or turned, and on `on_init` and `on_configuration_changed`.
 
-The Storage depot uses the Provider depot's geometry and sprite layers with yellow identification paint. The same palette gives the Storage icon and cargo wreck their yellow paint.
+The Storage depot uses the Provider depot's geometry and sprite layers with yellow identification paint. The generated definition names the shared sheets for both the mod and the standalone artwork fixture. The same palette gives the Storage icon and cargo wreck their yellow paint.
 
 ## Depot road
 

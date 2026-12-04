@@ -180,9 +180,8 @@ end
 for index, role in ipairs(ORDER) do
   local definition = definitions[role][SIZE]
   local name = "jatz-" .. role .. "-depot"
-  local art_role = role == "storage" and "provider" or role
   local artwork =
-    orientation.pictures(role, pictures(constants.mod_name, art_role, SIZE, definition.palette, constants.depot_sheets))
+    orientation.pictures(role, pictures(constants.mod_name, role, SIZE, definition.palette, constants.depot_sheets))
   local icon = string.format(constants.depot_icon, role)
   local entity
   if #definition.ports == 0 or role == "fuel" then

@@ -97,6 +97,7 @@ return {
     [3] = {
       size = 3,
       scale = 0.46875,
+      sheet_role = "provider",
       palette = {
         role = { 0.94, 0.84, 0.12 },
         clamps = { 0.8, 0.38, 0.12 },
