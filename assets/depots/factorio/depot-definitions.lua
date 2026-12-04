@@ -1,4 +1,4 @@
--- Generated from asset.json files by package_depots.py.
+-- Generated from depot art and palette records by package_depots.py.
 return {
   ["buffer"] = {
     [3] = {
@@ -87,6 +87,19 @@ return {
       scale = 0.46875,
       palette = {
         role = { 0.23, 0.42, 0.69 },
+        clamps = { 0.8, 0.38, 0.12 },
+        housing = { 0.43, 0.43, 0.4 },
+      },
+      ports = {},
+    },
+  },
+  ["storage"] = {
+    [3] = {
+      size = 3,
+      scale = 0.46875,
+      sheet_role = "provider",
+      palette = {
+        role = { 0.94, 0.84, 0.12 },
         clamps = { 0.8, 0.38, 0.12 },
         housing = { 0.43, 0.43, 0.4 },
       },

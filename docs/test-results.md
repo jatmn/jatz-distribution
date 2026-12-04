@@ -34,6 +34,15 @@ Issue #139 on `queue/depot-139`. Factorio 2.1.25 (build 88022) headless on Linux
 - The packaged mod passed `tools/test_mod.py` with the base game and Space Age. A buffer leaves 20 items at the nearer provider, collects 35 from a farther source with a minimum of 30, and waits with 15 still needed.
 - The headless depot-panel scenario verified the actual slider and text field, including a value that expands the slider range. The blueprint overlay fixture applied positive and zero settings to a standing depot, and clearing a pasted minimum restored the saved Full loads only preference. Graphical layout remains unverified.
 
+## Storage depot paint (December 4, 2026)
+
+Issue #146 on `fix/storage-depot-yellow`, based on `f2d1b50`. Factorio 2.1.25 (build 88022) headless on Linux.
+
+- The data-stage check rejected the original red paint. The packaged mod passed with the base game and Space Age, including checks for matching yellow paint on all four building directions and the wreck, and the Storage icon on the item, building and wreck. The placement fixture still checks the facing of each spawned Storage wreck.
+- The regenerated icon matched its committed pixels at all four mipmap levels.
+- The standalone artwork fixture's sprite references resolve against the sheets staged by its runner. Its headless placement, rotation, pipe and save reload checks passed.
+- **Graphical check passed (owner-confirmed).** The Storage depot's yellow building, icon and wreck were verified in game.
+
 ## Storage depots (December 4, 2026)
 
 Issue #147 against `main` at `a278f6d`. Factorio 2.1.25 (build 88022) headless on Linux x86-64 and Lua 5.2.4.

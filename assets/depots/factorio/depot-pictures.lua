@@ -6,7 +6,8 @@ local definitions = require("prototypes.depot-definitions")
 return function(mod_name, role, size, palette, layout)
   local definition = definitions[role][size]
   palette = palette or {}
-  local prefix = "__" .. mod_name .. "__/" .. string.format(layout or "graphics/depots/%s/%d/", role, size)
+  local sheet_role = definition.sheet_role or role
+  local prefix = "__" .. mod_name .. "__/" .. string.format(layout or "graphics/depots/%s/%d/", sheet_role, size)
   local pictures = {}
   for index, direction in ipairs({ "north", "east", "south", "west" }) do
     local function layer(name, tint, shadow)

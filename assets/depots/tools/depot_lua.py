@@ -15,13 +15,19 @@ CONNECTOR_RECORD = ROOT / 'connectors/validation.json'
 
 
 def definitions_lua(root=ROOT):
-    """depot-definitions.lua from every active <role>/3/asset.json, in StyLua format."""
-    lines = ['-- Generated from asset.json files by package_depots.py.', 'return {']
-    for role in sorted({path.parents[1].name for path in root.glob('*/3/asset.json')}):
+    """depot-definitions.lua from the committed depot art and palettes, in StyLua format."""
+    assets = {path.parents[1].name: json.loads(path.read_text()) for path in root.glob('*/3/asset.json')}
+    provider = assets['provider']
+    storage_paint = json.loads((root / 'storage-paint.json').read_text())
+    assets['storage'] = {**provider, 'sheet_role': 'provider', 'palette': {**provider['palette'], **storage_paint}}
+    lines = ['-- Generated from depot art and palette records by package_depots.py.', 'return {']
+    for role, meta in sorted(assets.items()):
         lines.append(f'  ["{role}"] = {{')
         for size in [3]:
-            meta = json.loads((root / role / str(size) / 'asset.json').read_text())
-            lines += [f'    [{size}] = {{', f'      size = {size},', f'      scale = {meta["game_scale"]},', '      palette = {']
+            lines += [f'    [{size}] = {{', f'      size = {size},', f'      scale = {meta["game_scale"]},']
+            if 'sheet_role' in meta:
+                lines.append(f'      sheet_role = "{meta["sheet_role"]}",')
+            lines.append('      palette = {')
             for semantic, channel in [('role', 'cab'), ('clamps', 'trim'), ('housing', 'cargo')]:
                 values = ', '.join(str(value) for value in meta['palette'][channel])
                 lines.append(f'        {semantic} = {{ {values} }},')
