@@ -37,7 +37,8 @@ Issue #139 on `queue/depot-139`. Factorio 2.1.25 (build 88022) headless on Linux
 Issue #155 on `fix/minimum-load-controls-155`, based on `208db3f`, used the same Lua and Factorio versions.
 
 - The Lua event regression failed on the original request panel and passed with the fix. It covers open panels, refreshes, stale input events, and both directions of the exclusion on item request and buffer depots. A saved positive minimum stays editable when it overrides a saved Full loads only preference.
-- The packaged mod passed with the base game and Space Age. The `drop-freighters` scenario checked the enabled state of both real GUI elements on each item depot. The graphical client check remains pending.
+- The packaged mod passed with the base game and Space Age. The `drop-freighters` scenario checked both real minimum inputs on each item depot and verified replacing a positive minimum after temporarily emptying the field.
+- The review regressions failed on the original PR head and pass after the follow-up. They check immediate restoration after rejected input, replacing a saved minimum, and preserving newer settings when a stale blank is confirmed. The graphical client check remains pending.
 
 ## Storage depot paint (December 4, 2026)
 

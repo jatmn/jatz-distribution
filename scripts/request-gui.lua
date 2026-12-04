@@ -306,10 +306,15 @@ local function show_minimum_load(inner, entity, normalize_empty)
   if slider.slider_value ~= count then
     slider.slider_value = count
   end
-  if count > 0 or field.text ~= "" or normalize_empty then
+  local pending_clear = field.tags and field.tags.minimum_before_clear
+  local keep_blank = not normalize_empty and full_loads and pending_clear == count and field.text == ""
+  if not keep_blank and (count > 0 or field.text ~= "" or normalize_empty or pending_clear) then
     local text = tostring(count)
     if field.text ~= text then
       field.text = text
+    end
+    if pending_clear then
+      field.tags = {}
     end
   end
   inner[FULL_LOADS].enabled = count == 0
@@ -930,12 +935,20 @@ end
 local function on_gui_text_changed(event)
   if event.element.name == MINIMUM_LOAD_COUNT then
     local entity = opened_depot(game.get_player(event.player_index), true)
-    if
-      entity
-      and minimum_load_enabled(logistics.get_minimum_load(entity), logistics.get_full_loads(entity))
-      and logistics.set_minimum_load(entity, tonumber(event.text) or 0)
-    then
-      show_minimum_load(event.element.parent.parent, entity)
+    if entity then
+      local field = event.element
+      local count = logistics.get_minimum_load(entity)
+      local full_loads = logistics.get_full_loads(entity)
+      local enabled = minimum_load_enabled(count, full_loads)
+      if enabled then
+        if event.text == "" and full_loads then
+          -- A transient blank must not commit zero and lock the field before the next key.
+          field.tags = { minimum_before_clear = count }
+        else
+          logistics.set_minimum_load(entity, tonumber(event.text) or 0)
+        end
+      end
+      show_minimum_load(field.parent.parent, entity, not enabled)
     end
     return
   end
@@ -979,7 +992,16 @@ local function on_gui_confirmed(event)
     if name == COUNT then
       show_request_count(event.element, entity, true)
     else
-      show_minimum_load(event.element.parent.parent, entity, true)
+      local field = event.element
+      local pending_clear = field.tags and field.tags.minimum_before_clear
+      if
+        field.text == ""
+        and pending_clear == logistics.get_minimum_load(entity)
+        and logistics.get_full_loads(entity)
+      then
+        logistics.set_minimum_load(entity, 0)
+      end
+      show_minimum_load(field.parent.parent, entity, true)
     end
   end
 end
@@ -1139,8 +1161,10 @@ local function on_gui_checked_state_changed(event)
   end
   if event.element.name == FULL_LOADS then
     local entity = opened_depot(game.get_player(event.player_index))
-    if entity and logistics.get_minimum_load(entity) == 0 then
-      logistics.set_full_loads(entity, event.element.state)
+    if entity then
+      if logistics.get_minimum_load(entity) == 0 then
+        logistics.set_full_loads(entity, event.element.state)
+      end
       if event.element.parent then
         show_minimum_load(event.element.parent, entity)
       end
@@ -1187,11 +1211,10 @@ end
 local function on_gui_value_changed(event)
   if event.element.name == MINIMUM_LOAD_SLIDER then
     local entity = opened_depot(game.get_player(event.player_index), true)
-    if
-      entity
-      and minimum_load_enabled(logistics.get_minimum_load(entity), logistics.get_full_loads(entity))
-      and logistics.set_minimum_load(entity, event.element.slider_value)
-    then
+    if entity then
+      if minimum_load_enabled(logistics.get_minimum_load(entity), logistics.get_full_loads(entity)) then
+        logistics.set_minimum_load(entity, event.element.slider_value)
+      end
       show_minimum_load(event.element.parent.parent, entity, true)
     end
     return

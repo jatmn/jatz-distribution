@@ -44,6 +44,16 @@ local function check_quantity(player, depot)
   })
   assert(minimum.text == "1000" and slider.slider_value == 1000, "typing did not normalize and resize the slider")
   assert(logistics.set_full_loads(depot, true))
+  local change_minimum = script.get_event_handler(defines.events.on_gui_text_changed)
+  minimum.text = ""
+  change_minimum({ player_index = player.index, element = minimum, text = minimum.text })
+  assert(
+    minimum.text == "" and minimum.enabled and slider.slider_value == 1000 and logistics.get_minimum_load(depot) == 1000,
+    "an empty edit locked the minimum field before typing a replacement"
+  )
+  minimum.text = "75"
+  change_minimum({ player_index = player.index, element = minimum, text = minimum.text })
+  assert(minimum.text == "75" and slider.slider_value == 75, "typing a replacement minimum did not update the slider")
   slider.slider_value = 0
   move_slider({ player_index = player.index, element = slider })
   assert(

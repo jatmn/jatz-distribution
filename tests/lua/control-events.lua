@@ -2659,14 +2659,18 @@ do -- Both item depot panels keep the two load rules mutually exclusive.
     -- The panel still shows the old state until refresh. Neither handler may trust it.
     slider.slider_value = 12
     fire("on_gui_value_changed", { player_index = 11, element = slider })
-    check(role .. " ignores a stale slider event", logistics.get_minimum_load(entity) == 0)
+    check(
+      role .. " restores the controls immediately after a stale slider event",
+      logistics.get_minimum_load(entity) == 0 and slider.slider_value == 0 and full.state and not slider.enabled
+    )
+    assert(logistics.set_full_loads(entity, false))
+    nth[30]()
+    assert(logistics.set_full_loads(entity, true))
     field.text = "24"
     fire("on_gui_text_changed", { player_index = 11, element = field, text = field.text })
-    check(role .. " ignores a stale text event", logistics.get_minimum_load(entity) == 0)
-    nth[30]()
     check(
-      role .. " refreshes the minimum inputs from the depot setting",
-      full.state and slider.enabled == false and field.enabled == false
+      role .. " restores the controls immediately after a stale text event",
+      logistics.get_minimum_load(entity) == 0 and field.text == "0" and full.state and not field.enabled
     )
 
     full.state = false
@@ -2676,17 +2680,42 @@ do -- Both item depot panels keep the two load rules mutually exclusive.
     check(role .. " setting a minimum disables Full loads only", not full.enabled and field.text == "12")
     full.state = true
     fire("on_gui_checked_state_changed", { player_index = 11, element = full })
-    check(role .. " refuses Full loads only while the minimum is positive", not logistics.get_full_loads(entity))
+    check(
+      role .. " restores the checkbox immediately after a stale click while the minimum is positive",
+      not logistics.get_full_loads(entity) and not full.state and not full.enabled
+    )
     assert(logistics.set_full_loads(entity, true))
     nth[30]()
     check(
       role .. " can still edit a saved minimum that overrides the full-load preference",
       slider.enabled and field.enabled
     )
-    field.text = "0"
+    field.text = ""
+    fire("on_gui_text_changed", { player_index = 11, element = field, text = field.text })
+    nth[30]()
+    check(
+      role .. " can empty a saved minimum before typing a replacement",
+      field.enabled and field.text == "" and slider.slider_value == 12 and logistics.get_minimum_load(entity) == 12
+    )
+    field.text = "24"
     fire("on_gui_text_changed", { player_index = 11, element = field, text = field.text })
     check(
-      role .. " clearing the minimum restores the saved full-load preference and disables both inputs",
+      role .. " applies a replacement minimum",
+      logistics.get_minimum_load(entity) == 24 and slider.slider_value == 24
+    )
+    field.text = ""
+    fire("on_gui_text_changed", { player_index = 11, element = field, text = field.text })
+    assert(logistics.set_minimum_load(entity, 15))
+    fire("on_gui_confirmed", { player_index = 11, element = field })
+    check(
+      role .. " an empty confirmation preserves a newer external minimum",
+      field.text == "15" and slider.slider_value == 15
+    )
+    field.text = ""
+    fire("on_gui_text_changed", { player_index = 11, element = field, text = field.text })
+    fire("on_gui_confirmed", { player_index = 11, element = field })
+    check(
+      role .. " confirming a blank clears the minimum and restores the saved full-load preference",
       full.enabled and full.state and slider.enabled == false and field.enabled == false
     )
   end
