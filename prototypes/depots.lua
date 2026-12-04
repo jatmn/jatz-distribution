@@ -95,9 +95,9 @@ end
 
 -- Every depot takes red and green circuit wires, whichever way it faces (containers with four
 -- directions need one connector per direction; the steel chest's single one can't be used). Item
--- depots read their contents and tanks their fluid as usual; delivery depots also have an
--- enable/disable condition in their panel, which scripts/logistics.lua applies
--- (scripts/depot-circuit.lua).
+-- depots read their contents and tanks their fluid as usual, and scripts/circuit-output.lua adds
+-- our own signals at the same connector; delivery depots also have an enable/disable condition in
+-- their panel, which scripts/logistics.lua applies (scripts/depot-circuit.lua).
 -- Liquid depots have it where a 3x3 assembling machine does, on the skid's front corner. Item
 -- depots (and the Fuel depot) would have it on the edge of their loading opening there, so theirs
 -- sits higher and further out, on the right-hand pillar below its painted band, which every one of

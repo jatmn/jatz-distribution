@@ -1,10 +1,12 @@
 # Circuit network
 
-Every depot takes red and green wires. Provider, request, buffer and storage depots also have an enable/disable condition, like a logistic chest's. The road network monitor puts one reading of the depots on its road network on the wires. Player view: [player guide](../guide.md).
+Every depot takes red and green wires, and sends its contents and our own signals on them (issue #152). Provider, request, buffer and storage depots also have an enable/disable condition, like a logistic chest's. The road network monitor puts one reading of the depots on its road network on the wires. Player view: [player guide](../guide.md).
 
 ## Code
 
 - `prototypes/depots.lua`: the wire connectors.
+- `prototypes/circuit-signals.lua`: our virtual signals and the hidden circuit output combinator; a mining depot's connector.
+- `scripts/circuit-output.lua`: what a depot sends besides its contents.
 - `scripts/depot-circuit.lua`: conditions (`condition`, `reads`, `allows`) and the depot's own share (`external`).
 - `scripts/circuit-switch.lua`: each depot's switching, the per-tick sample, `get_circuit` and `set_circuit`.
 - `scripts/logistics.lua`: gating deliveries and promises.
@@ -16,6 +18,25 @@ Every depot takes red and green wires. Provider, request, buffer and storage dep
 - Item and Fuel depots' connector (`PILLAR_CONNECTOR`) sits on the right-hand pillar below the painted band, not on the loading opening's edge (the owner, November 5, 2026).
 - Engine trap: a container with `direction_count = 4` needs one connector per direction, so the steel chest's single connector can't be reused.
 - The hidden storage tank under a Fuel depot has no connector.
+- Mining Drones Remastered's mining depot has none: it gets an assembling machine's. One a Mining Drones version already has is kept.
+
+## What depots send
+
+Issue #152, with the owner's decisions of December 4, 2026: everything goes out through the depot's own connector, with nothing extra to see; the request is a signal of its own, never the item or fluid signal (which means stock); old saves keep their wiring.
+
+- Contents: the game's own reading (a chest's `read_contents`, a tank's `send_contents`), as before.
+- `jatz-signal-requested`, `jatz-signal-freighters`, `jatz-signal-freighters-wanted`: virtual signals in their own subgroup (`jatz-circuit-signals`), each the depot or freighter icon with a base signal's mark. Requested: request and buffer depots. Freighters: request, buffer and storage depots (slot plus trips; freighter items in a storage depot's chest are cargo and go out as items). Wanted: the replenishment target (`freighter-requests.lua`: robots bringing freighters, a lost one's replacement), else the present count; there is no stored fleet size to send.
+- A Fuel depot's hidden tank's fluid, while the chest reads contents. A liquid request or buffer depot's parked fluid (`depot.reserve`, the road network monitor's rule), while its tank sends contents. A mining depot's output inventory, with its assembling machine's `circuit_read_contents` (which counts drones) switched off. Each floored. An item provider sends nothing more and gets no combinator.
+- A liquid depot set to send its pipe segment is set to send its contents, at each check and when mods change, so saves from before read the depot's own tank.
+- The empty-slot reading (`read_empty_slots`, signal-E by default) is untouched: no migration of it.
+
+### The circuit output combinator
+
+A container or storage tank can't send signals of a script's choosing, so a hidden constant combinator (`jatz-depot-circuit-output`: not selectable, drawn as nothing, no wires drawn, not blueprintable, collides with nothing) stands on the depot and is wired to its connector with script wires (`defines.wire_origin.script`).
+
+- It is made at the depot's once-a-second check once a player's wire reaches the depot (a control behavior exists once it has been wired, so never-wired depots cost one call), and destroyed once none does, with the depot, or when the depot is replaced by a new entity (swaps, quality upgrades, legacy depots; the next check makes a new one). A cloned one is removed; a cloned depot makes its own.
+- It is wired only on the colours the depot's `output_networks` allows, and only where a player's wire reaches the depot (`real_connection_count` above its own wire), so its wire alone never makes a network the depot's condition reads (`depot_circuit.connected`, `networks`).
+- Its filters are written only when they change. A combinator's signals reach the wire at the next circuit update: `output.sent` gives what is on the wire now (nothing on a wire connected this tick, the previous filters on the tick they change).
 
 ## The enable/disable condition
 
@@ -36,6 +57,7 @@ The owner's request, November 5, 2026: a depot's own stock must not count when i
 The game gives chests a read toggle; 2.1 has no API for one entity's share of a network, so "network" mode subtracts, per wire (`external`):
 
 - what the depot sends itself, only on the colours its `output_networks` allows (a container's contents, a tank's fluid or its pipe segment's fluid). Other kinds, such as a mining depot's assembling machine, aren't worked out: nothing is subtracted.
+- what its circuit output combinator sent on that colour (`output.sent`): our signals, a Fuel depot's liquid fuel, parked fluid, a mining depot's output.
 - what road network monitors on that network counted for it.
 
 Engine facts, probed on 2.1.24:
@@ -76,4 +98,4 @@ Freighters promise what they will load at a provider ([roads and deliveries](roa
 
 ## Tests
 
-`tests/lua/logistics.lua`, `tests/lua/control-events.lua` and the check mod; see [testing](../testing.md).
+`tests/lua/logistics.lua` (with `tests/lua/circuit-outputs.lua`), `tests/lua/control-events.lua` and the check mod (`setup_circuit_outputs`); see [testing](../testing.md).

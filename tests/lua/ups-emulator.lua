@@ -872,6 +872,10 @@ local function new_depot(surface, name, x, y, direction)
   function entity.to_be_deconstructed()
     return false
   end
+  -- Never wired: no control behavior (scripts/circuit-output.lua).
+  function entity.get_control_behavior()
+    return nil
+  end
   return natives(entity), chest
 end
 

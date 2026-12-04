@@ -17,6 +17,7 @@ defines = {
   target_type = { entity = 1 },
   entity_status_diode = { green = 1, red = 2, yellow = 3 },
   wire_connector_id = { circuit_red = 1, circuit_green = 2 },
+  wire_origin = { player = 0, script = 1 },
   -- Factorio 2.1's values (probed on 2.1.24): containers 1, storage tanks 7, send_contents 1.
   control_behavior = {
     type = { container = 1, single_fluid_box = 7 },
@@ -71,6 +72,9 @@ prototypes = {
     ["signal-everything"] = {},
     ["signal-anything"] = {},
     ["signal-each"] = {},
+    ["jatz-signal-requested"] = {},
+    ["jatz-signal-freighters"] = {},
+    ["jatz-signal-freighters-wanted"] = {},
   },
   -- As the game lists them (with the Quality mod: levels, and the default bonus each gives), and its
   -- hidden quality items never have.
@@ -498,6 +502,24 @@ local function entity(name, x, y, contents)
     get_control_behavior = function()
       return nil
     end,
+    -- Its red and green wire connectors: a player's wire while get_circuit_network finds a network
+    -- there (or `player` wires, once set), and the script wires of the depot's circuit output
+    -- combinator (scripts/circuit-output.lua).
+    get_wire_connector = function(id)
+      self.connectors = self.connectors or {}
+      local connector = self.connectors[id]
+      if not connector then
+        connector = setmetatable({ owner = self, script = 0 }, {
+          __index = function(own, field)
+            if field == "real_connection_count" then
+              return (own.player or (self.get_circuit_network(id) and 1 or 0)) + own.script
+            end
+          end,
+        })
+        self.connectors[id] = connector
+      end
+      return connector
+    end,
     -- Marked for deconstruction only once a check sets `marked`.
     to_be_deconstructed = function()
       return self.marked == true
@@ -579,7 +601,51 @@ local function reset()
     surface.polluted = surface.polluted + amount
   end
   surface.created = {}
+  -- Depots' circuit output combinators (scripts/circuit-output.lua), as made.
+  surface.outputs = {}
+  local function circuit_output(parameters)
+    local section = {}
+    local combinator = { valid = true, name = parameters.name, position = parameters.position, wired = {} }
+    combinator.force, combinator.section = parameters.force, section
+    function combinator.get_or_create_control_behavior()
+      return {
+        get_section = function(index)
+          assert(index == 1, "one section")
+          return section
+        end,
+      }
+    end
+    function combinator.get_wire_connector(id, create)
+      assert(create and (id == 1 or id == 2), "a red or green connector, made if missing")
+      return {
+        connect_to = function(target, reach_check, origin)
+          assert(reach_check == false and origin == defines.wire_origin.script, "a script wire")
+          assert(not combinator.wired[id], "wired twice")
+          target.script = target.script + 1
+          combinator.wired[id] = target
+          return true
+        end,
+        disconnect_from = function(target, origin)
+          assert(origin == defines.wire_origin.script and combinator.wired[id] == target, "not wired there")
+          target.script = target.script - 1
+          combinator.wired[id] = nil
+        end,
+      }
+    end
+    function combinator.destroy()
+      combinator.valid = false
+      for id, target in pairs(combinator.wired) do
+        target.script = target.script - 1
+        combinator.wired[id] = nil
+      end
+    end
+    surface.outputs[#surface.outputs + 1] = combinator
+    return combinator
+  end
   function surface.create_entity(parameters)
+    if parameters.name == "jatz-depot-circuit-output" then
+      return circuit_output(parameters)
+    end
     -- A Fuel depot's hidden tank is a storage tank; anything else is a freighter here.
     local make = parameters.name == "jatz-fuel-depot-tank" and tank or entity
     local drone = make(parameters.name, parameters.position.x, parameters.position.y)

@@ -433,10 +433,36 @@ EXPECTED = {'recipes': RECIPES,
             'fuel_clone_with_tank': 'water 1234, 10 coal, 1 tank(s)',
             'fuel_clone_source': 'water 1234, 10 coal, 1 tank(s)',
             # Our Milestones preset addon names only real items.
-            'milestones': ['jatz-quinityn-freighter x1', 'jatz-quinityn-freighter x100', 'jatz-road x1000']}
+            'milestones': ['jatz-quinityn-freighter x1', 'jatz-quinityn-freighter x100', 'jatz-road x1000'],
+            # What depots send on their wires besides their contents (scripts/circuit-output.lua),
+            # through their own connector: the request as its own signal (125 wood asked for is
+            # never added to the 50 held), freighters present and wanted, a Fuel depot's liquid
+            # fuel beside its coal, a liquid depot's own tank instead of its pipe segment; nothing
+            # added for an item provider. The request depot sends on red only, so its green wire
+            # carries nothing, and its empty slots (signal-E) are as the game counts them. A hidden
+            # combinator for each wired request, buffer, storage and Fuel depot, none for the depot
+            # never wired, and none once a depot's wire is taken away. Reading the network, the
+            # request depot leaves out its own 125: "Depot requested amount > 100" holds only once
+            # 200 come from elsewhere.
+            'circuit_outputs': {
+                'red': {
+                    'provider': 'item:iron-plate=20',
+                    'request': 'item:wood=50, virtual:jatz-signal-freighters-wanted=5, '
+                               'virtual:jatz-signal-freighters=5, virtual:jatz-signal-requested=125, '
+                               'virtual:signal-E=51',
+                    'buffer': 'virtual:jatz-signal-freighters-wanted=2, virtual:jatz-signal-freighters=2, '
+                              'virtual:jatz-signal-requested=30',
+                    'storage': 'item:jatz-quinityn-freighter=7, virtual:jatz-signal-freighters-wanted=2, '
+                               'virtual:jatz-signal-freighters=2',
+                    'fuel': 'fluid:petroleum-gas=50, item:coal=20',
+                    'water': 'fluid:water=1000',
+                },
+                'request_green': '', 'empty_slots': 51, 'water_mode': 'send_contents', 'combinators': 4,
+                'unwired': True, 'fulfilled': False, 'fulfilled_with_200': True, 'unwired_buffer': '',
+                'combinators_after': 3}}
 # With a Mining Drones mod: the mining depot's road, and 30 of its 40 iron ore delivered.
 MINING_DRONES = {'Mining_Drones', 'Mining_Drones_Remastered', 'Mining_Drones_Mod'}
-EXPECTED_MINING = {'zone': 'jatz-depot-road', 'delivered': 30, 'left': 10}
+EXPECTED_MINING = {'zone': 'jatz-depot-road', 'delivered': 30, 'left': 10, 'wire': 'item:iron-ore=25'}
 # With Milestones: its log line when a new game loads our preset addon (control.lua).
 MILESTONES_LOADED = re.compile(r'Preset addons loaded: \{[^}]*"Jat\'z Distribution"')
 # Long enough for the check mod's deliveries (it fails itself at tick 2500).

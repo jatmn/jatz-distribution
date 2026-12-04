@@ -4326,6 +4326,15 @@ do -- A liquid depot reads its fluid in whole units, as it sends it.
   check("1000.7 water reads 1000", logistics.get_circuit(provider).fulfilled and request)
 end
 
+-- What depots send besides their contents (tests/lua/circuit-outputs.lua, for this file's size).
+require("tests.lua.circuit-outputs")({
+  reset = reset,
+  setup = setup,
+  liquids = liquids,
+  wire = wire,
+  fuel_depot = fuel_depot,
+})
+
 do -- A mode from a removed version or an edited save is dropped on load.
   local logistics = reset()
   local request = setup(logistics)

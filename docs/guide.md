@@ -223,13 +223,26 @@ After **Freight system** research, the **Freighter network** button on the short
 
 ## Circuit network
 
-Every depot takes red and green wires. Item depots send their contents and liquid depots their fluid, as chests and storage tanks do.
+Every depot takes red and green wires at its own connector, and sends on them:
+
+| Depot | Sends |
+| --- | --- |
+| Item provider, request, buffer and storage | The items in its chest, each quality its own signal, as a chest does. |
+| Fuel | The fuel items in its chest, and the liquid fuel in its tank (whole units). |
+| Liquid provider, request and buffer | The fluid in its own tank (whole units), not its whole pipe segment. With **Use freighter storage**, fluid waiting in its parked freighters is added to it. |
+| Request and buffer, item and liquid | **Depot requested amount**: the amount of its request. |
+| Request, buffer and storage | **Freighters present**: freighters in its slot and out on trips. **Freighters wanted**: how many robots are bringing it up to, or replacing lost ones up to, and otherwise the freighters present. |
+| Mining Drones' mining depot | The items in its output, as an item provider does. Its own machine reading, which would count its drones too, is switched off. |
+
+**Depot requested amount**, **Freighters present** and **Freighters wanted** are signals of their own, in their own row of the signal list. The request never adds to the item or fluid signal: a depot holding 50 wood with a request for 125 sends 50 wood and a **Depot requested amount** of 125, and that 125 is there while it holds no wood at all. They update once a second.
+
+The depot's own circuit settings in its window still apply: unticking **Read contents** (or choosing not to send a tank's contents) leaves out the fuel or parked fluid as well, and choosing which wire colors it sends on applies to all of these signals. A liquid depot set to send its whole pipe segment's fluid sends its own tank's instead.
 
 Provider, request and buffer depots, item and liquid, also have an **Enable/disable** circuit condition at the bottom of their panel, like a logistic chest's:
 
 - Tick **Enable/disable** and set the condition. **Everything** means every signal must match, **Anything** at least one.
 - Choose what the condition reads:
-  - **Circuit network**: the red and green wires, leaving out this depot's own contents, so a depot asking for *wood > 3000* doesn't count its own wood. Without a wire, the condition does nothing.
+  - **Circuit network**: the red and green wires, leaving out what this depot sends itself, so a depot asking for *wood > 3000* doesn't count its own wood, nor its own **Depot requested amount** or freighters. Without a wire, the condition does nothing.
   - **This depot's contents**: only what this depot holds. No wire needed. A provider with *iron plate > 200* supplies only while it holds more than 200. For sending freighters, it counts what freighters on their way will take as gone.
 - The depot takes part in deliveries only while the condition holds. Freighters a switched-off request or buffer depot already sent finish their trips; those heading to a provider or buffer depot that switches off go to another one, or home.
 - When a request or buffer depot gets what it asked for some other way, or a provider loses stock some other way, freighters it no longer needs go elsewhere or come home. A freighter is sent elsewhere only once per trip.
