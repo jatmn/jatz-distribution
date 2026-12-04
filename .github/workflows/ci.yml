@@ -175,7 +175,9 @@ jobs:
   ups:
     name: UPS benchmark
     needs: changes
-    if: needs.changes.outputs.mod == 'true'
+    if: >-
+      needs.changes.outputs.mod == 'true' &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     # Comments the results on the pull request. Pull requests from forks get a read-only token
