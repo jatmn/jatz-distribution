@@ -53,6 +53,7 @@ local SLOT = "jatz_request_freighters"
 local SLOT_LABEL = "jatz_request_freighters_label"
 local FROM_BUFFERS = "jatz_request_from_buffers"
 local FULL_LOADS = "jatz_request_full_loads"
+local TRASH_UNREQUESTED = "jatz_trash_unrequested"
 local FREIGHTER_STORAGE = "jatz_request_freighter_storage"
 local PRIORITY = "jatz_depot_priority"
 local PRIORITY_VALUE = "jatz_depot_priority_value"
@@ -673,6 +674,14 @@ local function open(player, entity)
     })
     inner.add({ type = "label", name = "freighter_stored" })
     show_freighter_stored(inner, entity)
+  else
+    inner.add({
+      type = "checkbox",
+      name = TRASH_UNREQUESTED,
+      state = logistics.get_trash_unrequested(entity),
+      caption = { "jatz-gui.trash-unrequested" },
+      tooltip = { "jatz-gui.trash-unrequested-tooltip" },
+    })
   end
   local freighters = inner.add({ type = "flow", name = "freighter_row", direction = "horizontal" })
   freighters.style.vertical_align = "center"
@@ -1045,6 +1054,13 @@ local function on_gui_checked_state_changed(event)
     end
     return
   end
+  if event.element.name == TRASH_UNREQUESTED then
+    local entity = opened_depot(game.get_player(event.player_index))
+    if entity then
+      logistics.set_trash_unrequested(entity, event.element.state)
+    end
+    return
+  end
   if event.element.name ~= FROM_BUFFERS then
     return
   end
@@ -1115,6 +1131,7 @@ local function refresh()
         -- (Qualities came, or went, with a change of mods.)
         or (requesting and (inner.quality_row ~= nil) ~= (not LIQUID[entity.name] and quality.available()))
         or (requesting and LIQUID[entity.name] and not inner[FREIGHTER_STORAGE])
+        or (requesting and not LIQUID[entity.name] and not inner[TRASH_UNREQUESTED])
         or not inner.circuit_mode_row
         or (robot_access.get(entity) ~= nil and not inner[ROBOT_ACCESS])
       then
@@ -1136,6 +1153,9 @@ local function refresh()
         if inner[FREIGHTER_STORAGE] then
           inner[FREIGHTER_STORAGE].state = logistics.get_freighter_storage(entity)
           show_freighter_stored(inner, entity)
+        end
+        if inner[TRASH_UNREQUESTED] then
+          inner[TRASH_UNREQUESTED].state = logistics.get_trash_unrequested(entity)
         end
         -- Request depots only; every layout that passes the check above has it (it predates
         -- freighter_fuel).

@@ -7,7 +7,7 @@ Trip, search, undo and road states: [runtime state](../runtime-state.md). Relate
 ## Code
 
 - `prototypes/`: `roads.lua`, `off-road.lua` (from `data-final-fixes.lua`), `freighter-drone.lua`, `truck-chest.lua`.
-- `scripts/`: `logistics.lua`, `routes.lua`, `promises.lua`, `cargo.lua`, `trip-state.lua`, `freighter-requests.lua`, `blueprints.lua`, `depot-settings.lua`, `undo.lua`, `impact.lua`, `request-gui.lua`.
+- `scripts/`: `logistics.lua`, `routes.lua`, `promises.lua`, `trash.lua`, `cargo.lua`, `trip-state.lua`, `freighter-requests.lua`, `blueprints.lua`, `depot-settings.lua`, `undo.lua`, `impact.lua`, `request-gui.lua`.
 - `control.lua`: every event registration (Factorio keeps one handler per event).
 
 ## Road tiles and collision layers
@@ -32,6 +32,7 @@ Roles (provider, request, buffer, fuel; item and liquid) are in `logistics.depot
 - An item request is capped at slots times stack size. A liquid request keeps the amount set (`request.asked`) and asks for it as far as the depot holds (`logistics.fit_request`); a request saved before `asked` gets it when first fitted.
 - New requests start at `jatz-default-item-request` / `jatz-default-fluid-request` (the owner's request, November 13, 2026).
 - Full loads only was the owner's request (November 7, 2026); its default setting came November 13, 2026. Tags record `false` for full loads and freighter storage whatever the setting, so a depot set off stays off. A priority change restarts its surface's searches.
+- An item request or buffer depot with **Trash unrequested** offers its current chest stock that matches no positive request, by item and quality. `trash.contents(depot)` returns unpromised counts from the same ledger used by ordinary buffer deliveries. It reads inventory only on demand. A collector checks `trash.is_unrequested(depot, name, grade)` again at pickup and applies the usual provider and promise checks. The checkbox is off by default. The `jatz_trash_unrequested` blueprint tag keeps both settings, including in the hidden settings entity that handles a paste over a standing depot of the same type.
 
 ## Picking a provider
 

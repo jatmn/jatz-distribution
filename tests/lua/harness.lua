@@ -602,6 +602,7 @@ local function reset()
   package.loaded["scripts.cargo"] = nil
   package.loaded["scripts.promises"] = nil
   package.loaded["scripts.quality"] = nil
+  package.loaded["scripts.trash"] = nil
   package.loaded["scripts.logistics"] = nil
   package.loaded["scripts.impact"] = nil
   local logistics = require("scripts.logistics")

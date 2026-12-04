@@ -108,6 +108,11 @@ local function plan_settings(planned, entity)
     if depot.fluid then
       planned.tags["jatz_freighter_storage"] = depot.freighter_storage == true
     end
+    planned.tags["jatz_trash_unrequested"] = nil
+    if not depot.fluid then
+      -- A blueprint can replace a depot that already has this setting on.
+      planned.tags["jatz_trash_unrequested"] = depot.trash_unrequested == true
+    end
     local freighters = freighter_total(entity)
     planned.tags[FREIGHTERS_TAG] = freighters > 0 and freighters or nil
     planned.tags[CIRCUIT_TAG] = circuit_tag(depot)
@@ -261,6 +266,9 @@ function blueprints.apply_tags(entity, tags)
   if type(tags["jatz_freighter_storage"]) == "boolean" then
     logistics.set_freighter_storage(entity, tags["jatz_freighter_storage"])
   end
+  if type(tags["jatz_trash_unrequested"]) == "boolean" then
+    logistics.set_trash_unrequested(entity, tags["jatz_trash_unrequested"])
+  end
   freighters = freighters or tags[FREIGHTERS_TAG]
   if type(freighters) == "number" and freighters >= 0 then
     -- An item depot's ghost from a blueprint from before asked for them by its insert plan too:
@@ -302,6 +310,7 @@ local function copy_request(source, destination)
     logistics.set_from_buffers(destination, logistics.get_from_buffers(source))
     logistics.set_full_loads(destination, logistics.get_full_loads(source))
     logistics.set_freighter_storage(destination, logistics.get_freighter_storage(source))
+    logistics.set_trash_unrequested(destination, logistics.get_trash_unrequested(source))
   end
   if supplying_depot(source) and supplying_depot(destination) then
     logistics.set_priority(destination, logistics.get_priority(source))

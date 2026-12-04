@@ -34,6 +34,14 @@ PR #112: the feature on November 15, 2026 (against `main` at `a826850`), its rev
 - `tools/test_mod_setup.py`, the emulator tests, lint, release, portal and package checks passed. The benchmark (default settings, existing map) was unchanged; it does not measure a large network of opt-in buffer chains.
 - No graphics changed; no graphical-client check was done.
 
+## Trash unrequested (December 3, 2026)
+
+Issue #140 on `queue/depot-140`, based on `fa6e8ec`. Factorio 2.1.25 (build 88022) headless on Linux and Lua 5.2.4.
+
+- The packaged mod passed `tools/test_mod.py` with base and Space Age. Both item depot types offer unrequested stock as inventory and requests change. Disabling the checkbox stops the offer. Pasting a blueprint over an existing request depot applies both on and off settings.
+- Lua logistics checks verify quality matching and existing promises. The control-event suite verifies the panel, settings paste and blueprint restoration with the checkbox on and off.
+- Graphical layout remains unverified. Storage depot collection is tracked in #141.
+
 ## Quality: passed (automated)
 
 **November 14, 2026.** Rebased onto `016bc60`; Factorio 2.1.24 (build 87808) headless on Linux, base game and Space Age with Quality.

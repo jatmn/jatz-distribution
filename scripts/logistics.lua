@@ -730,6 +730,8 @@ local function request_depot(entity)
   return depot and REQUESTING[depot.role] and depot or nil
 end
 
+require("scripts.trash").install(logistics, request_depot, inventory)
+
 -- The request of a request depot: { item = name, count = n, quality =, comparator = }, or nil. The
 -- quality is there only when not normal, the comparator only when not "=" ("any" for any quality,
 -- with no quality): scripts/quality.lua. With `asked`, the amount set, when that is more: a liquid
@@ -4469,6 +4471,10 @@ function logistics.register()
     set_freighter_storage = logistics.set_freighter_storage,
     get_freighter_storage = logistics.get_freighter_storage,
     get_freighter_stored = logistics.freighter_stored,
+    -- An item request or buffer depot offering unrequested stock to storage depots.
+    set_trash_unrequested = logistics.set_trash_unrequested,
+    get_trash_unrequested = logistics.get_trash_unrequested,
+    get_trash_contents = logistics.get_trash_contents,
     -- A provider or buffer depot's priority, 1 to 10.
     set_priority = logistics.set_priority,
     get_priority = logistics.get_priority,

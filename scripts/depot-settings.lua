@@ -27,6 +27,7 @@ local COUNT_MAX = 2147483647
 -- qualities compare with it (scripts/quality.lua) has no place in a condition, so it is a tag of
 -- the settings', only when not "=" ("any" for any quality).
 local COMPARATOR_TAG = "jatz_quality_comparator"
+local TRASH_TAG = "jatz_trash_unrequested"
 
 local function key(position)
   return (position.x or position[1]) .. "," .. (position.y or position[2])
@@ -52,6 +53,8 @@ function depot_settings.plan(entities, requests)
   end
   for planned, depot in pairs(requests) do
     local conditions, tags = {}, { [SOURCE_TAG] = planned.name }
+    -- A standing depot has no build event when a blueprint is pasted over it.
+    tags[TRASH_TAG] = planned.tags and planned.tags[TRASH_TAG]
     local request = depot.request
     if request and request.count <= COUNT_MAX then
       conditions[#conditions + 1] = {
@@ -115,7 +118,11 @@ local function settings_of(entity, tags)
   else
     request = false
   end
-  return { depot = depot, request = request, freighters = freighters }
+  local trash = tags[TRASH_TAG]
+  if type(trash) ~= "boolean" then
+    trash = nil
+  end
+  return { depot = depot, request = request, freighters = freighters, trash = trash }
 end
 
 -- What the request settings built at once beside a depot gave it this tick, before its own build
@@ -180,6 +187,9 @@ function depot_settings.built(entity, tags)
         if freighters then
           ghost_tags[logistics.freighters_tag] = freighters
         end
+        if settings.trash ~= nil then
+          ghost_tags[TRASH_TAG] = settings.trash
+        end
         found.tags = ghost_tags
         return
       elseif found.name == settings.depot then
@@ -190,6 +200,9 @@ function depot_settings.built(entity, tags)
         end
         if freighters then
           logistics.match_freighters(found, freighters)
+        end
+        if settings.trash ~= nil then
+          logistics.set_trash_unrequested(found, settings.trash)
         end
         -- Built at once with the depot, whose own build event may come next: its tags hold what
         -- the blueprint had before parametrising, so it takes these instead (take).

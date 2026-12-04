@@ -530,6 +530,39 @@ local function depot(surface, role, x, y, trucks, force)
   return entity
 end
 
+local function check_trash_unrequested(surface)
+  for index, role in ipairs({ "request", "buffer" }) do
+    local entity = depot(surface, role, 10.5 * index, 0.5, 1)
+    local function call(name, ...)
+      return remote.call("jatz-distribution", name, entity, ...)
+    end
+    local function offered()
+      local stock = {}
+      for _, item in ipairs(call("get_trash_contents") or {}) do
+        stock[item.name] = item.count
+      end
+      return stock
+    end
+    assert(call("set_request", "iron-plate", 5))
+    assert(entity.insert({ name = "iron-plate", count = 15 }) == 15)
+    assert(entity.insert({ name = "copper-plate", count = 9 }) == 9)
+    assert(call("get_trash_contents") == nil, role .. " trash should be off by default")
+    assert(call("set_trash_unrequested", true))
+    local stock = offered()
+    assert(stock["copper-plate"] == 9 and stock["iron-plate"] == nil, role .. " must keep all requested plates")
+    assert(entity.insert({ name = "stone", count = 3 }) == 3)
+    assert(call("set_request", "copper-plate", 1))
+    stock = offered()
+    assert(stock["iron-plate"] == 15 and stock.stone == 3 and stock["copper-plate"] == nil, role .. " stale trash")
+    assert(stock[FREIGHTER] == nil, role .. " must keep its freighter slot")
+    assert(call("set_request", "copper-plate", 0))
+    assert(offered()["copper-plate"] == 9, role .. " with a zero request should offer its copper")
+    assert(call("set_trash_unrequested", false))
+    assert(call("get_trash_contents") == nil, role .. " kept offering trash after disabling it")
+    entity.destroy({ raise_destroy = true })
+  end
+end
+
 -- A spot with nothing on it yet for a 3x3 depot and its loading zone (create_entity doesn't check
 -- collisions, so a test could stack depots unseen). Returns the position.
 local function free(surface, x, y)
@@ -1652,18 +1685,30 @@ local function setup_deliveries(surface, result)
   -- to read its own tag, so the oversized request comes from the settings' ghost's tag.
   free(surface, -16.5, -70.5)
   local pasted_over = depot(surface, "request", -16.5, -70.5, 0)
-  for _, ghost in
-    pairs(limit_print.build_blueprint({
-      surface = surface,
-      force = "player",
-      position = { -16.5, -70.5 },
-      raise_built = true,
-    }))
-  do
-    if ghost.valid then
-      ghost.destroy()
+  local function paste_over()
+    for _, ghost in
+      pairs(limit_print.build_blueprint({
+        surface = surface,
+        force = "player",
+        position = { -16.5, -70.5 },
+        raise_built = true,
+      }))
+    do
+      if ghost.valid then
+        ghost.destroy()
+      end
     end
   end
+  assert(remote.call("jatz-distribution", "set_trash_unrequested", pasted_over, true))
+  paste_over()
+  assert(not remote.call("jatz-distribution", "get_trash_unrequested", pasted_over), "blueprint overlay kept trash on")
+  assert(remote.call("jatz-distribution", "set_trash_unrequested", source, true))
+  local trash_mapping =
+    limit_print.create_blueprint({ surface = surface, force = "player", area = { { -68, -68 }, { -65, -65 } } })
+  remote.call("jatz-distribution", "setup_blueprint", limit_print, trash_mapping)
+  paste_over()
+  assert(remote.call("jatz-distribution", "get_trash_unrequested", pasted_over), "blueprint overlay left trash off")
+  assert(remote.call("jatz-distribution", "set_trash_unrequested", source, false))
   local over_request = remote.call("jatz-distribution", "get_request", pasted_over)
   result.pasted_over_oversized = over_request and string.format("%s x%d", over_request.item, over_request.count)
     or "none"
@@ -3177,6 +3222,7 @@ script.on_init(function()
   end
   setup_depot_roads(surface, result)
   check_menu_placement(result)
+  check_trash_unrequested(surface)
   setup_deliveries(surface, result)
   setup_mining(surface)
   setup_robot_access(result)
