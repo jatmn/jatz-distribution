@@ -1,2 +1,3 @@
   Gui:
     - Reorganized every depot settings window into consistently ordered, labeled sections (Request / Liquid fuel, Pickup & load rules, Network & priority, Freighters & fuel, and Circuit control), omitting empty sections.
+    - Refreshed depot entity, panel, and status tooltips with concise multi-line formatting, icons, and color highlights.
