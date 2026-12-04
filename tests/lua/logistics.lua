@@ -212,6 +212,58 @@ do -- Full storage does not allocate temporary inventories for trash offers.
   check(string.format("full storage uses no temporary inventory (got %d)", created), created == 0 and #requests == 0)
 end
 
+do -- A worn destination stack cannot absorb an intact repair pack.
+  local logistics = reset()
+  local name = "repair-pack"
+  prototypes.item[name] = {
+    type = "repair-tool",
+    stack_size = 100,
+    get_durability = function()
+      return 300
+    end,
+  }
+  local collector = entity("jatz-storage-depot", 0.5, 0.5)
+  local source = entity("jatz-request-depot", 10.5, 0.5)
+  local chest, offers = script_inventory(48), script_inventory(4)
+  local pack = stack(name, 100)
+  pack.quality, pack.durability = prototypes.quality.normal, 300
+  for index = 1, #chest do
+    chest[index].set_stack(pack)
+  end
+  chest[1].durability = 250
+  for index = 1, #offers do
+    offers[index].set_stack(pack)
+  end
+  collector.get_inventory = function()
+    return chest
+  end
+  source.get_inventory = function()
+    return offers
+  end
+  logistics.add(collector)
+  logistics.add(source)
+  assert(logistics.set_trash_unrequested(source, true))
+  assert(logistics.put_freighters(collector, stack(logistics.freighter, 1)) == 1)
+  local create_inventory = game.create_inventory
+  local created, replays = 0, 0
+  game.create_inventory = function(size)
+    created = created + 1
+    local inventory = create_inventory(size)
+    local insert = inventory.insert
+    inventory.insert = function(items)
+      replays = replays + 1
+      return insert(items)
+    end
+    return inventory
+  end
+  logistics.on_tick()
+  game.create_inventory = create_inventory
+  check(
+    string.format("an intact repair offer needs no temporary inventory or replay (got %d and %d)", created, replays),
+    created == 0 and replays == 0 and #requests == 0
+  )
+end
+
 do -- A request changed while its search waits: the old search's answer changes nothing.
   local logistics = reset()
   local request, provider = setup(logistics)

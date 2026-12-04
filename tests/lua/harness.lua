@@ -275,10 +275,12 @@ local function stack(name, count)
   local self = { name = name, count = count or 0, valid_for_read = (count or 0) > 0, spoil_tick = 0 }
   function self.clear()
     self.name, self.count, self.valid_for_read, self.health, self.spoil_tick = nil, 0, false, nil, 0
+    self.durability, self.ammo = nil, nil
   end
   function self.set_stack(from)
     self.name, self.count, self.valid_for_read = from.name, from.count, true
     self.health, self.quality, self.spoil_tick = from.health, from.quality, from.spoil_tick
+    self.durability, self.ammo = from.durability, from.ammo
     return true
   end
   function self.transfer_stack(from, amount)
@@ -296,6 +298,7 @@ local function stack(name, count)
     end
     if not self.valid_for_read then
       self.health, self.quality, self.spoil_tick = from.health, from.quality, from.spoil_tick
+      self.durability, self.ammo = from.durability, from.ammo
     elseif self.spoil_tick > 0 then
       self.spoil_tick = math.floor((self.spoil_tick * self.count + from.spoil_tick * moved) / (self.count + moved))
     end
