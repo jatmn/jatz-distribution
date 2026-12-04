@@ -157,7 +157,7 @@ jobs:
         if: inputs.art
         run: |
           python3 -m venv "$RUNNER_TEMP/art"
-          "$RUNNER_TEMP/art/bin/pip" install --quiet --retries 0 --requirement requirements.txt
+          "$RUNNER_TEMP/art/bin/pip" install --quiet --retries 2 --requirement requirements.txt
           "$RUNNER_TEMP/art/bin/python" tools/test_art_dependencies.py
       - name: Redraw icons and markings and compare them with the committed images
         if: inputs.art
