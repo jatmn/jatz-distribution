@@ -321,6 +321,7 @@ end
 settings = { global = setting_kind(SETTINGS, "runtime-global"), startup = setting_kind(STARTUP, "startup") }
 prototypes = {
   decorative = {},
+  technology = {},
   item = {
     ["jatz-quinityn-freighter"] = { stack_size = 10, fuel_value = 0 },
     wood = { stack_size = 100, fuel_value = 2000000 },
@@ -497,6 +498,7 @@ game = { tick = 0, surfaces = { [1] = surface }, create_inventory = script_inven
 require("control")
 
 local next_unit = 0
+local player_force = { name = "player", index = 1, technologies = {} }
 -- A provider depot at (x + 0.5, 0.5): unrotated, its loading zone is the tile (x, 2).
 local function depot(x)
   next_unit = next_unit + 1
@@ -508,7 +510,7 @@ local function depot(x)
     direction = defines.direction.north,
     surface = surface,
     surface_index = 1,
-    force = "player",
+    force = player_force,
     force_index = 1,
     quality = prototypes.quality.normal,
     -- Its ground, where a click picks it.
@@ -1145,6 +1147,17 @@ local function element(spec, parent)
     -- Factorio 2.1.25: column_alignments is a mutable LuaCustomTable, not a style assignment.
     self.style.column_alignments = {}
   end
+  if self.type == "slider" then
+    self.slider_value = self.value
+    function self.get_slider_maximum()
+      return self.maximum_value
+    end
+    function self.set_slider_minimum_maximum(minimum, maximum)
+      assert(minimum < maximum)
+      self.minimum_value, self.maximum_value = minimum, maximum
+      self.slider_value = math.max(minimum, math.min(maximum, self.slider_value))
+    end
+  end
   function self.add(child_spec)
     if child_spec.name and GUI_MEMBERS[child_spec.name] then
       error(
@@ -1699,7 +1712,7 @@ do -- Copy and paste: settings, blueprints, and depots built from blueprint ghos
       ghost_name = "jatz-depot-settings",
       position = { x = x, y = 0.5 },
       surface = surface,
-      force = force or "player",
+      force = force or player_force,
       tags = tags,
       get_control_behavior = function()
         return { parameters = { conditions = conditions, outputs = {}, else_outputs = {} } }
@@ -1745,7 +1758,7 @@ do -- Copy and paste: settings, blueprints, and depots built from blueprint ghos
     type = "entity-ghost",
     ghost_name = "jatz-request-depot",
     position = { x = 120.5, y = 0.5 },
-    force = "player",
+    force = player_force,
     tags = { jatz_request = { item = "wood", count = 9 }, jatz_freighters = 3, jatz_from_buffers = true },
   }
   local ghost_settings = placed_settings(120.5, "iron-plate", 50, 6)
@@ -1890,7 +1903,7 @@ do -- Copy and paste: settings, blueprints, and depots built from blueprint ghos
     type = "entity-ghost",
     ghost_name = "jatz-request-depot",
     position = { x = 190.5, y = 0.5 },
-    force = "player",
+    force = player_force,
     tags = { jatz_request = { item = "wood", count = 9 }, jatz_freighters = 3 },
   }
   local empty_for_ghost = placed_settings(190.5, nil, nil, 2)
@@ -1944,7 +1957,7 @@ do -- Copy and paste: settings, blueprints, and depots built from blueprint ghos
     type = "entity-ghost",
     ghost_name = "jatz-buffer-depot",
     position = { x = 230.5, y = 0.5 },
-    force = "player",
+    force = player_force,
     tags = { jatz_request = { item = "wood", count = 9 }, jatz_freighters = 3 },
   }
   local wrong_for_ghost = placed_settings(230.5, "iron-plate", 50, 6)
@@ -1987,7 +2000,7 @@ do -- Copy and paste: settings, blueprints, and depots built from blueprint ghos
     type = "entity-ghost",
     ghost_name = "jatz-request-depot",
     position = { x = 250.5, y = 0.5 },
-    force = "player",
+    force = player_force,
     tags = { jatz_request = { item = "wood", count = 9 }, jatz_freighters = 3 },
   }
   local fluid_for_items = placed_settings(250.5, "water", 500, 4)
@@ -2379,6 +2392,32 @@ do -- The "full loads only" checkbox, on buffer and request depots alike, carrie
     logistics.get_freighter_storage(built_from(storing_tags, 340, "jatz-liquid-request-depot"))
   )
   check("an item depot's blueprint has no such tag", blueprinted(on_request).jatz_freighter_storage == nil)
+
+  check("the minimum load is off by default", logistics.get_minimum_load(source) == 0)
+  check(
+    "provider and liquid depots reject it",
+    not logistics.set_minimum_load(provider, 25) and not logistics.set_minimum_load(storing, 25)
+  )
+  assert(logistics.set_full_loads(source, true))
+  assert(logistics.set_minimum_load(source, 25))
+  fire("on_entity_settings_pasted", { source = source, destination = destination, player_index = 11 })
+  check(
+    "pasting from a buffer copies the minimum and the full-load preference",
+    logistics.get_minimum_load(destination) == 25 and logistics.get_full_loads(destination)
+  )
+  local minimum_tags = blueprinted(destination)
+  check("a blueprint saves the minimum without an item request", minimum_tags.jatz_minimum_load == 25)
+  local with_minimum = built_from(minimum_tags, 350, "jatz-request-depot")
+  check(
+    "the built depot takes the minimum and the full-load preference",
+    logistics.get_minimum_load(with_minimum) == 25 and logistics.get_full_loads(with_minimum)
+  )
+  fire("on_entity_settings_pasted", { source = built, destination = with_minimum, player_index = 11 })
+  check("pasting an off setting clears the minimum", logistics.get_minimum_load(with_minimum) == 0)
+  check(
+    "blueprints record off for item depots and omit the setting for liquid depots",
+    blueprinted(with_minimum).jatz_minimum_load == 0 and storing_tags.jatz_minimum_load == nil
+  )
 end
 
 do -- The priority slider: provider depots get a panel with it and their circuit condition; buffer
@@ -2441,6 +2480,7 @@ do -- The priority slider: provider depots get a panel with it and their circuit
   inner = relative.jatz_request_frame.children[1]
   check("a panel from before Trash unrequested rebuilds with the saved setting", inner.jatz_trash_unrequested.state)
   check("and a priority slider", inner.priority_row and inner.priority_row.jatz_depot_priority)
+  check("the buffer also has a minimum-load slider", inner.minimum_load_row ~= nil)
   check("above the request", inner.children[1] == inner.priority_row and inner.children[2] == inner.request_row)
   inner.priority_row.jatz_depot_priority.slider_value = 2
   fire("on_gui_value_changed", { player_index = 11, element = inner.priority_row.jatz_depot_priority })
@@ -2515,6 +2555,41 @@ do -- The priority slider: provider depots get a panel with it and their circuit
   check(
     "which follows the setting changed elsewhere (another player, a paste, a mod)",
     relative.jatz_request_frame.children[1] == inner and full_loads.state == true
+  )
+  local minimum_row = inner.minimum_load_row
+  check("the request panel has minimum-load controls", minimum_row ~= nil)
+  local minimum_slider = minimum_row.jatz_request_minimum_load_slider
+  local minimum = minimum_row.jatz_request_minimum_load_count
+  check("the minimum starts off", minimum.text == "0" and minimum_slider.slider_value == 0 and full_loads.enabled)
+  minimum_slider.slider_value = 15
+  fire("on_gui_value_changed", { player_index = 11, element = minimum_slider })
+  check(
+    "moving the slider sets the number and disables Full loads only",
+    minimum.text == "15" and logistics.get_minimum_load(request) == 15 and not full_loads.enabled
+  )
+  minimum.text = "00025"
+  fire("on_gui_text_changed", { player_index = 11, element = minimum, text = minimum.text })
+  check(
+    "the input drops leading zeros immediately and moves the slider",
+    minimum.text == "25" and minimum_slider.slider_value == 25 and logistics.get_minimum_load(request) == 25
+  )
+  minimum.text = "0000"
+  fire("on_gui_text_changed", { player_index = 11, element = minimum, text = minimum.text })
+  check(
+    "typing zero restores the prior Full loads only choice",
+    minimum.text == "0" and minimum_slider.slider_value == 0 and full_loads.enabled and full_loads.state
+  )
+  minimum.text = ""
+  fire("on_gui_text_changed", { player_index = 11, element = minimum, text = minimum.text })
+  nth[30]()
+  check("clearing the input leaves room to type", minimum.text == "" and minimum_slider.slider_value == 0)
+  fire("on_gui_confirmed", { player_index = 11, element = minimum })
+  check("confirming an empty minimum shows off as zero", minimum.text == "0")
+  assert(logistics.set_minimum_load(request, 75))
+  nth[30]()
+  check(
+    "an external setting change refreshes the whole row",
+    minimum.text == "75" and minimum_slider.slider_value == 75 and not full_loads.enabled
   )
   local from_buffers = inner.jatz_request_from_buffers
   check("it has the request-from-buffers checkbox, unticked", from_buffers and from_buffers.state == false)
@@ -2726,6 +2801,7 @@ do -- Liquid depots: the same panels, beside the storage tank window, choosing a
   fire("on_gui_elem_changed", { player_index = 12, element = chooser })
   check("and so does the first again", logistics.get_request(request).asked == 1000000)
   prototypes.fluid.steam = nil
+  check("the liquid depot has no minimum-items slider", inner.minimum_load_row == nil)
   local freighter_storage = inner.jatz_request_freighter_storage
   check("it has the freighter storage checkbox, unticked", freighter_storage and freighter_storage.state == false)
   check("with what its freighters hold hidden", inner.freighter_stored and not inner.freighter_stored.visible)
@@ -3128,7 +3204,7 @@ do -- The road network monitor shows what the provider and buffer depots on its 
     position = { x = 500.5, y = 3.5 },
     surface = surface,
     surface_index = 1,
-    force = "player",
+    force = player_force,
     operable = true,
     get_circuit_network = function()
       return nil
@@ -3430,7 +3506,7 @@ do -- The road network monitor shows what the provider and buffer depots on its 
   -- other force's provider becomes the player's, and the next update counts its copper, with
   -- nothing marking the surface changed (Pullfrog's review of 08bed57).
   check("setup: no road change pending", next(storage.road_monitor_dirty) == nil)
-  foreign.force = "player"
+  foreign.force = player_force
   road_monitor.update()
   check("a depot whose force merges into the monitor's counts at once", shown()["item:copper-plate:normal"] == 7)
   -- Removed: forgotten.
@@ -3546,7 +3622,7 @@ do -- The Bonuses window lists only the game's own modifiers: freighter research
   technologies[research.fluid_capacity .. "-1"].researched = false
   opened(defines.gui_type.bonus)
   check("with nothing researched, no panel", relative.jatz_bonus_frame == nil and #relative.children == 0)
-  prototypes.technology = nil
+  prototypes.technology = {}
 end
 
 do -- A save from before research keeps its recipes; a new game, or a save the mod is added to, doesn't.
@@ -3729,13 +3805,16 @@ do -- Undo: a depot a player removes keeps its settings, as they were when it we
     ghosts[#ghosts + 1] = ghost
     return ghost
   end
-  -- The settings a bare request depot keeps: only its "Full loads only", off.
+  -- A bare item request depot keeps both load settings and Trash unrequested off.
   local function bare(settings)
     local count = 0
     for _ in pairs(settings) do
       count = count + 1
     end
-    return count == 2 and settings.jatz_full_loads == false and settings.jatz_trash_unrequested == false
+    return count == 3
+      and settings.jatz_full_loads == false
+      and settings.jatz_minimum_load == 0
+      and settings.jatz_trash_unrequested == false
   end
   -- A player mining it by hand: before, the mining (its freighters to the player), then gone.
   local function hand_mine(entity)
@@ -3997,10 +4076,11 @@ do -- Undo: a depot a player removes keeps its settings, as they were when it we
   local bare_ghost = ghost_at(680.5, 0.5)
   fire("on_undo_applied", { player_index = 20, actions = items[1] })
   check(
-    "so undo gives its ghost only its full loads off, keeping its other tags",
+    "so undo gives its ghost both load settings off, keeping its other tags",
     bare_ghost.tags.jatz_freighters == nil
       and bare_ghost.tags.jatz_request == nil
       and bare_ghost.tags.jatz_full_loads == false
+      and bare_ghost.tags.jatz_minimum_load == 0
       and bare_ghost.tags.other_mod == 1
   )
 
@@ -4725,12 +4805,12 @@ do -- Undoing a request depot replaced by a buffer depot by hand (one undo item:
       return true
     end
     standing.cancel_deconstruction = function(force, player)
-      calls.cancelled = force == "player" and player == nil
+      calls.cancelled = force == player_force and player == nil
     end
     standing.order_upgrade = function(order)
       calls.upgrade = order.target.name == ghost_name
         and order.target.quality == ghost_quality
-        and order.force == "player"
+        and order.force == player_force
         and order.player == nil
       -- What robots' upgrade keeps: the facing the standing depot has when it is ordered.
       calls.facing_at_order = standing.direction

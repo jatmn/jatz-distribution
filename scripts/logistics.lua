@@ -216,6 +216,7 @@ logistics.status = {
   disabled = "disabled",
   -- Set to send full loads only: it lacks room for one, or no depot it fetches from has one.
   full_load = "full-load",
+  minimum_load = "minimum-load",
   -- A liquid depot not set to: it lacks room for logistics.least_fluid (or its whole request, if
   -- less), or no depot it fetches from has that much.
   least_fluid = "least-fluid",
@@ -805,6 +806,41 @@ function logistics.set_full_loads(entity, full_loads)
   return true
 end
 
+-- A positive minimum overrides Full loads only for an item request or buffer depot. Keep its
+-- checkbox preference so setting the minimum back to zero restores how it sent freighters before.
+function logistics.get_minimum_load(entity)
+  local depot = request_depot(entity)
+  return depot and depot.minimum_load or 0
+end
+
+function logistics.set_minimum_load(entity, count)
+  local depot = request_depot(entity)
+  if not depot or depot.fluid or type(count) ~= "number" or count ~= count then
+    return false
+  end
+  -- Factorio's item count is unsigned 32-bit.
+  count = math.min(2 ^ 32 - 1, math.max(0, math.floor(count)))
+  if count ~= (depot.minimum_load or 0) then
+    depot.minimum_load = count > 0 and count or nil
+    depot.cooldowns = {}
+    depot.retry_at = 0
+    restart_depot_searches(depot)
+  end
+  return true
+end
+
+-- The slider spans one freighter of the selected item. Until an item is chosen, use a 100-item
+-- stack as a reference. The GUI extends the range when it needs to show a higher saved value.
+function logistics.item_load_capacity(entity)
+  local depot = request_depot(entity)
+  if not depot or depot.fluid then
+    return 0
+  end
+  local request = depot.request
+  local size = request and exists(false, request.item) and transfer.stack_size_of(request.item) or 100
+  return research.cargo_stacks(entity.force, logistics.next_freighter(depot)) * size
+end
+
 -- Whether a liquid request or buffer depot uses its freighters as storage: it can then hold, and
 -- ask for, as much as all its freighters carry, when that is more than its tank (fluid_limit).
 function logistics.get_freighter_storage(entity)
@@ -1322,17 +1358,17 @@ function logistics.look_afresh()
   end
 end
 
--- For a depot set to send full loads only, the least a freighter of it may set off (or be rerouted)
--- to load: a full load, or the whole request if that is less (so a request smaller than a load
--- still comes, in one trip); and what the freighter carries. A new freighter (no `trip`) carries
+-- The least a freighter may set off (or be rerouted) to load, and what it carries. An item
+-- depot's minimum items per load is an exact threshold. For Full loads only the threshold is
+-- the freighter's capacity, or the whole request if less (so a smaller request still comes in one
+-- trip). A new freighter (no `trip`) carries
 -- the force's cargo stacks of the item or its fluid capacity, both with research; one already out
 -- carries what its cargo inventory holds, sized when it set off, or for fluid the force's fluid
 -- capacity, which arrived_at_provider reads as it loads. A liquid depot not set to full loads
 -- still never sends one for less than logistics.least_fluid (or its whole request, if less). nil
--- for item depots not set to full loads, which send a freighter for any amount. (On the module table, as `missing`
--- is, to spare this file's main chunk a local; see AGENTS.md, "Top-level locals".)
+-- for unrestricted item depots, which send a freighter for any amount.
 --
--- Intentional: the threshold is the whole request, not what is still missing. A depot whose
+-- With Full loads only the threshold uses the whole request. A depot whose
 -- request is smaller than one load, with some of it already in stock, has less room than the
 -- request and so waits until it is empty enough to take all of it in one trip, rather than send
 -- freighters to top it up a few at a time, which is the small trip this setting exists to stop.
@@ -1342,7 +1378,7 @@ end
 -- depot sends next, its best (logistics.next_freighter).
 function logistics.full_load(depot, trip)
   local request = depot.request
-  if not request or request.count <= 0 or not (depot.full_loads or depot.fluid) then
+  if not request or request.count <= 0 or not (depot.minimum_load or depot.full_loads or depot.fluid) then
     return nil
   end
   local force = depot.entity.force
@@ -1352,7 +1388,7 @@ function logistics.full_load(depot, trip)
   else
     grade = logistics.next_freighter(depot)
   end
-  if not depot.full_loads then
+  if depot.fluid and not depot.full_loads then
     return math.min(logistics.least_fluid, request.count), research.fluid_capacity_of(force, grade)
   end
   local capacity
@@ -1362,7 +1398,7 @@ function logistics.full_load(depot, trip)
     local stacks = trip and trip.cargo and #trip.cargo or research.cargo_stacks(force, grade)
     capacity = stacks * transfer.stack_size_of(request.item)
   end
-  return math.min(capacity, request.count), capacity
+  return depot.minimum_load or math.min(capacity, request.count), capacity
 end
 
 -- Buffer stock can flow upward only with the startup opt-in: the priority a buffer depot's buffer
@@ -1390,8 +1426,8 @@ end
 -- them last, so it falls back to a buffer only for what no provider can supply. All on the same
 -- surface and force, with road at its loading zone, holding the item and not on cooldown for this
 -- request. Within each kind, the highest priority first; within each priority, nearest first in a
--- straight line from `from`. With `full` (the least the freighter may load, for a depot sending
--- full loads only or a liquid depot: logistics.full_load), only those holding that much unpromised.
+-- straight line from `from`. With `full` (the threshold from logistics.full_load), only those
+-- holding that much unpromised.
 -- `passed` (a unit number) is left out: the provider a rerouted freighter gave up on. Also says
 -- whether one was skipped for cooldown, and whether one was skipped for holding less than `full`.
 -- `carries`: what the freighter holds (logistics.full_load), so for a request taking several
@@ -1770,6 +1806,9 @@ end
 local function search_providers(depot, from, trip)
   local rerouted = trip and storage.trips[trip]
   local full, carries = logistics.full_load(depot, rerouted)
+  if full and carries < full then
+    return false, false, true
+  end
   -- A request taking several qualities: where each fits (logistics.graded_need).
   local request = depot.request
   local fits = (request.quality or request.comparator) and select(5, need(depot, trip)) or nil
@@ -1828,9 +1867,8 @@ local function reroute(id, trip)
   local request = depot and depot.entity.valid and depot.request
   -- A Fuel depot it was heading for, or looking for, waits: set_off decides again for the new leg.
   lifecycle.clear_route_search(trip)
-  -- A depot sending full loads only sends this one on only while the depot has room for its full
-  -- load, besides what its other freighters are bringing, as when it was sent (a liquid depot, for
-  -- its least load: logistics.full_load).
+  -- Rerouting checks the current load threshold like a new dispatch, counting what the depot's
+  -- other freighters are already bringing.
   local full = request and logistics.full_load(depot, trip)
   if
     trip.drone.valid
@@ -2342,11 +2380,12 @@ local function dispatch(depot)
       or (other_fluid and logistics.status.other_fluid or logistics.status.full)
     return
   end
-  local full = logistics.full_load(depot)
-  -- (A liquid depot not set to full loads waits for its least load the same way.)
-  local short_status = depot.full_loads and logistics.status.full_load or logistics.status.least_fluid
-  if full and room < full then
-    -- Sending full loads only, and a full load wouldn't fit: it waits until one does.
+  local full, carries = logistics.full_load(depot)
+  local short_status = depot.minimum_load and logistics.status.minimum_load
+    or depot.full_loads and logistics.status.full_load
+    or logistics.status.least_fluid
+  if full and (room < full or carries < full) then
+    -- The freighter or the depot lacks room for the minimum.
     depot.status = out and logistics.status.delivering or short_status
     return
   end
@@ -3394,8 +3433,7 @@ local function finish_search(depot, search, owner)
     return
   end
   local provider = search.best and storage.depots[search.best]
-  -- Sending full loads only: the provider must still have one, and the depot room for one (for a
-  -- rerouted freighter, the full load its cargo holds); a liquid depot, its least load likewise.
+  -- Both depots and the freighter must still be able to handle the current load threshold.
   local full, carries = logistics.full_load(depot, search.trip and owner)
   local request = depot.request
   local size = request and not depot.fluid and transfer.stack_size_of(request.item)
@@ -3415,23 +3453,20 @@ local function finish_search(depot, search, owner)
     and provider
     and provider.entity.valid
     and ledger.available_for(provider, request) > 0
-    and (not full or ledger.allocate(provider, request, full, stacks, size, fits) >= full)
+    and (not full or (carries >= full and ledger.allocate(provider, request, full, stacks, size, fits) >= full))
     and enabled(provider, true)
   if search.trip then
     -- What its depot still has room for, counting its other freighters (not this one).
     local _, room = need(depot, search.trip)
-    -- Its depot filled during the search: reroute sends it home. Sending full loads only, it needs
-    -- room for this freighter's full load.
+    -- If its depot filled during the search, reroute sends it home.
     local planned, mix
     if still and room > 0 and (not full or room >= full) then
       -- Promise only what its depot still has room for (it may have filled in part during the
       -- search: Sourcery's review of ac9ab0a), and the new provider has unpromised (`available`
       -- doesn't count this trip's promise: it gave up on its old provider, logistics.give_up, which
       -- unfiled it, or that one was removed, its entry left under the removed depot's number).
-      -- Sending full loads only, a full load: planned afresh, as a freighter sent off now would be,
-      -- whatever it set off for. So is a liquid freighter (its least load), rather than keep a load
-      -- keep_promises cut down to almost nothing at the provider it gave up on. Of the qualities it
-      -- takes, as this provider has them and they fit (scripts/quality.lua).
+      -- With a load threshold, plan afresh as for a new dispatch. A promise at the old provider
+      -- may already have been reduced. Allocate the qualities the request takes as they fit.
       local unpromised = ledger.available_for(provider, request)
       planned = full and math.min(room, unpromised, carries) or math.min(owner.planned or 0, room, unpromised)
       planned, mix = ledger.allocate(provider, request, planned, stacks, size, fits)
@@ -3456,7 +3491,7 @@ local function finish_search(depot, search, owner)
       logistics.home_empty(search.trip, owner, depot)
     else
       -- The provider found was emptied or removed meanwhile: look again among the rest. (Or the
-      -- depot no longer has room for a full load, or for what that provider has: reroute sends it
+      -- depot no longer has room for the minimum, or for what that provider has: reroute sends it
       -- home.)
       reroute(search.trip, owner)
     end
@@ -4467,6 +4502,9 @@ function logistics.register()
     -- A request or buffer depot sending only freighters that can load a full load.
     set_full_loads = logistics.set_full_loads,
     get_full_loads = logistics.get_full_loads,
+    -- Minimum items per planned load, on item request and buffer depots (zero turns it off).
+    set_minimum_load = logistics.set_minimum_load,
+    get_minimum_load = logistics.get_minimum_load,
     -- A liquid request or buffer depot using its freighters as storage, and what they hold.
     set_freighter_storage = logistics.set_freighter_storage,
     get_freighter_storage = logistics.get_freighter_storage,

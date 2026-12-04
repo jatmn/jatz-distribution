@@ -370,6 +370,7 @@ EXPECTED = {'recipes': RECIPES,
             # only 10; off by default; provider depots have no such setting.
             'full_loads_default': False, 'provider_has_no_full_loads': False,
             'full_loads_received': 30, 'full_loads_from_near': 0, 'full_loads_from_far': 30,
+            'minimum_load_received': 35, 'minimum_load_near_left': 20, 'minimum_load_far_left': 0,
             # Liquid depots: 1200 water in loads of 750 from a liquid provider holding 2000; a liquid
             # request depot set to request from buffers takes 300 steam from a liquid buffer, at its
             # 500 degrees, not from a nearer provider; only liquid request depots get a truck chest;

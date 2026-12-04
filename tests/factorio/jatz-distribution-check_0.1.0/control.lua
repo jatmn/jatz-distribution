@@ -1015,6 +1015,28 @@ local function setup_deliveries(surface, result)
   result.provider_has_no_full_loads = remote.call("jatz-distribution", "set_full_loads", full_loads.near, true)
   assert(remote.call("jatz-distribution", "set_request", full_loads.request, "iron-chest", 30), "chests: refused")
   deliveries.full_loads = full_loads
+  -- The buffer takes a 35-item load from the farther source. The 20 at the nearer source and the
+  -- 15 still wanted after delivery are both below its 30-item minimum.
+  local minimum_item = "advanced-circuit"
+  local minimum_load = {
+    request = depot(surface, "buffer", 20.5, -20.5, 1),
+    near = depot(surface, "provider", 30.5, -20.5),
+    far = depot(surface, "provider", 44.5, -20.5),
+    item = minimum_item,
+  }
+  lay_road(surface, 20, -19, 44, -19)
+  assert(minimum_load.near.insert({ name = minimum_item, count = 20 }) == 20, "minimum load: near stock")
+  assert(minimum_load.far.insert({ name = minimum_item, count = 35 }) == 35, "minimum load: far stock")
+  assert(
+    remote.call("jatz-distribution", "set_full_loads", minimum_load.request, true),
+    "minimum load: full-load preference"
+  )
+  assert(remote.call("jatz-distribution", "set_minimum_load", minimum_load.request, 30), "minimum load: threshold")
+  assert(
+    remote.call("jatz-distribution", "set_request", minimum_load.request, minimum_item, 50),
+    "minimum load: request"
+  )
+  deliveries.minimum_load = minimum_load
   -- Liquid depots, on one road (loading zones at y -35): a liquid request depot with 3 freighters
   -- asks for 1200 water from a liquid provider holding 2000, 750 a freighter.
   local liquid = {
@@ -1700,15 +1722,29 @@ local function setup_deliveries(surface, result)
     end
   end
   assert(remote.call("jatz-distribution", "set_trash_unrequested", pasted_over, true))
+  assert(remote.call("jatz-distribution", "set_minimum_load", pasted_over, 25))
+  assert(remote.call("jatz-distribution", "set_full_loads", pasted_over, true))
   paste_over()
   assert(not remote.call("jatz-distribution", "get_trash_unrequested", pasted_over), "blueprint overlay kept trash on")
+  assert(remote.call("jatz-distribution", "get_minimum_load", pasted_over) == 0, "blueprint overlay kept the minimum")
   assert(remote.call("jatz-distribution", "set_trash_unrequested", source, true))
-  local trash_mapping =
+  assert(
+    not remote.call("jatz-distribution", "get_full_loads", pasted_over),
+    "blueprint overlay kept Full loads only on"
+  )
+  assert(remote.call("jatz-distribution", "set_minimum_load", source, 30))
+  assert(remote.call("jatz-distribution", "set_full_loads", source, true))
+  local settings_mapping =
     limit_print.create_blueprint({ surface = surface, force = "player", area = { { -68, -68 }, { -65, -65 } } })
-  remote.call("jatz-distribution", "setup_blueprint", limit_print, trash_mapping)
+  remote.call("jatz-distribution", "setup_blueprint", limit_print, settings_mapping)
   paste_over()
   assert(remote.call("jatz-distribution", "get_trash_unrequested", pasted_over), "blueprint overlay left trash off")
+  assert(remote.call("jatz-distribution", "get_minimum_load", pasted_over) == 30, "blueprint overlay lost the minimum")
   assert(remote.call("jatz-distribution", "set_trash_unrequested", source, false))
+  assert(remote.call("jatz-distribution", "set_minimum_load", pasted_over, 0))
+  assert(remote.call("jatz-distribution", "get_full_loads", pasted_over), "clearing the minimum lost Full loads only")
+  assert(remote.call("jatz-distribution", "set_minimum_load", source, 0))
+  assert(remote.call("jatz-distribution", "set_full_loads", source, false))
   local over_request = remote.call("jatz-distribution", "get_request", pasted_over)
   result.pasted_over_oversized = over_request and string.format("%s x%d", over_request.item, over_request.count)
     or "none"
@@ -2740,6 +2776,8 @@ local function deliveries_finished(surface, tick, result)
     and count(deliveries.swap_pickup.home, "wood") == 10
     and count(deliveries.prioritised.request, "stone") == 10
     and count(deliveries.full_loads.request, "iron-chest") == 30
+    and count(deliveries.minimum_load.request, deliveries.minimum_load.item) == 35
+    and status(deliveries.minimum_load.request) == "minimum-load"
     and (not deliveries.mining or count(deliveries.mining.request, "iron-ore") == 30)
     and count(deliveries.circuit.request, "stone-wall") == 10
     and count(deliveries.circuit.lamps, "small-lamp") == 10
@@ -3064,6 +3102,10 @@ local function deliveries_finished(surface, tick, result)
   result.full_loads_received = count(full_loads.request, "iron-chest")
   result.full_loads_from_near = 10 - count(full_loads.near, "iron-chest")
   result.full_loads_from_far = 40 - count(full_loads.far, "iron-chest")
+  local minimum_load = deliveries.minimum_load
+  result.minimum_load_received = count(minimum_load.request, minimum_load.item)
+  result.minimum_load_near_left = count(minimum_load.near, minimum_load.item)
+  result.minimum_load_far_left = count(minimum_load.far, minimum_load.item)
   local liquid = deliveries.liquid
   result.water_delivered = liquid.request.get_fluid_count("water")
   result.water_provider_left = liquid.provider.get_fluid_count("water")

@@ -103,6 +103,7 @@ local function plan_settings(planned, entity)
     -- Kept off too: the depot built from it starts as the startup setting says where it is built
     -- (logistics.add), which needn't be what it was here.
     planned.tags["jatz_full_loads"] = depot.full_loads == true
+    planned.tags["jatz_minimum_load"] = not depot.fluid and (depot.minimum_load or 0) or nil
     -- Liquid depots only, kept off too, as full loads are.
     planned.tags["jatz_freighter_storage"] = nil
     if depot.fluid then
@@ -263,6 +264,9 @@ function blueprints.apply_tags(entity, tags)
   if type(tags["jatz_full_loads"]) == "boolean" then
     logistics.set_full_loads(entity, tags["jatz_full_loads"])
   end
+  if type(tags["jatz_minimum_load"]) == "number" then
+    logistics.set_minimum_load(entity, tags["jatz_minimum_load"])
+  end
   if type(tags["jatz_freighter_storage"]) == "boolean" then
     logistics.set_freighter_storage(entity, tags["jatz_freighter_storage"])
   end
@@ -309,6 +313,7 @@ local function copy_request(source, destination)
     end
     logistics.set_from_buffers(destination, logistics.get_from_buffers(source))
     logistics.set_full_loads(destination, logistics.get_full_loads(source))
+    logistics.set_minimum_load(destination, logistics.get_minimum_load(source))
     logistics.set_freighter_storage(destination, logistics.get_freighter_storage(source))
     logistics.set_trash_unrequested(destination, logistics.get_trash_unrequested(source))
   end
