@@ -565,7 +565,10 @@ local function setup_storage_delivery()
   assert(remote.call("jatz-distribution", "set_request", row.buffer, "copper-plate", 10))
   assert(remote.call("jatz-distribution", "set_trash_unrequested", row.source, true))
   assert(remote.call("jatz-distribution", "set_trash_unrequested", row.buffer, true))
-  assert(remote.call("jatz-distribution", "get_priority", row.collector) == 8)
+  assert(remote.call("jatz-distribution", "get_priority", row.collector) == 5)
+  assert(remote.call("jatz-distribution", "set_priority", row.provider, 10))
+  assert(remote.call("jatz-distribution", "set_priority", row.buffer, 10))
+  assert(remote.call("jatz-distribution", "set_from_buffers", row.destination, true))
   assert(remote.call("jatz-distribution", "get_robot_access", row.collector) == false)
   assert(remote.call("jatz-distribution", "set_robot_access", row.collector, true))
   assert(remote.call("jatz-distribution", "get_robot_access", row.collector) == true)
@@ -2532,8 +2535,11 @@ local function watch_storage_delivery(result)
   end
   local row = storage.storage_delivery
   if not row.supplying and count(row.collector, "stone") == 40 then
-    -- The request starts only once the collector is stocked, so the choice is between an
-    -- ordinary provider next door and storage at the other end of the road.
+    -- Give the buffer stock to offer again after collection. Dispatch can now choose either
+    -- higher-slider supplier nearby or storage at the other end of the road.
+    assert(count(row.buffer, "stone") == 0)
+    assert(remote.call("jatz-distribution", "set_trash_unrequested", row.buffer, false))
+    assert(row.buffer.insert({ name = "stone", count = 20 }) == 20)
     assert(remote.call("jatz-distribution", "set_request", row.destination, "stone", 12))
     row.supplying = true
   end

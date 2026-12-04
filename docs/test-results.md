@@ -34,15 +34,16 @@ Issue #139 on `queue/depot-139`. Factorio 2.1.25 (build 88022) headless on Linux
 - The packaged mod passed `tools/test_mod.py` with the base game and Space Age. A buffer leaves 20 items at the nearer provider, collects 35 from a farther source with a minimum of 30, and waits with 15 still needed.
 - The headless depot-panel scenario verified the actual slider and text field, including a value that expands the slider range. The blueprint overlay fixture applied positive and zero settings to a standing depot, and clearing a pasted minimum restored the saved Full loads only preference. Graphical layout remains unverified.
 
-## Storage depots (December 3, 2026)
+## Storage depots (December 4, 2026)
 
-Issue #141 on `queue/depot-141` with the #140 producer and #139 minimum controls. Factorio 2.1.25 (build 88022) headless on Linux and Lua 5.2.4.
+Issue #147 against `main` at `a278f6d`. Factorio 2.1.25 (build 88022) headless on Linux x86-64 and Lua 5.2.4.
 
-- The packaged mod passed with the base game and Space Age. Storage collected trash from both eligible depot types, left the current requests and opted-out stock alone, and supplied the ordinary request depot ahead of a nearer default provider. With one usable slot holding damaged furnaces, storage skipped a nearer intact load and combined seven matching single furnaces from a farther mixed offer into one trip.
+- The packaged mod passed with the base game and Space Age. Storage collected trash from both eligible depot types, left the current requests and opted-out stock alone, and supplied the request depot from storage at priority 5 ahead of a nearer provider and preferred buffer, both at 10. With one usable slot holding damaged furnaces, storage skipped a nearer intact load and combined seven matching single furnaces from a farther mixed offer into one trip.
 - The headless storage fixtures also checked that limited pickups preserve the wear on repair packs and magazines, that a count-full stack can absorb remaining durability, and that three partly used repair packs fit across the freighter's cargo without a return trip.
 - With two collectors sharing one source, the nearer freighter took its two promised repair packs and left one for the farther collector. A separate fit case collected twenty packs in one trip where the earlier search collected four.
 - The Lua dispatch fixture rejects four stacks of intact repair packs without allocating a temporary inventory when the full collector has room for only 50 durability.
-- The headless depot panel exercised the priority slider, robot checkbox and fleet controls. Blueprint tags and settings paste restored storage settings, including an explicit priority of 5. Freighters and robot requests in the main cargo inventory did not affect the saved fleet count.
+- The headless depot panel showed the default of 5. The default left no blueprint priority tag, and an explicit priority of 8 survived blueprint tags and settings paste. Freighters and robot requests in the main cargo inventory did not affect the saved fleet count.
+- The Lua dispatch harness confirmed that storage at 5 beats a provider at 10 with the buffer preference off. Between storage depots, higher priority wins and equal priorities use the shortest road, including when the closest depot in a straight line needs a detour.
 - Lua regressions confirmed that a full collector with eligible trash allocates no temporary inventories, that search completion and pickup recheck eligibility, that in-flight collection reserves destination capacity, and that overflow returns to the source with its quality when storage fills in transit. The rendered scene was not checked in the graphical client.
 
 ## Buffers pull by priority: passed (automated)

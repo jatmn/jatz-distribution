@@ -373,8 +373,8 @@ EXPECTED = {'recipes': RECIPES,
             'full_loads_default': False, 'provider_has_no_full_loads': False,
             'full_loads_received': 30, 'full_loads_from_near': 0, 'full_loads_from_far': 30,
             'minimum_load_received': 35, 'minimum_load_near_left': 20, 'minimum_load_far_left': 0,
-            # Storage collects only opt-in trash, then wins over the nearer default provider.
-            'storage_delivery': {'collected_left': 28, 'source_left': 0, 'buffer_left': 0, 'opted_out_left': 20,
+            # Storage collects only opt-in trash, then wins over the nearer max-priority suppliers.
+            'storage_delivery': {'collected_left': 28, 'source_left': 0, 'buffer_left': 20, 'opted_out_left': 20,
                                  'provider_left': 20, 'requested_iron': 12, 'requested_copper': 14, 'fleet': 2},
             'storage_stack_fit': {'collected': 7, 'intact_left': 10, 'far_left': 3, 'health': 0.5},
             'storage_charged': {'limited_repair': {'count': 100, 'charge': 60, 'left': 1},

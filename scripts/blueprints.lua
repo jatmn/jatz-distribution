@@ -70,10 +70,9 @@ local function plan_settings(planned, entity)
     changed = true
   end
   if supplying and not depot then
-    -- A provider depot: its priority, unless it's the one every new depot has.
+    -- A provider or storage depot: keep its priority when it differs from the default.
     planned.tags = planned.tags or {}
-    local default = supplying.role == "storage" and logistics.priority.storage or PRIORITY_DEFAULT
-    planned.tags[PRIORITY_TAG] = supplying.priority ~= default and supplying.priority or nil
+    planned.tags[PRIORITY_TAG] = supplying.priority ~= PRIORITY_DEFAULT and supplying.priority or nil
     planned.tags[robot_access.tag] = robot_access.get(entity) or nil
     if fleet_depot(entity) then
       local freighters = freighter_total(entity)

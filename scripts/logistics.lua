@@ -92,19 +92,12 @@ local promise, available = ledger.promise, ledger.available
 
 local PROVIDER = "jatz-provider-depot"
 local REQUEST = "jatz-request-depot"
--- Buffer depots request like request depots (their own request, freighters and panel), but their
--- freighters fetch only from provider depots, and with the startup opt-in "Buffers pull by
--- priority" from buffer depots of lower priority too (logistics.buffer_source). Request depots
--- fetch from them too: first if set to "request from buffer depots", otherwise only for what no
--- provider can supply.
+-- Buffer depots have their own request, freighters and panel. They fetch from storage and
+-- providers, and with "Buffers pull by priority" from lower-priority buffers (buffer_source).
 local BUFFER = "jatz-buffer-depot"
--- Provider and buffer depots have a priority from 1 to 10: a requesting depot fetches from the
--- highest it can reach by road, nearest first among equals. For a request depot, priority only
--- orders depots of one kind: buffer depots all still come before providers for one that requests
--- from them, and after them otherwise. A buffer depot ranks the buffers it may take from (with the
--- startup opt-in) together with providers, by priority alone.
+-- Supplying depots have a priority from 1 to 10 within their dispatch tier (candidates).
 local PRIORITY_MIN, PRIORITY_MAX, PRIORITY_DEFAULT = 1, 10, 5
-logistics.priority = { min = PRIORITY_MIN, max = PRIORITY_MAX, default = PRIORITY_DEFAULT, storage = 8 }
+logistics.priority = { min = PRIORITY_MIN, max = PRIORITY_MAX, default = PRIORITY_DEFAULT }
 local ROAD = "jatz-road"
 -- The road a depot lays under its own loading zone (scripts/depot-road.lua).
 local DEPOT_ROAD = "jatz-depot-road"
@@ -261,8 +254,7 @@ local function index_depot(id, depot, added)
     return
   end
   local roles = index[surface_index]
-  -- Storage stock is in the ordinary provider tier. Its fleet looks for request and buffer roles.
-  local role = depot.role == "storage" and "provider" or depot.role
+  local role = depot.role
   if added then
     roles = roles or {}
     index[surface_index] = roles
@@ -489,7 +481,6 @@ function logistics.add(entity)
     -- before which no freighter is sent, the freighters out (trip ids), the freighter slot (a
     -- one-slot script inventory, made on first use), and the status shown.
     request = nil,
-    priority = role == "storage" and logistics.priority.storage or nil,
     cooldowns = {},
     retry_at = 0,
     trips = {},
@@ -993,7 +984,7 @@ local function supplying_depot(entity)
   return depot and (depot.role == "provider" or depot.role == "buffer" or depot.role == "storage") and depot or nil
 end
 
--- A provider or buffer depot's priority (1 to 10, PRIORITY_DEFAULT if never set), or nil.
+-- A supplying depot's priority (1 to 10, PRIORITY_DEFAULT if never set), or nil.
 function logistics.get_priority(entity)
   local depot = supplying_depot(entity)
   return depot and (depot.priority or PRIORITY_DEFAULT) or nil
@@ -1286,7 +1277,7 @@ end
 -- While a tick's depots are checked (`suppliers_cache` is set: checking them changes no provider's
 -- stock or promises), depots asking for the same share one look at every depot.
 local suppliers_cache
-local SUPPLYING = { "provider", "buffer" }
+local SUPPLYING = { "provider", "buffer", "storage" }
 local function suppliers(surface_index, force_index, fluid, request)
   -- (Normal quality alone, the usual request, needs nothing more: "", and one stock to read.)
   local plain = request.quality == nil and request.comparator == nil
@@ -1322,7 +1313,7 @@ local function suppliers(surface_index, force_index, fluid, request)
   local ids = kept and kept.ends == ends and kept.ids
   local found_ids, found_depots, found_positions, count = {}, {}, {}, 0
   local found = { ids = found_ids, depots = found_depots, positions = found_positions }
-  -- (The depots kept are one set, of both roles.)
+  -- (The depots kept are one set, across supplying roles.)
   for _, role in ipairs(ids and { ids } or SUPPLYING) do
     for unit_number in pairs(ids or depots_at(surface_index, role)) do
       local provider = depots[unit_number]
@@ -1426,21 +1417,19 @@ end
 -- buffer depot of strictly lower priority. Pickup checks it again (arrived_at_provider), so a
 -- priority changed, or the source replaced by a request depot, while a freighter is travelling
 -- cannot make it take stock it may not. candidates applies the same rule inline: the floor read
--- once per search, the role from the provider and buffer depots `suppliers` lists.
+-- once per search and the role from each depot `suppliers` lists.
 function logistics.buffer_source(depot, provider)
   local floor = logistics.buffer_floor(depot)
   return floor ~= nil and provider.role == "buffer" and (provider.priority or PRIORITY_DEFAULT) < floor
 end
 
--- Every depot that could serve a requesting depot: provider depots, and for a request depot,
--- buffer depots too. With the startup opt-in, a buffer also takes from lower-priority buffers,
--- ranked with providers. A request depot set to
--- request from buffer depots ranks buffers first, however near a provider is; one not set to ranks
--- them last, so it falls back to a buffer only for what no provider can supply. All on the same
--- surface and force, with road at its loading zone, holding the item and not on cooldown for this
--- request. Within each kind, the highest priority first; within each priority, nearest first in a
--- straight line from `from`. With `full` (the threshold from logistics.full_load), only those
--- holding that much unpromised.
+-- Every depot that could serve a requesting depot. Storage comes first. A request depot ranks
+-- buffers ahead of providers when set to request from buffers, and after providers otherwise.
+-- With the startup opt-in, a buffer takes from lower-priority buffers, ranked with providers.
+-- All on the same surface and force, with road at the loading zone, holding the item and off
+-- cooldown for this request. Within each tier, highest priority first. Within each priority,
+-- nearest first in a straight line from `from`. With `full` (the threshold from logistics.full_load),
+-- only those holding that much unpromised.
 -- `passed` (a unit number) is left out: the provider a rerouted freighter gave up on. Also says
 -- whether one was skipped for cooldown, and whether one was skipped for holding less than `full`.
 -- `carries`: what the freighter holds (logistics.full_load), so for a request taking several
@@ -1475,13 +1464,11 @@ local function candidates(depot, from, full, passed, carries, fits)
   local found_ids, positions, distances, ranks, count = {}, {}, {}, {}, 0
   for index = 1, #ids do
     local id, provider = ids[index], depots[index]
+    local role = provider.role
     -- (The one passed is neither ready nor waiting: the freighter goes on, or home.)
     if
       id ~= passed
-      and (
-        provider.role ~= "buffer"
-        or (buffers or (floor and (provider.priority or PRIORITY_DEFAULT) < floor)) and id ~= own
-      )
+      and (role ~= "buffer" or (buffers or (floor and (provider.priority or PRIORITY_DEFAULT) < floor)) and id ~= own)
     then
       if fits and ledger.allocate(provider, request, math.huge, nil, fits.size, fits) <= 0 then
         cramped = true
@@ -1497,12 +1484,11 @@ local function candidates(depot, from, full, passed, carries, fits)
         count = count + 1
         found_ids[count], positions[count] = id, position
         distances[count] = math.sqrt(dx * dx + dy * dy)
-        -- With "request from buffer depots", buffer depots come first, nearer providers or not,
-        -- whatever either's priority; without it, providers come first. Then the higher
-        -- priority, nearer or not. A buffer treats eligible buffers as providers.
-        ranks[count] = ((not buffers or (provider.role == "buffer") == prefer_buffers) and 0 or PRIORITY_MAX)
-          + PRIORITY_MAX
-          - (provider.priority or PRIORITY_DEFAULT)
+        -- Leave a full slider range between tiers so storage always ranks first. A requesting
+        -- buffer treats eligible buffers as providers.
+        local tier = role == "storage" and -PRIORITY_MAX
+          or ((not buffers or (role == "buffer") == prefer_buffers) and 0 or PRIORITY_MAX)
+        ranks[count] = tier + PRIORITY_MAX - (provider.priority or PRIORITY_DEFAULT)
       end
     end
   end
@@ -3297,7 +3283,7 @@ local function restart_searches(surface_index)
   end
 end
 
--- Set a provider or buffer depot's priority, a whole number from 1 to 10 (others are rounded and
+-- Set a supplying depot's priority, a whole number from 1 to 10 (others are rounded and
 -- clamped). Returns false, changing nothing, for anything else or a priority that isn't a number.
 function logistics.set_priority(entity, priority)
   local depot = supplying_depot(entity)
@@ -3631,9 +3617,8 @@ local function route_answered(search, length)
   end
   -- A road is never shorter than the straight line, so stop at the first candidate that is
   -- already farther away in a straight line than the best road found. Candidates come in ranks
-  -- (buffer depots before providers for a request depot that requests from buffers, after them for
-  -- one that doesn't; then by priority): once one of a rank has a road, the next rank isn't asked
-  -- at all.
+  -- (storage first, then the provider and buffer tiers, ordered by priority within each tier).
+  -- Once one of a rank has a road, the next rank isn't asked at all.
   search.index = search.index + 1
   local next_candidate = search.candidates[search.index]
   if not next_candidate and search.rest then

@@ -84,7 +84,7 @@ do -- Trash is live, by item and quality, and shares the buffer depot's normal p
   check("unticking trash invalidates an outstanding pickup", not trash.is_unrequested(depot, "a", "rare"))
 end
 
-do -- A storage fleet collects live trash, reserves space, and offers it again as a provider.
+do -- A storage fleet collects live trash, reserves space, and offers it to requesting depots.
   local logistics = reset()
   local collector = entity("jatz-storage-depot", 0.5, 0.5)
   local source = entity("jatz-request-depot", 10.5, 0.5)
@@ -105,7 +105,10 @@ do -- A storage fleet collects live trash, reserves space, and offers it again a
   for _, depot in ipairs({ collector, source, provider, destination }) do
     logistics.add(depot)
   end
-  check("storage outranks a default provider", logistics.get_priority(collector) > logistics.get_priority(provider))
+  check(
+    "new storage uses the shared default without a saved priority",
+    logistics.get_priority(collector) == 5 and storage.depots[collector.unit_number].priority == nil
+  )
   local freighter_item = logistics.freighter
   assert(in_storage.insert(stack(freighter_item, 3)) == 3)
   check("freighters in storage cargo are outside the fleet", logistics.freighter_total(collector) == 0)
@@ -145,12 +148,13 @@ do -- A storage fleet collects live trash, reserves space, and offers it again a
   )
   check("the storage freighter goes back in its slot", logistics.freighter_counts(collector) == 2)
   assert(logistics.set_trash_unrequested(source, false))
+  assert(logistics.set_priority(provider, 10))
   assert(logistics.set_request(destination, "b", 8))
   assert(logistics.put_freighters(destination, stack("jatz-quinityn-freighter", 1)) == 1)
   logistics.on_tick()
   answer(logistics, #requests, "route")
   check(
-    "a farther default storage depot supplies before the ordinary provider",
+    "a farther storage depot at 5 supplies before a provider at 10",
     trip_of(destination) and trip_of(destination).provider == collector.unit_number
   )
 
@@ -1164,6 +1168,39 @@ do -- Buffers first, nearer provider or not.
   answer(logistics, 1, "route")
   check("with a road to it, the nearer provider isn't asked", #requests == 1)
   check("and the freighter goes to the buffer", trips_from(request)[1].provider == buffer.unit_number)
+end
+
+for _, far_priority in ipairs({ 5, 6 }) do
+  local logistics = reset()
+  local request, provider, buffer = buffered(logistics, true)
+  local near = entity("jatz-storage-depot", 12.5, 0.5, { a = 30 })
+  local far = entity("jatz-storage-depot", 52.5, 0.5, { a = 30 })
+  logistics.add(near)
+  logistics.add(far)
+  assert(logistics.set_priority(provider, 10))
+  assert(logistics.set_priority(buffer, 10))
+  assert(logistics.set_priority(far, far_priority))
+  logistics.on_tick()
+  if far_priority == 5 then
+    check("equal-priority storage is tried before a preferred buffer at 10", requests[1].goal.x == near.position.x)
+    local detour = { x = requests[1].start.x, y = requests[1].start.y + 60 }
+    logistics.on_script_path_request_finished({
+      id = 1,
+      path = { { position = detour }, { position = requests[1].goal } },
+    })
+    answer(logistics, 2, "route")
+    check(
+      "equal-priority storage uses the shortest road",
+      trip_of(request) and trip_of(request).provider == far.unit_number
+    )
+  else
+    check("higher-priority storage is tried before nearer storage", requests[1].goal.x == far.position.x)
+    answer(logistics, 1, "route")
+    check(
+      "the farther storage at 6 supplies before the nearer one at 5",
+      trip_of(request) and trip_of(request).provider == far.unit_number
+    )
+  end
 end
 
 do -- Providers as far off as each other are asked about in the order of their unit numbers, the
