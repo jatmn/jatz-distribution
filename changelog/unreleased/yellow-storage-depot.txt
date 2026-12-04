@@ -1,2 +1,0 @@
-  Bugfixes:
-    - Storage depots, their icons and their wrecks now use yellow paint to distinguish them from Provider depots.

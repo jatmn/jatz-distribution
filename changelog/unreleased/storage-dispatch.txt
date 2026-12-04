@@ -1,2 +1,0 @@
-  Bugfixes:
-    - Freighters prefer reachable storage depots over providers and buffers. New storage depots start at priority 5.

@@ -1,2 +1,0 @@
-  Features:
-    - Added a Minimum items per load setting to item request and buffer depots to wait for a minimum pickup before sending a freighter.

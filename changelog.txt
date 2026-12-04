@@ -1,4 +1,24 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.1.11
+Date: 2026-12-04
+  Features:
+    - Added Storage depots to collect unrequested cargo with their own freighters and offer their inventory to other freighters before providers and buffers (starting at priority 5). Includes the "Storage depot slots" startup setting (48 by default), and road network monitors include storage stock in supply and provider readings.
+    - Item request and buffer depots can offer unrequested items for storage-depot pickup.
+    - Added a "Minimum items per load" setting to item request and buffer depots to wait for a minimum pickup before sending a freighter (disabled while "Full loads only" is ticked).
+    - Depots send more on their wires: request and buffer depots their requested amount, and depots with freighters how many they have and want, as signals of their own. Fuel depots add their liquid fuel, and liquid depots their parked fluid.
+  Changes:
+    - Liquid depots send their own tank's fluid, not their whole pipe segment's. Saves are updated.
+  Bugfixes:
+    - Request and buffer depot amounts drop leading zeros on Enter or after typing stops.
+    - Changing a road network monitor's reading now refreshes its output signals immediately.
+  Gui:
+    - Reorganized every depot settings window into consistently ordered, labeled sections (Request / Liquid fuel, Pickup & load rules, Network & priority, Freighters & fuel, and Circuit control), omitting empty sections.
+    - Refreshed depot entity, panel, and status tooltips with concise multi-line formatting, icons, and color highlights.
+    - Refreshed the Road network monitor window with a titlebar close button, labeled Output reading and Output signals sections, road/wire status, live signal preview, and updated hover/option tooltips.
+    - Refreshed the Freighter network window with a flush subheader toolbar, compact fleet and depot summary strip, named resource column, framed footer bar, and updated tooltips.
+    - Added a pin button to the Freighter network window: while pinned, E, Esc, and opening other windows no longer close it.
+    - The Freighter network window now opens on the surface the player is on, or the planet or platform they are viewing in remote view.
+---------------------------------------------------------------------------------------------------
 Version: 0.1.10
 Date: 2026-11-17
   Gui:

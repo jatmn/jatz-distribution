@@ -1,5 +1,62 @@
 # Changelog
 
+## [0.1.11](https://github.com/jatmn/jatz-distribution/compare/v0.1.10...v0.1.11) (2026-12-04)
+
+
+### Features
+
+* **circuit:** expand depot circuit output signals ([#160](https://github.com/jatmn/jatz-distribution/issues/160)) ([342a4aa](https://github.com/jatmn/jatz-distribution/commit/342a4aa64aded4ce87013c66f9ea39f549713400))
+* **depot:** collect unrequested cargo with storage depots ([#145](https://github.com/jatmn/jatz-distribution/issues/145)) ([a278f6d](https://github.com/jatmn/jatz-distribution/commit/a278f6de9760f7bbce7254e362fea989ab3219cc))
+* **depot:** offer unrequested items for storage pickup ([#143](https://github.com/jatmn/jatz-distribution/issues/143)) ([80b4c1d](https://github.com/jatmn/jatz-distribution/commit/80b4c1d335aade735680d809d85b1bd5057472d7))
+* **depot:** set a minimum number of items per load ([#144](https://github.com/jatmn/jatz-distribution/issues/144)) ([f55b7a8](https://github.com/jatmn/jatz-distribution/commit/f55b7a862bdf6686db32c8de5df1d3ce876afa66))
+* **gui:** reorganize depot settings windows into labeled sections ([#150](https://github.com/jatmn/jatz-distribution/issues/150)) ([6cb0e6f](https://github.com/jatmn/jatz-distribution/commit/6cb0e6f3d9798afe592afa279468f270d7d4e2e4))
+* pin the freighter network window and open it on the viewed surface ([#119](https://github.com/jatmn/jatz-distribution/issues/119)) ([f9acaff](https://github.com/jatmn/jatz-distribution/commit/f9acaff41ba8557cdbbda5d6f01b050a300eb5cb))
+
+
+### Bug Fixes
+
+* **depot:** add Storage depot slot count setting ([#158](https://github.com/jatmn/jatz-distribution/issues/158)) ([34e9bfe](https://github.com/jatmn/jatz-distribution/commit/34e9bfee3835ee1737f64b86608dd65bf9ab6797))
+* **depot:** normalize request quantity leading zeros ([#142](https://github.com/jatmn/jatz-distribution/issues/142)) ([2692299](https://github.com/jatmn/jatz-distribution/commit/26922997ae022b3c0991d398eed0cae45243bab0))
+* **depot:** paint storage depots yellow ([#151](https://github.com/jatmn/jatz-distribution/issues/151)) ([d4df123](https://github.com/jatmn/jatz-distribution/commit/d4df123a08895a70899c312996d8fdfb73d32d04))
+* **depot:** rank storage first and default priority to 5 ([#149](https://github.com/jatmn/jatz-distribution/issues/149)) ([f2d1b50](https://github.com/jatmn/jatz-distribution/commit/f2d1b50c0a19fc178ae6099eba587c1ea9904e5f))
+* **gui:** make depot load controls mutually exclusive ([#159](https://github.com/jatmn/jatz-distribution/issues/159)) ([843eba9](https://github.com/jatmn/jatz-distribution/commit/843eba9e5bdb87c2a7be6fd10e6d8c14b375e490))
+* resolve the open CodeQL code scanning alerts ([#130](https://github.com/jatmn/jatz-distribution/issues/130)) ([3749823](https://github.com/jatmn/jatz-distribution/commit/3749823a0077904289518dc5c98f5610ccef4aea))
+
+
+### Documentation
+
+* tidy documentation, fix stale code comments, make the README match the Mod Portal page ([#117](https://github.com/jatmn/jatz-distribution/issues/117)) ([5b454a0](https://github.com/jatmn/jatz-distribution/commit/5b454a074ffb8bc4fcf1f6ff07e6da63f99f7ac1))
+
+
+### Tests
+
+* simulate waits in the release branch guard ([#124](https://github.com/jatmn/jatz-distribution/issues/124)) ([5304245](https://github.com/jatmn/jatz-distribution/commit/53042459e884a3e7df3ca306c5daa84b80ae52ec))
+
+
+### CI
+
+* add hk hooks for local static checks ([#128](https://github.com/jatmn/jatz-distribution/issues/128)) ([bc9a998](https://github.com/jatmn/jatz-distribution/commit/bc9a998216b2ebbba7175c82cae54f8366b5da44))
+* cancel superseded pull request runs ([#127](https://github.com/jatmn/jatz-distribution/issues/127)) ([aaab91f](https://github.com/jatmn/jatz-distribution/commit/aaab91f31a2a17ea95a65648c82a1d3149c4adc0))
+* compare UPS emulations on separate cores ([#125](https://github.com/jatmn/jatz-distribution/issues/125)) ([918b9b5](https://github.com/jatmn/jatz-distribution/commit/918b9b540b9e2f86783f1bf081b0ada1b24061d9))
+* enable owner-only Pullfrog reviews ([#131](https://github.com/jatmn/jatz-distribution/issues/131)) ([daa1825](https://github.com/jatmn/jatz-distribution/commit/daa1825bf2c5d4c356028467db1f90060cf5a663))
+* fail dependency downloads on the first error ([#129](https://github.com/jatmn/jatz-distribution/issues/129)) ([5602094](https://github.com/jatmn/jatz-distribution/commit/5602094ff75519095f45e9fe9be753605769c358))
+* retry transient artwork dependency downloads ([#154](https://github.com/jatmn/jatz-distribution/issues/154)) ([3ea0473](https://github.com/jatmn/jatz-distribution/commit/3ea0473ee8354804c1c1f1aaa5f5cae87c99b10d))
+* reuse the verified Lua 5.2 package ([#123](https://github.com/jatmn/jatz-distribution/issues/123)) ([c3174b5](https://github.com/jatmn/jatz-distribution/commit/c3174b521914e8817ef427bcb4761194e103c827))
+* run the full suite on merge groups ([#126](https://github.com/jatmn/jatz-distribution/issues/126)) ([2154949](https://github.com/jatmn/jatz-distribution/commit/2154949782b5fad7a2a4fc47106e63e0df018aec))
+* skip the UPS benchmark on Dependabot pull requests ([#157](https://github.com/jatmn/jatz-distribution/issues/157)) ([5d72bb5](https://github.com/jatmn/jatz-distribution/commit/5d72bb5ce37398f3271f3f9aaf517b57d32a954f))
+
+
+### Maintenance
+
+* **deps:** bump CodeQL Action from 4.39.3 to 4.39.4 ([#132](https://github.com/jatmn/jatz-distribution/issues/132)) ([fa6e8ec](https://github.com/jatmn/jatz-distribution/commit/fa6e8ecbf5a78006c62b3cb927802ee3b41a6905))
+* **deps:** bump numpy from 2.5.4 to 2.5.5 ([#121](https://github.com/jatmn/jatz-distribution/issues/121)) ([67e07f0](https://github.com/jatmn/jatz-distribution/commit/67e07f04b2d53187a73d3d3c7d99c0157e047d67))
+* **deps:** bump openexr from 3.5.3 to 3.5.4 ([#122](https://github.com/jatmn/jatz-distribution/issues/122)) ([71d430e](https://github.com/jatmn/jatz-distribution/commit/71d430e4481cfbffb8d1fd10602f87dd2d2fa531))
+* **deps:** bump openexr from 3.5.4 to 3.5.5 ([#134](https://github.com/jatmn/jatz-distribution/issues/134)) ([ed92726](https://github.com/jatmn/jatz-distribution/commit/ed927263ddd2cc36706880a8eaddb4bbad85c703))
+* **deps:** bump pullfrog/pullfrog from 0.1.125 to 0.1.130 ([#120](https://github.com/jatmn/jatz-distribution/issues/120)) ([bfca50d](https://github.com/jatmn/jatz-distribution/commit/bfca50dad4bcb8d902a8df271d644a3af3a669a5))
+* **deps:** bump pullfrog/pullfrog from 0.1.130 to 0.1.141 ([#135](https://github.com/jatmn/jatz-distribution/issues/135)) ([8ff657a](https://github.com/jatmn/jatz-distribution/commit/8ff657a7404695f410c2c22f1592e4c73292431a))
+* **deps:** bump pullfrog/pullfrog from 0.1.141 to 0.1.153 ([#137](https://github.com/jatmn/jatz-distribution/issues/137)) ([208db3f](https://github.com/jatmn/jatz-distribution/commit/208db3fc82ca108b3c833047dc6cf4d47a57e0f1))
+* **deps:** bump the codeql-action group with 2 updates ([#136](https://github.com/jatmn/jatz-distribution/issues/136)) ([4af5b44](https://github.com/jatmn/jatz-distribution/commit/4af5b446e5e7e3c296d4fd0f7e989bd30f11fac2))
+
 ## [0.1.10](https://github.com/jatmn/jatz-distribution/compare/v0.1.9...v0.1.10) (2026-11-17)
 
 
