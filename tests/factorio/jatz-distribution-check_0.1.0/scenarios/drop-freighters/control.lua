@@ -14,18 +14,19 @@ local function check_quantity(player, depot)
   assert(logistics.set_request(depot, "iron-plate", 10))
   script.get_event_handler(defines.events.on_gui_opened)({ player_index = player.index, entity = depot })
   local frame = player.gui.relative.jatz_request_frame
-  local amount = frame.children[1].request_row.jatz_request_count
+  local inner = frame.children[1]
+  local amount = inner.section_request.request_row.jatz_request_count
   amount.text = "0000"
   local changed = { player_index = player.index, element = amount, text = amount.text }
   script.get_event_handler(defines.events.on_gui_text_changed)(changed)
   assert(amount.text == "0000" and logistics.get_request(depot).count == 0, "editing did not keep the typed amount")
   script.get_event_handler(defines.events.on_gui_confirmed)({ player_index = player.index, element = amount })
   assert(amount.text == "0", "confirming the amount did not remove leading zeros")
-  local panel = frame.children[1]
-  local minimum_row = panel.minimum_load_row
+  local rules = inner.section_rules
+  local minimum_row = rules.minimum_load_row
   local slider = minimum_row.jatz_request_minimum_load_slider
   local minimum = minimum_row.jatz_request_minimum_load_count
-  local full = panel.jatz_request_full_loads
+  local full = rules.jatz_request_full_loads
   full.state = true
   script.get_event_handler(defines.events.on_gui_checked_state_changed)({ player_index = player.index, element = full })
   assert(not slider.enabled and not minimum.enabled, "ticking Full loads only did not disable the minimum inputs")
@@ -88,8 +89,11 @@ local function check_storage_panel(player, surface)
   script.get_event_handler(defines.events.on_gui_opened)({ player_index = player.index, entity = collector })
   local frame = player.gui.relative.jatz_request_frame
   local inner = frame.children[1]
-  local priority, robots = inner.priority_row, inner.jatz_depot_robot_access
-  assert(not inner.request_row and inner.freighter_row.jatz_request_freighters, "storage fleet panel")
+  local priority, robots = inner.section_network.priority_row, inner.section_network.jatz_depot_robot_access
+  assert(
+    not inner.section_request and inner.section_freighters.freighter_row.jatz_request_freighters,
+    "storage fleet panel"
+  )
   assert(priority.jatz_depot_priority_value.caption == "5" and robots.state == false, "storage panel defaults")
   assert(not (logistics.settings_tags(collector) or {}).jatz_priority, "default storage priority tag")
   priority.jatz_depot_priority.slider_value = 8

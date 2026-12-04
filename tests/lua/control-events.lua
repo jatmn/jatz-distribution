@@ -1222,7 +1222,7 @@ do -- With qualities (the Quality mod), an item request's quality has its own ro
   assert(logistics.set_request(request, "iron-plate", 50, "uncommon", "≥"))
   fire("on_gui_opened", { player_index = 15, entity = request })
   local inner = relative.jatz_request_frame.children[1]
-  local sends = inner.outputs_row.children
+  local sends = inner.section_circuit.outputs_row.children
   check(
     "the panel shows what the depot also sends, each signal by its own icon and name",
     sends[1].caption[1] == "jatz-gui.circuit-outputs"
@@ -1230,7 +1230,8 @@ do -- With qualities (the Quality mod), an item request's quality has its own ro
       and sends[2].number == 50
       and sends[2].tooltip[2] == prototypes.virtual_signal["jatz-signal-requested"].localised_name
   )
-  local row, graded = inner.request_row, inner.quality_row
+  local req = inner.section_request
+  local row, graded = req.request_row, req.quality_row
   local chooser = row.jatz_request_item
   check(
     "the item and its amount stand together, with no quality between them",
@@ -1239,7 +1240,7 @@ do -- With qualities (the Quality mod), an item request's quality has its own ro
       and row.children[2] == row.jatz_request_count
       and not row.jatz_request_quality_comparator
   )
-  check("the quality row comes straight under them", graded and inner.children[2] == graded)
+  check("the quality row comes straight under them", graded and req.children[2] == graded)
   local comparators, levels = graded.jatz_request_quality_comparator, graded.jatz_request_quality
   check(
     "it reads 'Quality', how qualities compare, then the quality: the request's",
@@ -1291,7 +1292,10 @@ do -- With qualities (the Quality mod), an item request's quality has its own ro
   got = logistics.get_request(request)
   check("a new amount keeps the quality", got.count == 70 and got.quality == "uncommon")
   nth[30]()
-  check("the panel isn't rebuilt for its quality", relative.jatz_request_frame.children[1].quality_row == graded)
+  check(
+    "the panel isn't rebuilt for its quality",
+    relative.jatz_request_frame.children[1].section_request.quality_row == graded
+  )
   -- Another player, Copy and Paste settings or the remote interface set the quality while the panel
   -- stays open: the row follows at the next refresh, as the checkboxes do, and editing another field
   -- never puts the old quality back over the request's.
@@ -1306,7 +1310,7 @@ do -- With qualities (the Quality mod), an item request's quality has its own ro
     comparator == "≠"
       and grade == "normal"
       and visible
-      and relative.jatz_request_frame.children[1].quality_row == graded
+      and relative.jatz_request_frame.children[1].section_request.quality_row == graded
   )
   chooser.elem_value = "iron-plate"
   fire("on_gui_elem_changed", { player_index = 15, element = chooser })
@@ -1363,7 +1367,7 @@ do -- With qualities (the Quality mod), an item request's quality has its own ro
   inner = relative.jatz_request_frame.children[1]
   check(
     "a liquid depot's fluid has no quality",
-    inner.request_row.jatz_request_item.elem_type == "fluid" and not inner.quality_row
+    inner.section_request.request_row.jatz_request_item.elem_type == "fluid" and not inner.section_request.quality_row
   )
   local available = quality.available
   quality.available = function()
@@ -1373,7 +1377,7 @@ do -- With qualities (the Quality mod), an item request's quality has its own ro
   inner = relative.jatz_request_frame.children[1]
   check(
     "without qualities, an item alone, as before",
-    inner.request_row.jatz_request_item.elem_type == "item" and not inner.quality_row
+    inner.section_request.request_row.jatz_request_item.elem_type == "item" and not inner.section_request.quality_row
   )
   quality.available = available
   storage.request_gui = {}
@@ -1439,7 +1443,8 @@ do -- A request panel open in a save when the qualities change (a mod added, rem
         fire("on_gui_opened", { player_index = 16, entity = entity })
         mod_change(case[3], after)
         local inner = relative.jatz_request_frame.children[1]
-        local graded = inner.quality_row
+        local req = inner.section_request
+        local graded = req.quality_row
         local levels = graded.jatz_request_quality
         check(label .. ": the drop-down is listed from today's qualities", #levels.items == #case[3])
         check(label .. ": and shows the quality the request takes", case[3][levels.selected_index] == "rare")
@@ -1450,7 +1455,7 @@ do -- A request panel open in a save when the qualities change (a mod added, rem
             element = graded.jatz_request_quality_comparator,
           })
         else
-          local chooser = inner.request_row.jatz_request_item
+          local chooser = req.request_row.jatz_request_item
           chooser.elem_value = "wood"
           fire("on_gui_elem_changed", { player_index = 16, element = chooser })
         end
@@ -1480,7 +1485,7 @@ do -- A request panel open in a save when the qualities change (a mod added, rem
     assert(logistics.set_request(entity, "iron-plate", 50, "rare"))
     fire("on_gui_opened", { player_index = 16, entity = entity })
     mod_change({ "normal", "uncommon" }, named("normal", "uncommon"))
-    local graded = relative.jatz_request_frame.children[1].quality_row
+    local graded = relative.jatz_request_frame.children[1].section_request.quality_row
     check(
       "a removed quality: the request is normal now, and the panel shows normal",
       logistics.get_request(entity).quality == nil and graded.jatz_request_quality.selected_index == 1
@@ -1507,7 +1512,8 @@ do -- A panel opened before an update that changed its layout is rebuilt, with i
   relative.add({ name = "jatz_request_frame" }).add({}).add({ name = "jatz_request_status", caption = "old" })
   storage.request_gui = { [2] = entity }
   nth[30]()
-  local row = relative.jatz_request_frame.children[1].request_row
+  local req = relative.jatz_request_frame.children[1].section_request
+  local row = req and req.request_row
   local light = row and row.jatz_request_status
   check("a panel from before the update is rebuilt", light ~= nil and light.type == "sprite")
   check("with its status light lit", light.sprite == "utility/status_inactive" and light.tooltip ~= nil)
@@ -2457,12 +2463,16 @@ do -- The priority slider: provider depots get a panel with it and their circuit
   fire("on_built_entity", { entity = provider })
   fire("on_gui_opened", { player_index = 11, entity = provider })
   local frame = relative.jatz_request_frame
-  local row = frame and frame.children[1].priority_row
+  local inner = frame and frame.children[1]
+  local row = inner and inner.section_network and inner.section_network.priority_row
   check("a provider depot's window gets a panel", frame and frame.caption[1] == "jatz-gui.provider-title")
-  local children = frame.children[1].children
   check(
-    "with the priority slider, then only its circuit condition",
-    row and children[1] == row and #children == 5 and children[5] == frame.children[1].condition_row
+    "with network & priority, then only its circuit control section",
+    row
+      and #inner.children == 4
+      and inner.children[2] == inner.section_network
+      and inner.children[4] == inner.section_circuit
+      and inner.section_circuit.condition_row ~= nil
   )
   local slider = row.jatz_depot_priority
   check(
@@ -2488,9 +2498,14 @@ do -- The priority slider: provider depots get a panel with it and their circuit
   buffer.name = "jatz-buffer-depot"
   fire("on_built_entity", { entity = buffer })
   fire("on_gui_opened", { player_index = 11, entity = buffer })
-  local inner = relative.jatz_request_frame.children[1]
-  check("a buffer depot's panel has its request", inner.request_row and inner.request_row.jatz_request_status)
-  local trash = inner.jatz_trash_unrequested
+  inner = relative.jatz_request_frame.children[1]
+  check(
+    "a buffer depot's panel has its request",
+    inner.section_request
+      and inner.section_request.request_row
+      and inner.section_request.request_row.jatz_request_status
+  )
+  local trash = inner.section_rules.jatz_trash_unrequested
   check("the item buffer panel shows Trash unrequested, off by default", trash and trash.state == false)
   assert(logistics.set_trash_unrequested(buffer, true))
   nth[30]()
@@ -2501,20 +2516,36 @@ do -- The priority slider: provider depots get a panel with it and their circuit
   trash.destroy()
   nth[30]()
   inner = relative.jatz_request_frame.children[1]
-  check("a panel from before Trash unrequested rebuilds with the saved setting", inner.jatz_trash_unrequested.state)
-  check("and a priority slider", inner.priority_row and inner.priority_row.jatz_depot_priority)
-  check("the buffer also has a minimum-load slider", inner.minimum_load_row ~= nil)
-  check("above the request", inner.children[1] == inner.priority_row and inner.children[2] == inner.request_row)
-  inner.priority_row.jatz_depot_priority.slider_value = 2
-  fire("on_gui_value_changed", { player_index = 11, element = inner.priority_row.jatz_depot_priority })
+  check(
+    "a panel from before Trash unrequested rebuilds with the saved setting",
+    inner.section_rules.jatz_trash_unrequested.state
+  )
+  check(
+    "and a priority slider",
+    inner.section_network
+      and inner.section_network.priority_row
+      and inner.section_network.priority_row.jatz_depot_priority
+  )
+  check("the buffer also has a minimum-load slider", inner.section_rules.minimum_load_row ~= nil)
+  check(
+    "ordered as Request, Pickup & load rules, Network & priority, Freighters & fuel, Circuit control",
+    #inner.children == 10
+      and inner.children[2] == inner.section_request
+      and inner.children[4] == inner.section_rules
+      and inner.children[6] == inner.section_network
+      and inner.children[8] == inner.section_freighters
+      and inner.children[10] == inner.section_circuit
+  )
+  inner.section_network.priority_row.jatz_depot_priority.slider_value = 2
+  fire("on_gui_value_changed", { player_index = 11, element = inner.section_network.priority_row.jatz_depot_priority })
   check("which sets the buffer depot's priority", logistics.get_priority(buffer) == 2)
   -- The map's default item request, in stacks of the item chosen.
   STARTUP["jatz-default-item-request"] = 3
-  inner.request_row.jatz_request_item.elem_value = "iron-plate"
-  fire("on_gui_elem_changed", { player_index = 11, element = inner.request_row.jatz_request_item })
+  inner.section_request.request_row.jatz_request_item.elem_value = "iron-plate"
+  fire("on_gui_elem_changed", { player_index = 11, element = inner.section_request.request_row.jatz_request_item })
   check(
     "an item chosen starts at the default request's stacks",
-    logistics.get_request(buffer).count == 300 and inner.request_row.jatz_request_count.text == "300"
+    logistics.get_request(buffer).count == 300 and inner.section_request.request_row.jatz_request_count.text == "300"
   )
   STARTUP["jatz-default-item-request"] = 1
   nth[30]()
@@ -2525,10 +2556,11 @@ do -- The priority slider: provider depots get a panel with it and their circuit
   fire("on_built_entity", { entity = request })
   fire("on_gui_opened", { player_index = 11, entity = request })
   inner = relative.jatz_request_frame.children[1]
-  check("a request depot's panel has no priority", inner.request_row and not inner.priority_row)
+  check("a request depot's panel has no priority", inner.section_request and not inner.section_network)
   nth[30]()
   check("and isn't rebuilt for lacking one", relative.jatz_request_frame.children[1] == inner)
-  local chooser, amount = inner.request_row.jatz_request_item, inner.request_row.jatz_request_count
+  local chooser = inner.section_request.request_row.jatz_request_item
+  local amount = inner.section_request.request_row.jatz_request_count
   chooser.elem_value = "iron-plate"
   fire("on_gui_elem_changed", { player_index = 11, element = chooser })
   check("an item chosen starts at one stack", logistics.get_request(request).count == 100 and amount.text == "100")
@@ -2570,16 +2602,17 @@ do -- The priority slider: provider depots get a panel with it and their circuit
   nth[30]()
   check("typing stopped, it shows 48 stacks too", amount.text == "4800")
   assert(logistics.set_request(request, nil))
-  local full_loads = inner.jatz_request_full_loads
+  local rules = inner.section_rules
+  local full_loads = rules.jatz_request_full_loads
   check("it has the full-loads-only checkbox, unticked", full_loads and full_loads.state == false)
-  check("but no freighter storage, which is for liquid depots", inner.jatz_request_freighter_storage == nil)
+  check("but no freighter storage, which is for liquid depots", rules.jatz_request_freighter_storage == nil)
   logistics.set_full_loads(request, true)
   nth[30]()
   check(
     "which follows the setting changed elsewhere (another player, a paste, a mod)",
     relative.jatz_request_frame.children[1] == inner and full_loads.state == true
   )
-  local minimum_row = inner.minimum_load_row
+  local minimum_row = rules.minimum_load_row
   check("the request panel has minimum-load controls", minimum_row ~= nil)
   local minimum_slider = minimum_row.jatz_request_minimum_load_slider
   local minimum = minimum_row.jatz_request_minimum_load_count
@@ -2620,7 +2653,7 @@ do -- The priority slider: provider depots get a panel with it and their circuit
     "an external setting change refreshes the whole row",
     minimum.text == "75" and minimum_slider.slider_value == 75 and not full_loads.enabled
   )
-  local from_buffers = inner.jatz_request_from_buffers
+  local from_buffers = inner.section_request.jatz_request_from_buffers
   check("it has the request-from-buffers checkbox, unticked", from_buffers and from_buffers.state == false)
   logistics.set_from_buffers(request, true)
   nth[30]()
@@ -2638,7 +2671,7 @@ do -- The priority slider: provider depots get a panel with it and their circuit
   inner = relative.jatz_request_frame.children[1]
   check(
     "a panel from before the checkbox is rebuilt with it, ticked as the depot is",
-    inner.jatz_request_full_loads and inner.jatz_request_full_loads.state == true
+    inner.section_rules.jatz_request_full_loads and inner.section_rules.jatz_request_full_loads.state == true
   )
 end
 
@@ -2830,7 +2863,7 @@ do -- Liquid depots: the same panels, beside the storage tank window, choosing a
   check("and no inventory of its own when the player has none", relative.jatz_depot_inventory == nil)
   check("titled for a liquid request depot", frame.caption[1] == "jatz-gui.liquid-request-title")
   local inner = frame.children[1]
-  local chooser = inner.request_row.jatz_request_item
+  local chooser = inner.section_request.request_row.jatz_request_item
   check("it chooses a fluid", chooser.elem_type == "fluid")
   -- FluidPrototypeFilter's filters in the 2.1 API; anything else is an error when the panel opens.
   local fluid_filters = {
@@ -2852,17 +2885,22 @@ do -- Liquid depots: the same panels, beside the storage tank window, choosing a
   end
   check("with only filters fluids have", valid)
   check("leaving out blueprint parameter fluids", parameters_hidden)
-  check("with the request-from-buffers checkbox", inner.jatz_request_from_buffers ~= nil)
-  check("and the full-loads-only checkbox", inner.jatz_request_full_loads ~= nil)
-  check("liquid depots have no Trash unrequested checkbox", inner.jatz_trash_unrequested == nil)
-  check("and no priority", inner.priority_row == nil)
-  check("and a freighter slot", inner.freighter_row and inner.freighter_row.jatz_request_freighters)
+  check("with the request-from-buffers checkbox", inner.section_request.jatz_request_from_buffers ~= nil)
+  check("and the full-loads-only checkbox", inner.section_rules.jatz_request_full_loads ~= nil)
+  check("liquid depots have no Trash unrequested checkbox", inner.section_rules.jatz_trash_unrequested == nil)
+  check("and no priority", inner.section_network == nil)
+  check(
+    "and a freighter slot",
+    inner.section_freighters
+      and inner.section_freighters.freighter_row
+      and inner.section_freighters.freighter_row.jatz_request_freighters
+  )
   check(
     "and its freighters' fuel under it",
-    inner.freighter_fuel
-      and inner.freighter_fuel.visible
-      and inner.freighter_fuel.caption[1] == "jatz-gui.freighter-fuel-none"
-      and inner.freighter_fuel.tooltip[1] == "jatz-gui.freighter-fuel-tooltip"
+    inner.section_freighters.freighter_fuel
+      and inner.section_freighters.freighter_fuel.visible
+      and inner.section_freighters.freighter_fuel.caption[1] == "jatz-gui.freighter-fuel-none"
+      and inner.section_freighters.freighter_fuel.tooltip[1] == "jatz-gui.freighter-fuel-tooltip"
   )
   -- What a full tank holds is each of its freighters' own (a better freighter's holds more,
   -- scripts/quality.lua), not a normal one's: one full rare freighter's 32 MJ isn't said to be more
@@ -2889,7 +2927,7 @@ do -- Liquid depots: the same panels, beside the storage tank window, choosing a
     end
     fire("on_gui_opened", { player_index = 12, entity = request })
     logistics.freighter_fuel = freighter_fuel
-    return relative.jatz_request_frame.children[1].freighter_fuel.tooltip[4]
+    return relative.jatz_request_frame.children[1].section_freighters.freighter_fuel.tooltip[4]
   end
   local function caption_of(said, joules)
     local caption = logistics.energy_caption(joules)
@@ -2912,12 +2950,12 @@ do -- Liquid depots: the same panels, beside the storage tank window, choosing a
   )
   fire("on_gui_opened", { player_index = 12, entity = request })
   inner = relative.jatz_request_frame.children[1]
-  chooser = inner.request_row.jatz_request_item
+  chooser = inner.section_request.request_row.jatz_request_item
   chooser.elem_value = "water"
   fire("on_gui_elem_changed", { player_index = 12, element = chooser })
   local request_set = logistics.get_request(request)
   check("a fluid chosen starts at 1000", request_set and request_set.item == "water" and request_set.count == 1000)
-  local amount = inner.request_row.jatz_request_count
+  local amount = inner.section_request.request_row.jatz_request_count
   -- Typed key by key: the field isn't rewritten under the cursor, so each key adds to what was typed.
   for length = 1, 7 do
     amount.text = string.sub("1000000", 1, length)
@@ -2941,10 +2979,11 @@ do -- Liquid depots: the same panels, beside the storage tank window, choosing a
   fire("on_gui_elem_changed", { player_index = 12, element = chooser })
   check("and so does the first again", logistics.get_request(request).asked == 1000000)
   prototypes.fluid.steam = nil
-  check("the liquid depot has no minimum-items slider", inner.minimum_load_row == nil)
-  local freighter_storage = inner.jatz_request_freighter_storage
+  local rules = inner.section_rules
+  check("the liquid depot has no minimum-items slider", rules.minimum_load_row == nil)
+  local freighter_storage = rules.jatz_request_freighter_storage
   check("it has the freighter storage checkbox, unticked", freighter_storage and freighter_storage.state == false)
-  check("with what its freighters hold hidden", inner.freighter_stored and not inner.freighter_stored.visible)
+  check("with what its freighters hold hidden", rules.freighter_stored and not rules.freighter_stored.visible)
   -- A force with no freighter research: they carry 750 each.
   local technologies, force = prototypes.technology, request.force
   prototypes.technology, request.force = {}, { name = "player", index = 1, technologies = {} }
@@ -2960,10 +2999,10 @@ do -- Liquid depots: the same panels, beside the storage tank window, choosing a
   )
   check(
     "and shows what they hold, of the 5,000 they add",
-    inner.freighter_stored.visible
-      and inner.freighter_stored.caption[1] == "jatz-gui.freighter-stored"
-      and inner.freighter_stored.caption[3] == 0
-      and inner.freighter_stored.caption[4] == 5000
+    rules.freighter_stored.visible
+      and rules.freighter_stored.caption[1] == "jatz-gui.freighter-stored"
+      and rules.freighter_stored.caption[3] == 0
+      and rules.freighter_stored.caption[4] == 5000
   )
   parked[1].count = 20
   -- (The depot's once-a-second check fits its request to what it can hold.)
@@ -2992,20 +3031,27 @@ do -- Liquid depots: the same panels, beside the storage tank window, choosing a
   local buffer = liquid(310, "jatz-liquid-buffer-depot")
   fire("on_gui_opened", { player_index = 12, entity = buffer })
   inner = relative.jatz_request_frame.children[1]
-  check("a liquid buffer depot has its priority above its request", inner.children[1] == inner.priority_row)
+  check(
+    "a liquid buffer depot groups Request, Pickup & load rules, then Network & priority",
+    inner.children[2] == inner.section_request
+      and inner.children[4] == inner.section_rules
+      and inner.children[6] == inner.section_network
+      and inner.section_network.priority_row ~= nil
+  )
   STARTUP["jatz-default-fluid-request"] = 2000
-  inner.request_row.jatz_request_item.elem_value = "water"
-  fire("on_gui_elem_changed", { player_index = 12, element = inner.request_row.jatz_request_item })
+  inner.section_request.request_row.jatz_request_item.elem_value = "water"
+  fire("on_gui_elem_changed", { player_index = 12, element = inner.section_request.request_row.jatz_request_item })
   check(
     "a fluid chosen starts at the default fluid request",
-    logistics.get_request(buffer).count == 2000 and inner.request_row.jatz_request_count.text == "2000"
+    logistics.get_request(buffer).count == 2000 and inner.section_request.request_row.jatz_request_count.text == "2000"
   )
   STARTUP["jatz-default-fluid-request"] = 1000000
-  inner.request_row.jatz_request_count.text = ""
-  fire("on_gui_elem_changed", { player_index = 12, element = inner.request_row.jatz_request_item })
+  inner.section_request.request_row.jatz_request_count.text = ""
+  fire("on_gui_elem_changed", { player_index = 12, element = inner.section_request.request_row.jatz_request_item })
   check(
     "one above the tank's size is its size, in the field too",
-    logistics.get_request(buffer).count == 25000 and inner.request_row.jatz_request_count.text == "25000"
+    logistics.get_request(buffer).count == 25000
+      and inner.section_request.request_row.jatz_request_count.text == "25000"
   )
   STARTUP["jatz-default-fluid-request"] = 1000
   local provider = liquid(320, "jatz-liquid-provider-depot")
@@ -3013,7 +3059,9 @@ do -- Liquid depots: the same panels, beside the storage tank window, choosing a
   frame = relative.jatz_request_frame
   check(
     "a liquid provider depot gets the priority panel",
-    frame.caption[1] == "jatz-gui.liquid-provider-title" and frame.children[1].priority_row ~= nil
+    frame.caption[1] == "jatz-gui.liquid-provider-title"
+      and frame.children[1].section_network
+      and frame.children[1].section_network.priority_row ~= nil
   )
   nth[30]()
   check("which refresh leaves alone", relative.jatz_request_frame == frame)
@@ -3092,13 +3140,16 @@ do -- Mining Drones' mining depot: a provider depot that lays road behind it, wi
   storage.request_gui = {}
   fire("on_gui_opened", { player_index = 13, entity = mine })
   local frame = relative.jatz_request_frame
+  local inner = frame and frame.children[1]
   check(
-    "whose provider panel, priority then circuit condition, is beside its assembling machine window",
+    "whose provider panel, network & priority then circuit control, is beside its assembling machine window",
     frame
       and frame.anchor.gui == "relative_gui_type.assembling_machine_gui"
-      and frame.children[1].children[1] == frame.children[1].priority_row
-      and #frame.children[1].children == 5
-      and frame.children[1].children[5] == frame.children[1].condition_row
+      and #inner.children == 4
+      and inner.children[2] == inner.section_network
+      and inner.section_network.priority_row ~= nil
+      and inner.children[4] == inner.section_circuit
+      and inner.section_circuit.condition_row ~= nil
   )
   -- Turned east it is 8 by 5, centred on a tile edge across: its loading zone is the tile (395, 0).
   mine.direction, mine.position = defines.direction.east, { x = 400, y = 0.5 }
@@ -3122,13 +3173,14 @@ do -- The Fuel depot's panel: its liquid fuel, which has no window of its own, a
   check("building a Fuel depot makes its tank, facing as it does", tank.name == "jatz-fuel-depot-tank")
   fire("on_gui_opened", { player_index = 13, entity = fuel })
   local frame = relative.jatz_request_frame
-  local row = frame and frame.children[1].fuel_row
+  local inner = frame and frame.children[1]
+  local row = inner and inner.section_fuel and inner.section_fuel.fuel_row
   check("a Fuel depot's window gets a panel", frame and frame.caption[1] == "jatz-gui.fuel-title")
   check("anchored to its chest window", frame.anchor.gui == "relative_gui_type.container_gui")
   check("showing the fluid in its tank", row and row.jatz_fuel_fluid.sprite == "fluid/water")
   local caption = row.jatz_fuel_amount.caption
   check("how much, and that it doesn't burn", caption[2][2] == 300 and caption[4][1] == "jatz-gui.fuel-not-burnable")
-  check("with no priority", frame.children[1].priority_row == nil)
+  check("with no priority", inner.section_network == nil)
   fire("on_gui_click", { player_index = 13, element = row.jatz_fuel_flush })
   check("flush empties the tank", tank.held.amount == 0 and row.jatz_fuel_amount.caption[2] == 0)
   check("and the panel shows it empty", row.jatz_fuel_fluid.sprite == "")
@@ -3148,13 +3200,14 @@ do -- Every delivery depot's panel ends with its enable/disable circuit conditio
   fire("on_built_entity", { entity = provider })
   fire("on_gui_opened", { player_index = 14, entity = provider })
   local inner = relative.jatz_request_frame.children[1]
-  check("a provider depot's panel has the circuit condition", inner.circuit_row and inner.condition_row)
-  local light = inner.circuit_row.jatz_circuit_status
+  local section = inner.section_circuit
+  check("a provider depot's panel has the circuit condition", section and section.circuit_row and section.condition_row)
+  local light = section.circuit_row.jatz_circuit_status
   check("unticked, its light is grey", light.sprite == "utility/status_inactive")
-  local box = inner.circuit_row.jatz_circuit_enabled
+  local box = section.circuit_row.jatz_circuit_enabled
   box.state = true
   fire("on_gui_checked_state_changed", { player_index = 14, element = box })
-  local row = inner.condition_row
+  local row = section.condition_row
   row.jatz_circuit_first.elem_value = { type = "virtual", name = "signal-A" }
   fire("on_gui_elem_changed", { player_index = 14, element = row.jatz_circuit_first })
   row.jatz_circuit_comparator.selected_index = 2
@@ -3192,7 +3245,7 @@ do -- Every delivery depot's panel ends with its enable/disable circuit conditio
   nth[30]()
   check("not holding, red", light.sprite == "utility/status_not_working")
   -- What the condition reads: the circuit network by default, or the depot's own contents.
-  local modes = inner.circuit_mode_row
+  local modes = section.circuit_mode_row
   check(
     "the circuit network is chosen to start with",
     modes.jatz_circuit_mode_network.state and not modes.jatz_circuit_mode_contents.state
@@ -3211,9 +3264,11 @@ do -- Every delivery depot's panel ends with its enable/disable circuit conditio
   inner = relative.jatz_request_frame.children[1]
   check(
     "so does a request depot's, with what it also sends under it",
-    inner.circuit_row
-      and inner.children[#inner.children - 1] == inner.condition_row
-      and inner.children[#inner.children] == inner.outputs_row
+    inner.section_circuit
+      and inner.children[#inner.children] == inner.section_circuit
+      and inner.section_circuit.circuit_row ~= nil
+      and inner.section_circuit.children[#inner.section_circuit.children - 1] == inner.section_circuit.condition_row
+      and inner.section_circuit.children[#inner.section_circuit.children] == inner.section_circuit.outputs_row
   )
 
   -- Copy and Paste settings, and blueprints, carry it.
@@ -5655,6 +5710,190 @@ do -- Network command center: real GUI events and production snapshots, fake eng
     "last connected viewer stops and discards shared work",
     storage.network_data == nil and storage.network_scan == nil
   )
+end
+
+do -- Every depot panel uses labeled sections in a fixed order, omitting empty sections, with
+  -- consistent Factorio 2.1 subheader_frame / repeated_subheader_frame styling and spacing.
+  local robot_access = require("scripts.robot-access")
+  local saved_robot = robot_access.get
+  robot_access.get = function(entity)
+    if
+      entity.name == "jatz-provider-depot"
+      or entity.name == "jatz-buffer-depot"
+      or entity.name == "jatz-storage-depot"
+    then
+      return false
+    end
+    return nil
+  end
+  local relative = element()
+  local player = { index = 40, valid = true, gui = { relative = relative }, get_main_inventory = function() end }
+  game.get_player = function()
+    return player
+  end
+  storage.request_gui = {}
+
+  local HEADINGS = {
+    section_request = "jatz-gui.section-request",
+    section_fuel = "jatz-gui.section-fuel",
+    section_rules = "jatz-gui.section-rules",
+    section_network = "jatz-gui.section-network",
+    section_freighters = "jatz-gui.section-freighters",
+    section_circuit = "jatz-gui.section-circuit",
+  }
+
+  local cases = {
+    {
+      name = "jatz-provider-depot",
+      sections = { "section_network", "section_circuit" },
+      robot = true,
+    },
+    {
+      name = "jatz-request-depot",
+      sections = { "section_request", "section_rules", "section_freighters", "section_circuit" },
+    },
+    {
+      name = "jatz-buffer-depot",
+      sections = { "section_request", "section_rules", "section_network", "section_freighters", "section_circuit" },
+      robot = true,
+    },
+    {
+      name = "jatz-storage-depot",
+      sections = { "section_network", "section_freighters", "section_circuit" },
+      robot = true,
+      storage = true,
+    },
+    {
+      name = "jatz-liquid-provider-depot",
+      liquid = true,
+      sections = { "section_network", "section_circuit" },
+    },
+    {
+      name = "jatz-liquid-request-depot",
+      liquid = true,
+      sections = { "section_request", "section_rules", "section_freighters", "section_circuit" },
+    },
+    {
+      name = "jatz-liquid-buffer-depot",
+      liquid = true,
+      sections = { "section_request", "section_rules", "section_network", "section_freighters", "section_circuit" },
+    },
+    {
+      name = "jatz-fuel-depot",
+      sections = { "section_fuel" },
+    },
+    {
+      name = "mining-depot",
+      entity_type = "assembling-machine",
+      sections = { "section_network", "section_circuit" },
+    },
+  }
+
+  local built_by_name = {}
+  for index, case in ipairs(cases) do
+    local entity = depot(1100 + index * 10)
+    entity.name = case.name
+    if case.entity_type then
+      entity.type = case.entity_type
+    end
+    if case.liquid then
+      entity.get_fluid_count = function()
+        return 0
+      end
+      entity.get_fluid_contents = function()
+        return {}
+      end
+      entity.get_fluid_capacity = function()
+        return 25000
+      end
+    end
+    fire("on_built_entity", { entity = entity })
+    built_by_name[case.name] = entity
+    fire("on_gui_opened", { player_index = 40, entity = entity })
+    local frame = relative.jatz_request_frame
+    local inner = frame and frame.children[1]
+    local ok = frame ~= nil
+      and frame.tags ~= nil
+      and frame.tags.layout == 1
+      and inner ~= nil
+      and inner.style.name == "inside_shallow_frame"
+      and #inner.children == #case.sections * 2
+    for pos, sec in ipairs(case.sections) do
+      local header = inner.children[pos * 2 - 1]
+      local body = inner.children[pos * 2]
+      local expected_style = pos == 1 and "subheader_frame" or "repeated_subheader_frame"
+      local label = header and header.children[1]
+      ok = ok
+        and header ~= nil
+        and header.name == sec .. "_header"
+        and header.style.name == expected_style
+        and header.style.horizontally_stretchable == true
+        and label ~= nil
+        and label.type == "label"
+        and label.style.name == "subheader_caption_label"
+        and label.caption[1] == HEADINGS[sec]
+        and body ~= nil
+        and body.name == sec
+        and body.type == "flow"
+        and body.direction == "vertical"
+        and body.style.padding[1] == 8
+        and body.style.padding[2] == 12
+        and body.style.vertical_spacing == 4
+    end
+    if case.robot then
+      ok = ok and inner.section_network.jatz_depot_robot_access ~= nil
+    elseif inner.section_network then
+      ok = ok and inner.section_network.jatz_depot_robot_access == nil
+    end
+    if case.storage then
+      ok = ok and inner.section_freighters.freighter_row.jatz_request_status ~= nil
+    end
+    check(case.name .. ": sections, order, headings and spacing match", ok)
+    -- Refresh keeps the current sectioned panel in place.
+    nth[30]()
+    check(case.name .. ": refresh keeps the sectioned panel without rebuilding", relative.jatz_request_frame == frame)
+  end
+
+  -- Legacy flat panels (missing tags.layout) rebuild into the sectioned layout on refresh.
+  for _, legacy_name in ipairs({ "jatz-provider-depot", "jatz-fuel-depot" }) do
+    local entity = built_by_name[legacy_name]
+    relative.jatz_request_frame.destroy()
+    local old_frame = relative.add({ name = "jatz_request_frame" })
+    local old_inner = old_frame.add({ type = "frame", style = "inside_shallow_frame_with_padding" })
+    if legacy_name == "jatz-fuel-depot" then
+      old_inner.add({ type = "flow", name = "fuel_row" })
+    else
+      old_inner.add({ type = "flow", name = "priority_row" })
+      old_inner.add({ type = "flow", name = "circuit_mode_row" })
+    end
+    storage.request_gui = { [40] = entity }
+    nth[30]()
+    local rebuilt = relative.jatz_request_frame
+    local inner = rebuilt and rebuilt.children[1]
+    check(
+      legacy_name .. ": legacy flat panel rebuilds into sectioned layout on refresh",
+      rebuilt ~= old_frame
+        and rebuilt.tags
+        and rebuilt.tags.layout == 1
+        and inner.style.name == "inside_shallow_frame"
+        and (legacy_name == "jatz-fuel-depot" and inner.section_fuel ~= nil or inner.section_network ~= nil)
+    )
+  end
+
+  -- Cross-section update: choosing an item in section_request resizes the minimum-load slider in section_rules.
+  local req_depot = built_by_name["jatz-request-depot"]
+  prototypes.item["small-stack"] = { name = "small-stack", stack_size = 5 }
+  fire("on_gui_opened", { player_index = 40, entity = req_depot })
+  local req_inner = relative.jatz_request_frame.children[1]
+  local chooser = req_inner.section_request.request_row.jatz_request_item
+  chooser.elem_value = "small-stack"
+  fire("on_gui_elem_changed", { player_index = 40, element = chooser })
+  local min_slider = req_inner.section_rules.minimum_load_row.jatz_request_minimum_load_slider
+  check("choosing an item updates minimum-load slider across sections", min_slider.get_slider_maximum() == 10)
+  prototypes.item["small-stack"] = nil
+
+  robot_access.get = saved_robot
+  storage.request_gui = {}
 end
 
 print("all control event checks passed")

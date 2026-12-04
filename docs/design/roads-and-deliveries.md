@@ -133,6 +133,7 @@ Factorio records a removal from the entity alone, so undo would bring back a bar
 ## The depot panel
 
 - `scripts/request-gui.lua`: a relative GUI on `container_gui` or `pipe_gui` (2.1 removed `storage_tank_gui`).
+- The panel uses an `inside_shallow_frame` split into labeled sections in a fixed order across all depot types—what the depot handles (**Request** or **Liquid fuel**), **Pickup & load rules**, **Network & priority**, **Freighters & fuel**, and **Circuit control**—omitting any section with no controls for that type. The first section opens with `subheader_frame` and subsequent sections use `repeated_subheader_frame`, each with `subheader_caption_label` and a padded vertical flow. `frame.tags.layout` triggers a rebuild in `refresh()` for panels left open across a layout update.
 - `FluidPrototypeFilter` has no `is-parameter`; parameter fluids are left out by their `parameters` subgroup.
 - A pipe window doesn't show the character inventory, so a liquid depot's panel adds the player's main inventory.
 - The amount field keeps the text while the player types. On Enter or after typing stops, it removes leading zeros and shows any capacity limit. An empty field stays empty when it asks for zero.

@@ -1,15 +1,17 @@
 -- SPDX-License-Identifier: LGPL-3.0-only
--- The request panel: attached to the right of a request depot's inventory window, it chooses
--- the item to keep in stock and how many, holds the depot's freighters, and shows what the depot is
--- doing as a status light (hover it for the status in words), with a "Full loads only" checkbox
--- (and "Request from buffer depots" for request depots). Buffer depots have the same panel,
--- with a priority slider at the top; provider depots have a panel with only that slider. Item
--- provider and buffer depots also have a "Logistic robots can use it" checkbox under it. Liquid
--- depots have the same panels, for a fluid, beside their storage tank window (a pipe window in
--- Factorio 2.1). That window does not show the character inventory a chest does, so a liquid
--- depot also shows the player's inventory on its left. The Fuel depot's panel shows the liquid
--- fuel in its hidden tank, which has no window of its own, with a button to flush it. Changes
--- apply as they are made. Factorio shows the panel only with these depots' windows.
+-- The depot panel: attached to the right of a depot's window, grouped into labeled sections in a
+-- consistent order across every depot type (omitting any section with no controls for that type):
+-- 1. What this depot handles (Request: item/fluid, amount, status light, optional Quality row and
+--    "Request from buffer depots"; or Fuel: liquid fuel, amount, flush).
+-- 2. Pickup & load rules ("Minimum items per load", "Full loads only", "Trash unrequested", or
+--    liquid "Use freighter storage" and its stored-amount line).
+-- 3. Network & priority (the priority slider and "Logistic robots can use it").
+-- 4. Freighters & fuel (the freighter slot, out/in counts, storage status light, fuel line).
+-- 5. Circuit control ("Enable/disable", mode radios and condition editor).
+-- Liquid depots attach beside their storage tank window (a pipe window in Factorio 2.1). That
+-- window does not show the character inventory a chest does, so a liquid depot also shows the
+-- player's inventory on its left. Changes apply as they are made. Factorio shows the panel only
+-- with these depots' windows.
 --
 -- The freighter slot works like an inventory slot: click with freighters in hand to put them in
 -- (right-click: one), click with an empty hand to take them all (right-click: half), and
@@ -44,6 +46,13 @@ local network_gui = require("scripts.network-gui")
 local request_gui = {}
 
 local FRAME = "jatz_request_frame"
+local LAYOUT = 1
+local SECTION_REQUEST = "section_request"
+local SECTION_FUEL = "section_fuel"
+local SECTION_RULES = "section_rules"
+local SECTION_NETWORK = "section_network"
+local SECTION_FREIGHTERS = "section_freighters"
+local SECTION_CIRCUIT = "section_circuit"
 local ITEM = "jatz_request_item"
 local COUNT = "jatz_request_count"
 local QUALITY_COMPARATOR = "jatz_request_quality_comparator"
@@ -95,6 +104,25 @@ local FLUID_FILTERS = {
 
 local function frame_of(player)
   return player.gui.relative[FRAME]
+end
+
+local function section_of(inner, name)
+  return inner and (inner[name] or inner) or nil
+end
+
+local function add_section(inner, name, caption)
+  local header = inner.add({
+    type = "frame",
+    name = name .. "_header",
+    style = #inner.children == 0 and "subheader_frame" or "repeated_subheader_frame",
+    direction = "horizontal",
+  })
+  header.style.horizontally_stretchable = true
+  header.add({ type = "label", style = "subheader_caption_label", caption = caption })
+  local body = inner.add({ type = "flow", name = name, direction = "vertical" })
+  body.style.padding = { 8, 12 }
+  body.style.vertical_spacing = 4
+  return body
 end
 
 local function status_caption(entity)
@@ -164,7 +192,8 @@ end
 -- breakdown when hovering either.
 local function show_freighters(inner, entity)
   local in_slot, out, capacity = logistics.freighter_counts(entity)
-  local row = inner.freighter_row
+  local section = section_of(inner, SECTION_FREIGHTERS)
+  local row = section and section.freighter_row
   if not (row and in_slot) then
     return
   end
@@ -203,7 +232,8 @@ end
 -- Under the slot: the fuel of the freighters in it (how many are full, and the lowest), with
 -- every freighter's fuel, here and out, when hovered. Nothing while fuel is turned off.
 local function show_freighter_fuel(inner, entity)
-  local label = inner.freighter_fuel
+  local section = section_of(inner, SECTION_FREIGHTERS)
+  local label = section and section.freighter_fuel
   local fuel = logistics.freighter_fuel(entity)
   if not (label and fuel) then
     return
@@ -244,7 +274,8 @@ end
 -- A liquid request or buffer depot's freighter storage: what its parked freighters hold for the
 -- tank, of how much they have room for. Shown while it is ticked, or they still hold some.
 local function show_freighter_stored(inner, entity)
-  local label = inner.freighter_stored
+  local section = section_of(inner, SECTION_RULES)
+  local label = section and section.freighter_stored
   local stored = logistics.freighter_stored(entity)
   if not (label and stored) then
     return
@@ -286,7 +317,8 @@ end
 -- The slider covers one load of the selected item and still represents any higher typed amount.
 -- Leave a cleared field blank while the player edits it; a slider move or Enter writes zero.
 local function show_minimum_load(inner, entity, normalize_empty)
-  local row = inner.minimum_load_row
+  local section = section_of(inner, SECTION_RULES)
+  local row = section and section.minimum_load_row
   if not row then
     return
   end
@@ -317,7 +349,7 @@ local function show_minimum_load(inner, entity, normalize_empty)
       field.tags = {}
     end
   end
-  inner[FULL_LOADS].enabled = count == 0
+  section[FULL_LOADS].enabled = count == 0
 end
 
 local function add_minimum_load(inner, entity)
@@ -354,7 +386,8 @@ end
 
 -- Show a provider or buffer depot's priority on its slider and beside it.
 local function show_priority(inner, entity)
-  local row = inner.priority_row
+  local section = section_of(inner, SECTION_NETWORK)
+  local row = section and section.priority_row
   local priority = row and logistics.get_priority(entity)
   if priority then
     row[PRIORITY].slider_value = priority
@@ -397,7 +430,8 @@ end
 
 -- The Fuel depot's liquid fuel: the fluid in its tank and how much, a warning if it doesn't burn.
 local function show_fuel(inner, entity)
-  local row = inner.fuel_row
+  local section = section_of(inner, SECTION_FUEL)
+  local row = section and section.fuel_row
   local contents = row and logistics.fuel_contents(entity)
   if not contents then
     return
@@ -429,7 +463,8 @@ end
 -- The light beside "Enable/disable": green while the condition holds, red while it disables the
 -- depot, grey while it has no effect (not ticked, or reading the circuit network with no wire).
 local function show_circuit_status(inner, entity)
-  local row = inner.circuit_row
+  local section = section_of(inner, SECTION_CIRCUIT)
+  local row = section and section.circuit_row
   local circuit = row and logistics.get_circuit(entity)
   if not circuit then
     return
@@ -447,7 +482,8 @@ end
 
 -- Show the depot's condition in its editor, as stored (anything unusable was dropped).
 local function show_condition(inner, entity)
-  local row = inner.condition_row
+  local section = section_of(inner, SECTION_CIRCUIT)
+  local row = section and section.condition_row
   local circuit = row and logistics.get_circuit(entity)
   if not circuit then
     return
@@ -463,11 +499,11 @@ local function show_condition(inner, entity)
   row[CIRCUIT_CONSTANT].text = tostring(condition.constant or 0)
   -- The constant counts only without a second signal, as in the game's own condition editor.
   row[CIRCUIT_CONSTANT].enabled = condition.second_signal == nil
-  inner.circuit_row[CIRCUIT_ENABLED].state = circuit.enabled
+  section.circuit_row[CIRCUIT_ENABLED].state = circuit.enabled
   for _, mode in ipairs(depot_circuit.modes) do
-    inner.circuit_mode_row[CIRCUIT_MODE .. mode].state = circuit.mode == mode
+    section.circuit_mode_row[CIRCUIT_MODE .. mode].state = circuit.mode == mode
   end
-  show_circuit_status(inner, entity)
+  show_circuit_status(section, entity)
 end
 
 -- What the depot sends on its wires besides its contents (scripts/circuit-output.lua), as signal
@@ -480,7 +516,8 @@ local function sends_more(entity)
 end
 
 local function show_outputs(inner, entity)
-  local row = inner.outputs_row
+  local section = section_of(inner, SECTION_CIRCUIT)
+  local row = section and section.outputs_row
   local list = row and logistics.circuit_outputs(entity)
   if not list then
     return
@@ -521,9 +558,8 @@ local function show_outputs(inner, entity)
 end
 
 -- The enable/disable circuit condition of every delivery depot.
-local function add_circuit(inner, entity)
-  inner.add({ type = "line", direction = "horizontal" })
-  local row = inner.add({ type = "flow", name = "circuit_row", direction = "horizontal" })
+local function add_circuit(section, entity)
+  local row = section.add({ type = "flow", name = "circuit_row", direction = "horizontal" })
   row.style.vertical_align = "center"
   row.add({
     type = "checkbox",
@@ -533,7 +569,7 @@ local function add_circuit(inner, entity)
     tooltip = { "jatz-gui.circuit-enabled-tooltip" },
   })
   row.add({ type = "sprite", name = CIRCUIT_STATUS, style = "status_image" })
-  local modes = inner.add({ type = "flow", name = "circuit_mode_row", direction = "horizontal" })
+  local modes = section.add({ type = "flow", name = "circuit_mode_row", direction = "horizontal" })
   for _, mode in ipairs(depot_circuit.modes) do
     modes.add({
       type = "radiobutton",
@@ -543,7 +579,7 @@ local function add_circuit(inner, entity)
       tooltip = { "jatz-gui.circuit-mode-" .. mode .. "-tooltip" },
     })
   end
-  local condition = inner.add({ type = "flow", name = "condition_row", direction = "horizontal" })
+  local condition = section.add({ type = "flow", name = "condition_row", direction = "horizontal" })
   condition.style.vertical_align = "center"
   condition.add({
     type = "choose-elem-button",
@@ -576,17 +612,18 @@ local function add_circuit(inner, entity)
     tooltip = { "jatz-gui.circuit-constant-tooltip" },
   })
   constant.style.width = 80
-  show_condition(inner, entity)
+  show_condition(section, entity)
   if sends_more(entity) then
-    local outputs = inner.add({ type = "flow", name = "outputs_row", direction = "horizontal" })
+    local outputs = section.add({ type = "flow", name = "outputs_row", direction = "horizontal" })
     outputs.style.vertical_align = "center"
-    show_outputs(inner, entity)
+    show_outputs(section, entity)
   end
 end
 
 -- Store what the condition editor shows, then show it as stored.
 local function apply_condition(inner, entity)
-  local row = inner.condition_row
+  local section = section_of(inner, SECTION_CIRCUIT)
+  local row = section and section.condition_row
   local circuit = row and logistics.get_circuit(entity)
   if not circuit then
     return
@@ -597,7 +634,7 @@ local function apply_condition(inner, entity)
     second_signal = row[CIRCUIT_SECOND].elem_value,
     constant = tonumber(row[CIRCUIT_CONSTANT].text) or 0,
   })
-  show_condition(inner, entity)
+  show_condition(section, entity)
 end
 
 -- A liquid depot is a storage tank, so its window does not show the character inventory the way
@@ -708,54 +745,10 @@ local function add_freighter_slot(inner, entity)
   end
 end
 
-local function open(player, entity)
-  local old = frame_of(player)
-  if old then
-    old.destroy()
-  end
-  show_player_inventory(player, LIQUID[entity.name])
-  local frame = player.gui.relative.add({
-    type = "frame",
-    name = FRAME,
-    caption = { "jatz-gui." .. (LIQUID[entity.name] and "liquid-" or "") .. ROLES[entity.name] .. "-title" },
-    direction = "vertical",
-    anchor = {
-      -- Factorio 2.1 dropped storage_tank_gui: storage tanks open the pipe window. A mining
-      -- depot (Mining Drones) is an assembling machine.
-      gui = LIQUID[entity.name] and defines.relative_gui_type.pipe_gui
-        or entity.type == "assembling-machine" and defines.relative_gui_type.assembling_machine_gui
-        or defines.relative_gui_type.container_gui,
-      position = defines.relative_gui_position.right,
-      names = PANELLED_NAMES,
-    },
-  })
-  local inner = frame.add({ type = "frame", style = "inside_shallow_frame_with_padding", direction = "vertical" })
-  storage.request_gui = storage.request_gui or {}
-  storage.request_gui[player.index] = entity
-  if ROLES[entity.name] == "fuel" then
-    return add_fuel(inner, entity)
-  end
-  -- Provider and buffer depots: the priority slider first, above the request.
-  if ROLES[entity.name] ~= "request" then
-    add_priority(inner, entity)
-  end
-  -- Item provider and buffer depots: whether logistic robots may use them (scripts/robot-access.lua).
-  local access = robot_access.get(entity)
-  if access ~= nil then
-    show_robot_access(
-      inner.add({ type = "checkbox", name = ROBOT_ACCESS, caption = { "jatz-gui.robot-access" }, state = access }),
-      entity
-    )
-  end
-  if not REQUESTING[entity.name] then
-    if FLEET[entity.name] then
-      add_freighter_slot(inner, entity)
-    end
-    add_circuit(inner, entity)
-    return
-  end
+local function add_request_section(inner, entity)
+  local section = add_section(inner, SECTION_REQUEST, { "jatz-gui.section-request" })
   local request = logistics.get_request(entity) or {}
-  local row = inner.add({ type = "flow", name = "request_row", direction = "horizontal" })
+  local row = section.add({ type = "flow", name = "request_row", direction = "horizontal" })
   row.style.vertical_align = "center"
   row.add({
     type = "choose-elem-button",
@@ -781,7 +774,7 @@ local function open(player, entity)
   -- With qualities to choose from (scripts/quality.lua), an item request's quality, on its own row:
   -- "Quality", how qualities compare, and the quality compared with (none for any quality).
   if not LIQUID[entity.name] and quality.available() then
-    local graded = inner.add({ type = "flow", name = "quality_row", direction = "horizontal" })
+    local graded = section.add({ type = "flow", name = "quality_row", direction = "horizontal" })
     graded.style.vertical_align = "center"
     graded.add({
       type = "label",
@@ -812,7 +805,7 @@ local function open(player, entity)
   end
   if ROLES[entity.name] == "request" then
     -- Like a requester chest's "request from buffer chests".
-    inner.add({
+    section.add({
       type = "checkbox",
       name = FROM_BUFFERS,
       state = logistics.get_from_buffers(entity),
@@ -820,10 +813,14 @@ local function open(player, entity)
       tooltip = { "jatz-gui.request-from-buffers-tooltip" },
     })
   end
+end
+
+local function add_rules_section(inner, entity)
+  local section = add_section(inner, SECTION_RULES, { "jatz-gui.section-rules" })
   if not LIQUID[entity.name] then
-    add_minimum_load(inner, entity)
+    add_minimum_load(section, entity)
   end
-  inner.add({
+  section.add({
     type = "checkbox",
     name = FULL_LOADS,
     state = logistics.get_full_loads(entity),
@@ -834,17 +831,17 @@ local function open(player, entity)
     },
   })
   if LIQUID[entity.name] then
-    inner.add({
+    section.add({
       type = "checkbox",
       name = FREIGHTER_STORAGE,
       state = logistics.get_freighter_storage(entity),
       caption = { "jatz-gui.request-freighter-storage" },
       tooltip = { "jatz-gui.request-freighter-storage-tooltip" },
     })
-    inner.add({ type = "label", name = "freighter_stored" })
-    show_freighter_stored(inner, entity)
+    section.add({ type = "label", name = "freighter_stored" })
+    show_freighter_stored(section, entity)
   else
-    inner.add({
+    section.add({
       type = "checkbox",
       name = TRASH_UNREQUESTED,
       state = logistics.get_trash_unrequested(entity),
@@ -852,8 +849,58 @@ local function open(player, entity)
       tooltip = { "jatz-gui.trash-unrequested-tooltip" },
     })
   end
-  add_freighter_slot(inner, entity)
-  add_circuit(inner, entity)
+end
+
+local function open(player, entity)
+  local old = frame_of(player)
+  if old then
+    old.destroy()
+  end
+  show_player_inventory(player, LIQUID[entity.name])
+  local role = ROLES[entity.name]
+  local frame = player.gui.relative.add({
+    type = "frame",
+    name = FRAME,
+    caption = { "jatz-gui." .. (LIQUID[entity.name] and "liquid-" or "") .. role .. "-title" },
+    direction = "vertical",
+    tags = { layout = LAYOUT },
+    anchor = {
+      -- Factorio 2.1 dropped storage_tank_gui: storage tanks open the pipe window. A mining
+      -- depot (Mining Drones) is an assembling machine.
+      gui = LIQUID[entity.name] and defines.relative_gui_type.pipe_gui
+        or entity.type == "assembling-machine" and defines.relative_gui_type.assembling_machine_gui
+        or defines.relative_gui_type.container_gui,
+      position = defines.relative_gui_position.right,
+      names = PANELLED_NAMES,
+    },
+  })
+  local inner = frame.add({ type = "frame", style = "inside_shallow_frame", direction = "vertical" })
+  storage.request_gui = storage.request_gui or {}
+  storage.request_gui[player.index] = entity
+  if role == "fuel" then
+    return add_fuel(add_section(inner, SECTION_FUEL, { "jatz-gui.section-fuel" }), entity)
+  end
+  if REQUESTING[entity.name] then
+    add_request_section(inner, entity)
+    add_rules_section(inner, entity)
+  end
+  local access = robot_access.get(entity)
+  if role ~= "request" or access ~= nil then
+    local network = add_section(inner, SECTION_NETWORK, { "jatz-gui.section-network" })
+    if role ~= "request" then
+      add_priority(network, entity)
+    end
+    if access ~= nil then
+      show_robot_access(
+        network.add({ type = "checkbox", name = ROBOT_ACCESS, caption = { "jatz-gui.robot-access" }, state = access }),
+        entity
+      )
+    end
+  end
+  if FLEET[entity.name] then
+    add_freighter_slot(add_section(inner, SECTION_FREIGHTERS, { "jatz-gui.section-freighters" }), entity)
+  end
+  add_circuit(add_section(inner, SECTION_CIRCUIT, { "jatz-gui.section-circuit" }), entity)
 end
 
 -- The depot whose panel a player has open: any, or (`requesting`) only a request or buffer depot.
@@ -928,7 +975,8 @@ end
 -- The quality and comparator a request panel's quality row shows (nil, nil without one): the quality
 -- compared with, nil for any quality.
 local function chosen_quality(inner)
-  local graded = inner.quality_row
+  local section = section_of(inner, SECTION_REQUEST)
+  local graded = section and section.quality_row
   if not graded then
     return nil, nil
   end
@@ -961,11 +1009,12 @@ local function on_gui_elem_changed(event)
   -- may have changed since the row last showed it; with no request (the item was cleared), what
   -- its row shows, where qualities can be chosen, waits for the next item.
   local current = logistics.get_request(entity)
+  local section = event.element.parent.parent
   local grade, comparator
   if current then
     grade, comparator = current.quality, current.comparator
   else
-    grade, comparator = chosen_quality(event.element.parent.parent)
+    grade, comparator = chosen_quality(section)
   end
   local field = event.element.parent[COUNT]
   local amount = tonumber(field.text) or 0
@@ -984,7 +1033,7 @@ local function on_gui_elem_changed(event)
   end
   logistics.set_request(entity, item, amount, grade, comparator)
   show_request_count(field, entity, true)
-  show_minimum_load(event.element.parent.parent, entity)
+  show_minimum_load(section.parent or section, entity)
 end
 
 local function on_gui_text_changed(event)
@@ -1232,11 +1281,13 @@ local function on_gui_checked_state_changed(event)
     local entity = opened_depot(game.get_player(event.player_index))
     if entity then
       logistics.set_freighter_storage(entity, event.element.state)
-      local inner = event.element.parent
+      local section = event.element.parent
+      local inner = section and section.parent or section
       if inner then
         show_freighter_stored(inner, entity)
-        if inner.request_row then
-          show_request_count(inner.request_row[COUNT], entity, true)
+        local request = section_of(inner, SECTION_REQUEST)
+        if request and request.request_row then
+          show_request_count(request.request_row[COUNT], entity, true)
         end
       end
     end
@@ -1312,6 +1363,65 @@ local function on_gui_selection_state_changed(event)
   end
 end
 
+local function panel_valid(frame, inner, entity)
+  if not (frame.tags and frame.tags.layout == LAYOUT) then
+    return false
+  end
+  local role = ROLES[entity.name]
+  if role == "fuel" then
+    local fuel = inner[SECTION_FUEL]
+    return fuel ~= nil and fuel.fuel_row ~= nil
+  end
+  if REQUESTING[entity.name] then
+    local request, rules = inner[SECTION_REQUEST], inner[SECTION_RULES]
+    if not (request and request.request_row and request.request_row[STATUS] and rules and rules[FULL_LOADS]) then
+      return false
+    end
+    -- (Qualities came, or went, with a change of mods.)
+    if (request.quality_row ~= nil) ~= (not LIQUID[entity.name] and quality.available()) then
+      return false
+    end
+    if role == "request" and not request[FROM_BUFFERS] then
+      return false
+    end
+    if LIQUID[entity.name] then
+      if not (rules[FREIGHTER_STORAGE] and rules.freighter_stored) then
+        return false
+      end
+    elseif not (rules[TRASH_UNREQUESTED] and rules.minimum_load_row) then
+      return false
+    end
+  end
+  local needs_robot = robot_access.get(entity) ~= nil
+  if role ~= "request" or needs_robot then
+    local network = inner[SECTION_NETWORK]
+    if not network then
+      return false
+    end
+    if role ~= "request" and not network.priority_row then
+      return false
+    end
+    if needs_robot and not network[ROBOT_ACCESS] then
+      return false
+    end
+  end
+  if FLEET[entity.name] then
+    local freighters = inner[SECTION_FREIGHTERS]
+    if not (freighters and freighters.freighter_row and freighters.freighter_fuel) then
+      return false
+    end
+    if role == "storage" and not freighters.freighter_row[STATUS] then
+      return false
+    end
+  end
+  local circuit = inner[SECTION_CIRCUIT]
+  return circuit ~= nil
+    and circuit.circuit_row ~= nil
+    and circuit.circuit_mode_row ~= nil
+    and circuit.condition_row ~= nil
+    and (not sends_more(entity) or circuit.outputs_row ~= nil)
+end
+
 -- Keep the status line, the checkboxes, the quality row, priority and circuit light current while
 -- the window is open: other players, Copy and Paste settings and mods change them too.
 local function refresh()
@@ -1323,66 +1433,53 @@ local function refresh()
     local frame = player and player.valid and frame_of(player)
     if frame and entity.valid then
       local inner = frame.children[1]
-      local requesting = REQUESTING[entity.name]
-      if ROLES[entity.name] == "fuel" then
-        if not inner.fuel_row then
-          open(player, entity)
-          inner = frame_of(player).children[1]
-        end
-        show_fuel(inner, entity)
-      elseif
-        not (inner.priority_row or ROLES[entity.name] == "request")
-        or (requesting and not (inner.request_row and inner.request_row[STATUS] and inner.freighter_fuel and inner[FULL_LOADS]))
-        -- (Qualities came, or went, with a change of mods.)
-        or (requesting and (inner.quality_row ~= nil) ~= (not LIQUID[entity.name] and quality.available()))
-        or (requesting and LIQUID[entity.name] and not inner[FREIGHTER_STORAGE])
-        or (requesting and not LIQUID[entity.name] and not inner[TRASH_UNREQUESTED])
-        or (requesting and not LIQUID[entity.name] and not inner.minimum_load_row)
-        or not inner.circuit_mode_row
-        or (sends_more(entity) and not inner.outputs_row)
-        or (robot_access.get(entity) ~= nil and not inner[ROBOT_ACCESS])
-      then
+      if not (inner and panel_valid(frame, inner, entity)) then
         -- A panel opened before an update that changed its layout: build it again.
         open(player, entity)
         inner = frame_of(player).children[1]
       end
-      if FLEET[entity.name] then
-        show_freighters(inner, entity)
-        show_freighter_fuel(inner, entity)
-      end
-      if ROLES[entity.name] == "storage" then
-        show_status(inner.freighter_row[STATUS], entity)
-      end
-      if requesting then
-        show_status(inner.request_row[STATUS], entity)
-        inner[FULL_LOADS].state = logistics.get_full_loads(entity)
-        show_minimum_load(inner, entity)
-        -- With no request (the item was cleared), the row is as the player left it for the next item.
-        local graded, request = inner.quality_row, logistics.get_request(entity)
-        if graded and request then
-          show_quality(graded, request)
+      local role = ROLES[entity.name]
+      if role == "fuel" then
+        show_fuel(inner, entity)
+      else
+        if FLEET[entity.name] then
+          show_freighters(inner, entity)
+          show_freighter_fuel(inner, entity)
         end
-        show_request_count(inner.request_row[COUNT], entity)
-        if inner[FREIGHTER_STORAGE] then
-          inner[FREIGHTER_STORAGE].state = logistics.get_freighter_storage(entity)
-          show_freighter_stored(inner, entity)
+        if role == "storage" then
+          show_status(inner[SECTION_FREIGHTERS].freighter_row[STATUS], entity)
         end
-        if inner[TRASH_UNREQUESTED] then
-          inner[TRASH_UNREQUESTED].state = logistics.get_trash_unrequested(entity)
+        if REQUESTING[entity.name] then
+          local request, rules = inner[SECTION_REQUEST], inner[SECTION_RULES]
+          show_status(request.request_row[STATUS], entity)
+          rules[FULL_LOADS].state = logistics.get_full_loads(entity)
+          show_minimum_load(inner, entity)
+          -- With no request (the item was cleared), the row is as the player left it for the next item.
+          local graded, current = request.quality_row, logistics.get_request(entity)
+          if graded and current then
+            show_quality(graded, current)
+          end
+          show_request_count(request.request_row[COUNT], entity)
+          if rules[FREIGHTER_STORAGE] then
+            rules[FREIGHTER_STORAGE].state = logistics.get_freighter_storage(entity)
+            show_freighter_stored(inner, entity)
+          end
+          if rules[TRASH_UNREQUESTED] then
+            rules[TRASH_UNREQUESTED].state = logistics.get_trash_unrequested(entity)
+          end
+          local from_buffers = request[FROM_BUFFERS]
+          if from_buffers then
+            from_buffers.state = logistics.get_from_buffers(entity)
+          end
         end
-        -- Request depots only; every layout that passes the check above has it (it predates
-        -- freighter_fuel).
-        local from_buffers = inner[FROM_BUFFERS]
-        if from_buffers then
-          from_buffers.state = logistics.get_from_buffers(entity)
+        show_priority(inner, entity)
+        local network = inner[SECTION_NETWORK]
+        if network and network[ROBOT_ACCESS] then
+          show_robot_access(network[ROBOT_ACCESS], entity)
         end
+        show_circuit_status(inner, entity)
+        show_outputs(inner, entity)
       end
-      show_priority(inner, entity)
-      if inner[ROBOT_ACCESS] then
-        show_robot_access(inner[ROBOT_ACCESS], entity)
-      end
-      show_circuit_status(inner, entity)
-      show_outputs(inner, entity)
     else
       storage.request_gui[index] = nil
     end
