@@ -1,0 +1,2 @@
+  Features:
+    - Storage depots collect unrequested cargo with their own freighters and offer their inventory at priority 8 by default.

@@ -32,13 +32,14 @@ local SYSTEM_RECIPES = {
   "jatz-provider-depot",
   "jatz-request-depot",
   "jatz-buffer-depot",
+  "jatz-storage-depot",
   "jatz-fuel-depot",
   "jatz-quinityn-freighter",
   constants.road,
 }
 -- With Space Age, the freighter fuelled with carbon (prototypes/freighter.lua).
 if data.raw.recipe[constants.freighter_carbon_recipe] then
-  table.insert(SYSTEM_RECIPES, 6, constants.freighter_carbon_recipe)
+  table.insert(SYSTEM_RECIPES, 7, constants.freighter_carbon_recipe)
 end
 local LIQUID_RECIPES = {
   "jatz-liquid-provider-depot",

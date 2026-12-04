@@ -11,7 +11,7 @@ Every recipe is locked until research unlocks it. The tree follows Transport Dro
 
 ## Technologies
 
-- Liquid freight is its own research, after Fluid handling (the owner's choice, November 5, 2026). The road network monitor has its own research (the owner, November 5, 2026). Road tunnels come after `logistics`.
+- Freight system also unlocks the item Storage depot. Liquid freight is its own research, after Fluid handling (the owner's choice, November 5, 2026). The road network monitor has its own research (the owner, November 5, 2026). Road tunnels come after `logistics`.
 - Item and fluid capacity stay separate upgrades, ten levels each; item capacity adds one stack a level, from 2 up to 12 (the owner's choice, November 8, 2026).
 - An infinite level's `level` is the next one to research, so one less is done. Quality also scales bonuses ([Quality](quality.md)).
 - A trip keeps the cargo size it set off with. `storage.research_levels` caches levels; research and force events clear it.

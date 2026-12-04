@@ -330,6 +330,36 @@ local function script_inventory(size)
     end
     return total
   end
+  function self.get_insertable_count(item)
+    local name, grade = id_of(item)
+    local limit = prototypes.item[name].stack_size
+    local total = 0
+    for index = 1, size do
+      local held = self[index]
+      if not held.valid_for_read then
+        total = total + limit
+      elseif held.name == name and grade_of(held) == grade then
+        total = total + limit - held.count
+      end
+    end
+    return total
+  end
+  function self.get_contents()
+    local found, list = {}, {}
+    for index = 1, size do
+      local held = self[index]
+      if held.valid_for_read then
+        local grade = grade_of(held)
+        local key = key_of(held.name, grade)
+        if not found[key] then
+          found[key] = { name = held.name, quality = grade, count = 0 }
+          list[#list + 1] = found[key]
+        end
+        found[key].count = found[key].count + held.count
+      end
+    end
+    return list
+  end
   function self.get_item_count_filtered(filter)
     assert(type(filter) == "table" and filter.name, "an ItemFilter table")
     local total = 0
@@ -603,6 +633,7 @@ local function reset()
   package.loaded["scripts.promises"] = nil
   package.loaded["scripts.quality"] = nil
   package.loaded["scripts.trash"] = nil
+  package.loaded["scripts.storage-depot"] = nil
   package.loaded["scripts.logistics"] = nil
   package.loaded["scripts.impact"] = nil
   local logistics = require("scripts.logistics")

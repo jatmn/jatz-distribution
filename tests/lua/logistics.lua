@@ -84,6 +84,110 @@ do -- Trash is live, by item and quality, and shares the buffer depot's normal p
   check("unticking trash invalidates an outstanding pickup", not trash.is_unrequested(depot, "a", "rare"))
 end
 
+do -- A storage fleet collects live trash, reserves space, and offers it again as a provider.
+  local logistics = reset()
+  local collector = entity("jatz-storage-depot", 0.5, 0.5)
+  local source = entity("jatz-request-depot", 10.5, 0.5)
+  local provider = entity("jatz-provider-depot", 20.5, 0.5, { b = 20 })
+  local destination = entity("jatz-request-depot", 25.5, 0.5)
+  local in_storage, in_source, received = script_inventory(1), script_inventory(3), script_inventory(1)
+  destination.get_inventory = function()
+    return received
+  end
+  collector.get_inventory = function()
+    return in_storage
+  end
+  source.get_inventory = function()
+    return in_source
+  end
+  assert(in_source.insert(stack("a", 12)) == 12)
+  assert(in_source.insert(stack("b", 10)) == 10)
+  for _, depot in ipairs({ collector, source, provider, destination }) do
+    logistics.add(depot)
+  end
+  check("storage outranks a default provider", logistics.get_priority(collector) > logistics.get_priority(provider))
+  local freighter_item = logistics.freighter
+  assert(in_storage.insert(stack(freighter_item, 3)) == 3)
+  check("freighters in storage cargo are outside the fleet", logistics.freighter_total(collector) == 0)
+  in_storage[1].clear()
+  check("storage won't accept an ordinary request", not logistics.set_request(collector, "b", 10))
+  assert(logistics.set_request(source, "a", 10))
+  assert(logistics.set_trash_unrequested(source, true))
+  assert(logistics.put_freighters(collector, stack("jatz-quinityn-freighter", 2)) == 2)
+  logistics.on_tick()
+  assert(logistics.set_trash_unrequested(source, false))
+  answer(logistics, 1, "route")
+  check("storage checks the offer again when a route answers", not has_trip(collector))
+  assert(logistics.set_trash_unrequested(source, true))
+  logistics.on_tick()
+  settle(logistics)
+  local trip = assert(trip_of(collector))
+  check("storage only promises the unrequested item", trip.provider == source.unit_number and trip.item == "b")
+  assert(logistics.set_request(source, "b", 10))
+  arrive(logistics, trip)
+  arrive(logistics, trip)
+  check("a request changed after assignment protects that item at pickup", in_source.get_item_count("b") == 10)
+  assert(logistics.set_request(source, "a", 10))
+  game.tick = 60
+  logistics.on_tick()
+  settle(logistics)
+  trip = assert(trip_of(collector))
+  assert(in_source.insert(stack("b", 5)) == 5)
+  game.tick = 120
+  logistics.on_tick()
+  settle(logistics)
+  check("another collection can't use the reserved storage slot", #trips_from(collector) == 1)
+  arrive(logistics, trip)
+  arrive(logistics, trip)
+  check(
+    "trash reaches storage while requested stock stays at its source",
+    in_storage.get_item_count("b") == 10 and in_source.get_item_count("a") == 12
+  )
+  check("the storage freighter goes back in its slot", logistics.freighter_counts(collector) == 2)
+  assert(logistics.set_trash_unrequested(source, false))
+  assert(logistics.set_request(destination, "b", 8))
+  assert(logistics.put_freighters(destination, stack("jatz-quinityn-freighter", 1)) == 1)
+  logistics.on_tick()
+  answer(logistics, #requests, "route")
+  check(
+    "a farther default storage depot supplies before the ordinary provider",
+    trip_of(destination) and trip_of(destination).provider == collector.unit_number
+  )
+
+  local delivery = assert(trip_of(destination))
+  arrive(logistics, delivery)
+  arrive(logistics, delivery)
+  in_storage[1].clear()
+  for slot = 1, #in_source do
+    in_source[slot].clear()
+  end
+  local rare_stock = stack("b", 6)
+  rare_stock.quality = { name = "rare" }
+  assert(in_source.insert(rare_stock) == 6)
+  assert(in_source.insert(stack("b", 3)) == 3)
+  assert(logistics.set_request(source, "b", 10))
+  assert(logistics.set_trash_unrequested(source, true))
+  game.tick = game.tick + 60
+  logistics.on_tick()
+  settle(logistics)
+  trip = assert(trip_of(collector))
+  arrive(logistics, trip)
+  local rare = { name = "b", quality = "rare" }
+  check(
+    "collecting rare trash protects the normal requested stock",
+    trip.cargo.get_item_count(rare) == 6 and in_source.get_item_count("b") == 3
+  )
+  assert(in_storage.insert(stack("a", 1)) == 1)
+  arrive(logistics, trip)
+  arrive(logistics, trip)
+  check(
+    "when storage fills in transit, cargo comes back at its original quality",
+    in_source.get_item_count(rare) == 6
+      and in_storage.get_item_count("a") == 1
+      and logistics.freighter_counts(collector) == 2
+  )
+end
+
 do -- A request changed while its search waits: the old search's answer changes nothing.
   local logistics = reset()
   local request, provider = setup(logistics)

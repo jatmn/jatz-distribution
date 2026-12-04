@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: LGPL-3.0-only
--- The seven 3x3 depots. Cargo depots are rotatable containers; liquid depots are storage tanks.
+-- The eight 3x3 depots. Cargo depots are rotatable containers; liquid depots are storage tanks.
 -- The Fuel depot is both: a container for fuel items, with a hidden storage tank under it for
 -- liquid fuel (FUEL_TANK below), since no entity type has an item inventory and a fluid box
 -- of its own. Each draws its loading zone marking on the ground beside it, south when placed
@@ -21,6 +21,7 @@ local ORDER = {
   "provider",
   "request",
   "buffer",
+  "storage",
   "liquid-provider",
   "liquid-request",
   "liquid-buffer",
@@ -49,6 +50,13 @@ local INGREDIENTS = {
   buffer = {
     { "steel-chest", 1 },
     { "transport-belt", 2 },
+    { "iron-gear-wheel", 6 },
+    { "electronic-circuit", 4 },
+    { "stone-brick", 4 },
+  },
+  storage = {
+    { "steel-chest", 1 },
+    { "transport-belt", 1 },
     { "iron-gear-wheel", 6 },
     { "electronic-circuit", 4 },
     { "stone-brick", 4 },
@@ -128,7 +136,7 @@ local SLOT_SETTINGS = {
 -- Factorio rebuilds an entity whose type changed facing north, and drops its ghosts, so the
 -- migration (migrations/) renames the ones in older saves, ghosts and blueprints to these legacy
 -- containers instead, which scripts/legacy-depots.lua replaces with the depot as it was.
-local LOGISTIC_MODES = { provider = "passive-provider", buffer = "buffer" }
+local LOGISTIC_MODES = { provider = "passive-provider", buffer = "buffer", storage = "passive-provider" }
 -- Item request and buffer depots replace each other in place, as Factorio's chests do: placed over
 -- one by hand, or by robots from a blueprint or ghost over it (an upgrade order). The chest's
 -- contents stay, and scripts/depot-swap.lua hands the new depot the old one's settings, freighters
@@ -172,14 +180,18 @@ end
 for index, role in ipairs(ORDER) do
   local definition = definitions[role][SIZE]
   local name = "jatz-" .. role .. "-depot"
-  local artwork = orientation.pictures(role, pictures(constants.mod_name, role, SIZE, nil, constants.depot_sheets))
-  local icon = string.format(constants.depot_icon, role)
+  local art_role = role == "storage" and "provider" or role
+  local artwork =
+    orientation.pictures(role, pictures(constants.mod_name, art_role, SIZE, definition.palette, constants.depot_sheets))
+  local icon = string.format(constants.depot_icon, art_role)
   local entity
   if #definition.ports == 0 or role == "fuel" then
     entity = table.deepcopy(data.raw.container["steel-chest"])
     entity.direction_count = 4
     entity.picture = artwork
-    entity.inventory_size = settings.startup[SLOT_SETTINGS[role]].value
+    if SLOT_SETTINGS[role] then
+      entity.inventory_size = settings.startup[SLOT_SETTINGS[role]].value
+    end
   else
     entity = tank(role, definition, artwork)
   end
@@ -203,12 +215,14 @@ for index, role in ipairs(ORDER) do
   entity.integration_patch = orientation.loading_zone({ filename = constants.loading_zone, size = 64, scale = 0.5 })
   entity.integration_patch_render_layer = orientation.loading_zone_render_layer
   if LOGISTIC_MODES[role] then
-    -- The container it was, kept under another name for saves and blueprints from before (above).
-    local legacy = table.deepcopy(entity)
-    legacy.name = name .. "-legacy"
-    legacy.hidden = true
-    legacy.placeable_by = { item = name, count = 1 }
-    data:extend({ legacy })
+    if role ~= "storage" then
+      -- The container it was, kept under another name for saves and blueprints from before.
+      local legacy = table.deepcopy(entity)
+      legacy.name = name .. "-legacy"
+      legacy.hidden = true
+      legacy.placeable_by = { item = name, count = 1 }
+      data:extend({ legacy })
+    end
     entity.type = "logistic-container"
     entity.logistic_mode = LOGISTIC_MODES[role]
     -- Most depots are off the logistic network (robot access is off by default): no warning icon.

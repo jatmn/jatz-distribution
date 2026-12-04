@@ -52,7 +52,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ORIENTATION_CHECK = r"""
 package.path = "./?.lua;" .. package.path
 local orientation = require("prototypes.orientation")
-local definitions = require("assets.depots.factorio.depot-definitions")
+local definitions = require("prototypes.depot-definitions")
 local VECTOR = { [0] = { 0, -1 }, [4] = { 1, 0 }, [8] = { 0, 1 }, [12] = { -1, 0 } }
 local DIRECTIONS = { "north", "east", "south", "west" }
 local function turn(x, y, quarter_turns)
@@ -111,7 +111,7 @@ class OrientationTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         roles = dict(line.split('\t', 1) for line in result.stdout.splitlines())
         layer = roles.pop('layer')
-        self.assertEqual(len(roles), 7, result.stdout)
+        self.assertEqual(len(roles), 8, result.stdout)
         # Factorio 2.1 RenderLayer order (types/RenderLayer), lowest first: the marking must draw over
         # decoratives and ground patches, and under rails, belts, items and objects.
         order = ['decals', 'decorative', 'ground-patch', 'ground-patch-higher', 'ground-patch-higher2',
@@ -119,7 +119,7 @@ class OrientationTests(unittest.TestCase):
         self.assertIn(layer, order)
         self.assertGreater(order.index(layer), order.index('ground-patch-higher'))
         self.assertLess(order.index(layer), order.index('rail-chain-signal-metal'))
-        for role in ('provider', 'request', 'buffer', 'fuel'):
+        for role in ('provider', 'request', 'buffer', 'storage', 'fuel'):
             self.assertTrue(roles[role].startswith('half-turn'), role)
         for role in ('liquid-provider', 'liquid-request', 'liquid-buffer'):
             self.assertTrue(roles[role].startswith('as-drawn'), role)
@@ -260,7 +260,7 @@ class LocaleTests(unittest.TestCase):
 
     def test_every_mod_entity_has_a_name(self):
         keys = locale_keys()
-        roles = ('provider', 'request', 'buffer', 'fuel', 'liquid-provider', 'liquid-request', 'liquid-buffer')
+        roles = ('provider', 'request', 'buffer', 'storage', 'fuel', 'liquid-provider', 'liquid-request', 'liquid-buffer')
         for name in ['jatz-quinityn-freighter', 'jatz-freighter-drone'] + [f'jatz-{role}-depot' for role in roles]:
             with self.subTest(name=name):
                 self.assertIn(f'entity-name.{name}', keys)

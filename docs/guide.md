@@ -12,6 +12,7 @@ Everything you need to know to run Jat'z Distribution in your factory. New to th
 - [The status light](#the-status-light)
 - [When roads or depots change](#when-roads-or-depots-change)
 - [Buffer depots](#buffer-depots)
+- [Storage depots](#storage-depots)
 - [Priority](#priority)
 - [Logistic robots](#logistic-robots)
 - [Liquid depots](#liquid-depots)
@@ -25,7 +26,7 @@ Everything you need to know to run Jat'z Distribution in your factory. New to th
 
 ## Research
 
-Research **Freight system** (after Engine, with red and green science) to unlock the provider, request, buffer and fuel depots, the freighter and road. **Liquid freight** (after Freight system and Fluid handling) adds the liquid depots. **Road network monitor** (after Freight system and Circuit network) unlocks the [road network monitor](#road-network-monitor). In a game started before research came to the mod, these three are already researched. **Road tunnels** (after Freight system and Logistics) unlocks [road tunnels](#road-tunnels).
+Research **Freight system** (after Engine, with red and green science) to unlock the provider, request, buffer, storage and fuel depots, the freighter and road. **Liquid freight** (after Freight system and Fluid handling) adds the liquid depots. **Road network monitor** (after Freight system and Circuit network) unlocks the [road network monitor](#road-network-monitor). In a game started before research came to the mod, these three are already researched. **Road tunnels** (after Freight system and Logistics) unlocks [road tunnels](#road-tunnels).
 
 Upgrades make freighters better:
 
@@ -76,7 +77,7 @@ The slider covers one load of the selected item. You can type a higher amount to
 
 ### Trash unrequested
 
-Tick **Trash unrequested** on an item request or buffer depot to offer items it doesn't ask for. This includes leftover items after a request changes and items added by players or inserters. Items matching the current request and its quality filter stay in the depot, including stock above the requested amount. With an empty request or an amount of zero, every item in the chest is eligible. The checkbox is off by default. Pickup by storage depots will be available when storage depots are added.
+Tick **Trash unrequested** on an item request or buffer depot to offer items it doesn't ask for. This includes leftover items after a request changes and items added by players or inserters. Items matching the current request and its quality filter stay in the depot, including stock above the requested amount. With an empty request or an amount of zero, every item in the chest is eligible. The checkbox is off by default. [Storage depots](#storage-depots) send freighters to collect it.
 
 ### Use freighter storage
 
@@ -84,7 +85,7 @@ Tick **Use freighter storage** on a liquid request or buffer depot to count its 
 
 ## The freighter slot
 
-A request depot holds up to **100 freighters** in its freighter slot. The slot's tooltip lists the clicks.
+Each request, buffer and storage depot holds up to **100 freighters** in its freighter slot. The slot's tooltip lists the clicks.
 
 | To… | Do this |
 | --- | --- |
@@ -93,11 +94,15 @@ A request depot holds up to **100 freighters** in its freighter slot. The slot's
 | Have robots take freighters away | In remote view, right-click the slot. |
 | Get them all back | Mine the depot. You get all its freighters, including those out on deliveries. |
 
+To fill a storage depot's fleet by hand, put the freighter item directly in its freighter slot. Freighters in the main chest are stored cargo.
+
 The line beside the slot shows how many freighters are out, and a green **+N** while N more are requested. For the full count, open or point at the depot and type `/jatz-freighters` in the console.
 
 ## How freighters choose where to go
 
 Of the depots that have the item and can be reached by road, freighters go to the one that comes first in this order:
+
+Storage counts as a provider in this order.
 
 1. **Buffer depots before providers** for a request depot with **Request from buffer depots** ticked; **providers before buffer depots** when it's unticked. See [Buffer depots](#buffer-depots).
 2. **Higher priority before lower**, even when the lower one is nearer. See [Priority](#priority).
@@ -150,16 +155,22 @@ Request depots take from buffer depots too. The **Request from buffer depots** c
 
 Item request and buffer depots replace each other in place, as chests do: by hand, by robots from a ghost, a blueprint pasted with super-forced building (Ctrl+Shift+click) or an upgrade planner, and by undo and redo. The depot keeps its chest, request, settings and freighters, including those out on trips, and does its new job at once. A request too big for the new chest is cut to what fills it. Logistic robots are kept out of a new buffer depot until you let them in.
 
+## Storage depots
+
+Connect the Storage depot to the road network and put freighters in its slot. Its freighters collect **Trash unrequested** offers from reachable item request and buffer depots on the same force. They take one item and quality per trip, checking the source again when they load. Collection waits while storage has no room.
+
+The depot supplies anything in its main chest, including collected items and stock added by hand or by inserters. Tick **Logistic robots can use it** to offer that stock to robots too.
+
 ## Priority
 
-Provider and buffer depots have a **priority** slider from 1 to 10 (5 to start with) in the panel beside their window.
+Provider, buffer and storage depots have a **priority** slider from 1 to 10 with a number beside it. Providers and buffers start at 5. Storage starts at 8, so its items are used first at the default priorities when storage and an ordinary provider can both supply the request.
 
 - Freighters go to the highest-priority depot they can reach by road, even when a lower one is nearer, and to the nearest among equals.
 - For request depots, priority only orders depots of the same kind: with **Request from buffer depots** ticked, a buffer at 1 still comes before a provider at 10, and the other way round when unticked.
 
 ## Logistic robots
 
-Item provider and buffer depots can join the logistic network. Tick **Logistic robots can use it** in the depot's window (off on every new depot):
+Item provider, buffer and storage depots can join the logistic network. Tick **Logistic robots can use it** in the depot's window (off on every new depot):
 
 - A **provider depot** then works like a passive provider chest. Freighters still fetch from it, skipping what robots have taken.
 - A **buffer depot** then works like a buffer chest, and its freighters keep its own request stocked as before.
@@ -237,7 +248,7 @@ To switch depots on what the road network holds or needs, build a **road network
 More about it:
 
 - Its road network is all the road joined to one of the four tiles beside it. A depot is on it when its loading zone is.
-- Freighters on the road, and depots switched off by their circuit condition, aren't counted.
+- Storage inventory counts with provider stock. Freighters on the road and depots switched off by their circuit condition aren't counted.
 - Use one monitor per reading, each on its own wire, so a condition reads one thing at a time.
 
 For example, wire a backup provider to a monitor and give it the condition *iron plate < 100*: it supplies only while the other providers on the road run low.
@@ -248,9 +259,9 @@ With [Milestones](https://mods.factorio.com/mod/Milestones) installed, its list 
 
 ## Copy, paste and blueprints
 
-- Copy and Paste settings, copy and paste and blueprints carry a depot's request (with its quality), **Request from buffer depots**, **Full loads only**, **Minimum items per load**, **Trash unrequested**, **Use freighter storage**, priority, circuit condition and **Logistic robots can use it**, and a request depot's number of freighters. The new depot asks robots for the freighters, or you bring them by hand. A road network monitor keeps its reading.
+- Copy and Paste settings, copy and paste and blueprints carry a depot's request (with its quality), **Request from buffer depots**, **Full loads only**, **Minimum items per load**, **Trash unrequested**, **Use freighter storage**, priority, circuit condition and **Logistic robots can use it**, and the number of freighters on request, buffer and storage depots. The new depot asks robots for the freighters, or you bring them by hand. A road network monitor keeps its reading.
 - Clones keep a depot's request, priority and circuit condition.
-- Undoing the removal of a depot or road network monitor brings back its settings, and a request depot asks robots for its freighters again.
+- Undoing the removal of a depot or road network monitor brings back its settings, and depots with a fleet ask robots for their freighters again.
 - Blueprint parametrisation works on request and buffer depots: a depot's item or fluid, its quality, its amount and its number of freighters become parameters. The blueprint lists one "Depot request settings" per depot; it never stays in the world. Pasting a blueprint over the same kind of depot sets its request (clearing it if the blueprint had none) and freighters too. A request above 2,147,483,647 is kept but can't be parametrised.
 
 ## Good to know

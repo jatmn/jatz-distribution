@@ -10,7 +10,8 @@ local FREIGHTER = "jatz-quinityn-freighter"
 local FREIGHTER_CARBON = "jatz-quinityn-freighter-carbon"
 -- The mod's own research levels (scripts/research.lua), checked against the game's technologies.
 local research = require("__jatz-distribution__/scripts/research")
-local ROLES = { "provider", "request", "buffer", "fuel", "liquid-provider", "liquid-request", "liquid-buffer" }
+local ROLES =
+  { "provider", "request", "buffer", "storage", "fuel", "liquid-provider", "liquid-request", "liquid-buffer" }
 local HEADINGS = { defines.direction.north, defines.direction.east, defines.direction.south, defines.direction.west }
 local VECTORS = { [0] = { 0, -1 }, [4] = { 1, 0 }, [8] = { 0, 1 }, [12] = { -1, 0 } }
 local DRIVE_TICKS = 120
@@ -48,6 +49,7 @@ local EXPECTED_PORTS = {
   provider = {},
   request = {},
   buffer = {},
+  storage = {},
   -- Shown half a turn from its artwork so its opening faces south: the port is on the east.
   fuel = { { x = 1, y = 0, direction = defines.direction.east } },
   ["liquid-provider"] = { { x = 0, y = -1, direction = defines.direction.north } },
@@ -70,6 +72,7 @@ local ROW = {
   "jatz-provider-depot",
   "jatz-request-depot",
   "jatz-buffer-depot",
+  "jatz-storage-depot",
   "jatz-liquid-provider-depot",
   "jatz-liquid-request-depot",
   "jatz-liquid-buffer-depot",
@@ -515,7 +518,7 @@ local function lay_road(surface, x1, y1, x2, y2)
   surface.set_tiles(tiles)
 end
 
--- Request and buffer depots get `trucks` freighters in their slot (3 unless given).
+-- Request, buffer and storage depots get `trucks` freighters in their slot (3 unless given).
 local function depot(surface, role, x, y, trucks, force)
   local entity = surface.create_entity({
     name = "jatz-" .. role .. "-depot",
@@ -523,11 +526,50 @@ local function depot(surface, role, x, y, trucks, force)
     force = force or "player",
     raise_built = true,
   })
-  if (role == "request" or role == "buffer") and (trucks or 3) > 0 then
+  if (role == "request" or role == "buffer" or role == "storage") and (trucks or 3) > 0 then
     local added = remote.call("jatz-distribution", "add_freighters", entity, trucks or 3)
     assert(added == (trucks or 3), "cannot stock freighters")
   end
   return entity
+end
+
+local function setup_storage_delivery()
+  local area = game.create_surface("jatz-storage-delivery", { width = 96, height = 96 })
+  area.request_to_generate_chunks({ 0, 0 }, 2)
+  area.force_generate_chunk_requests()
+  for _, object in pairs(area.find_entities()) do
+    object.destroy()
+  end
+  local tiles = {}
+  for x = -33, 33 do
+    for y = -3, 4 do
+      tiles[#tiles + 1] = { name = "concrete", position = { x = x, y = y } }
+    end
+  end
+  area.set_tiles(tiles)
+  local row = {
+    collector = depot(area, "storage", -22.5, 0.5, 2),
+    source = depot(area, "request", -10.5, 0.5, 0),
+    buffer = depot(area, "buffer", -0.5, 0.5, 0),
+    off = depot(area, "request", -17.5, 0.5, 0),
+    provider = depot(area, "provider", 7.5, 0.5),
+    destination = depot(area, "request", 14.5, 0.5, 1),
+  }
+  lay_road(area, -23, 2, 14, 2)
+  for _, source in ipairs({ row.source, row.buffer, row.off, row.provider }) do
+    assert(source.insert({ name = "stone", count = 20 }) == 20)
+  end
+  assert(row.source.insert({ name = "iron-plate", count = 12 }) == 12)
+  assert(row.buffer.insert({ name = "copper-plate", count = 14 }) == 14)
+  assert(remote.call("jatz-distribution", "set_request", row.source, "iron-plate", 10))
+  assert(remote.call("jatz-distribution", "set_request", row.buffer, "copper-plate", 10))
+  assert(remote.call("jatz-distribution", "set_trash_unrequested", row.source, true))
+  assert(remote.call("jatz-distribution", "set_trash_unrequested", row.buffer, true))
+  assert(remote.call("jatz-distribution", "get_priority", row.collector) == 8)
+  assert(remote.call("jatz-distribution", "get_robot_access", row.collector) == false)
+  assert(remote.call("jatz-distribution", "set_robot_access", row.collector, true))
+  assert(remote.call("jatz-distribution", "get_robot_access", row.collector) == true)
+  storage.storage_delivery = row
 end
 
 local function check_trash_unrequested(surface)
@@ -2336,6 +2378,31 @@ local function check_milestones(result)
   end
 end
 
+local function watch_storage_delivery(result)
+  if result.storage_delivery then
+    return
+  end
+  local row = storage.storage_delivery
+  if not row.supplying and count(row.collector, "stone") == 40 then
+    -- The request starts only once the collector is stocked, so the choice is between an
+    -- ordinary provider next door and storage at the other end of the road.
+    assert(remote.call("jatz-distribution", "set_request", row.destination, "stone", 12))
+    row.supplying = true
+  end
+  if row.supplying and count(row.destination, "stone") == 12 then
+    result.storage_delivery = {
+      collected_left = count(row.collector, "stone"),
+      source_left = count(row.source, "stone"),
+      buffer_left = count(row.buffer, "stone"),
+      opted_out_left = count(row.off, "stone"),
+      provider_left = count(row.provider, "stone"),
+      requested_iron = count(row.source, "iron-plate"),
+      requested_copper = count(row.buffer, "copper-plate"),
+      fleet = remote.call("jatz-distribution", "freighter_counts", row.collector),
+    }
+  end
+end
+
 local function status(entity)
   return remote.call("jatz-distribution", "get_status", entity)
 end
@@ -2741,6 +2808,7 @@ local function deliveries_finished(surface, tick, result)
   end
   -- A depot's status updates at its next dispatch, up to a second after the last unload.
   local done = upward
+    and result.storage_delivery ~= nil
     and count(deliveries.connected) >= 30
     and status(deliveries.connected) ~= "delivering"
     and count(deliveries.sticky.request, "iron-plate") == 10
@@ -3266,6 +3334,7 @@ script.on_init(function()
   check_menu_placement(result)
   check_trash_unrequested(surface)
   setup_deliveries(surface, result)
+  setup_storage_delivery()
   setup_mining(surface)
   setup_robot_access(result)
   check_milestones(result)
@@ -3305,6 +3374,7 @@ script.on_event(defines.events.on_tick, function(event)
     check_freighters_on_road(surface)
   end
   watch_researched(surface)
+  watch_storage_delivery(result)
   interfere(surface)
   lay_road_under(surface, result)
   if not result.driven_tiles and event.tick >= DRIVE_TICKS then

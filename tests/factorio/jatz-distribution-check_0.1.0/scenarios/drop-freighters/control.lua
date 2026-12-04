@@ -48,6 +48,60 @@ local function check_quantity(player, depot)
   assert(logistics.set_request(depot, nil))
 end
 
+local function check_storage_panel(player, surface)
+  local function storage_depot(x)
+    local depot = surface.create_entity({
+      name = "jatz-storage-depot",
+      position = { x, 0 },
+      force = player.force,
+    })
+    logistics.add(depot)
+    return depot
+  end
+  local collector, built = storage_depot(-8), storage_depot(-16)
+  script.get_event_handler(defines.events.on_gui_opened)({ player_index = player.index, entity = collector })
+  local frame = player.gui.relative.jatz_request_frame
+  local inner = frame.children[1]
+  local priority, robots = inner.priority_row, inner.jatz_depot_robot_access
+  assert(not inner.request_row and inner.freighter_row.jatz_request_freighters, "storage fleet panel")
+  assert(priority.jatz_depot_priority_value.caption == "8" and robots.state == false, "storage panel defaults")
+  priority.jatz_depot_priority.slider_value = 5
+  script.get_event_handler(defines.events.on_gui_value_changed)({
+    player_index = player.index,
+    element = priority.jatz_depot_priority,
+  })
+  robots.state = true
+  script.get_event_handler(defines.events.on_gui_checked_state_changed)({
+    player_index = player.index,
+    element = robots,
+  })
+  assert(collector.insert({ name = FREIGHTER, count = 3 }) == 3)
+  local cargo_plan = assert(surface.create_entity({
+    name = "item-request-proxy",
+    position = collector.position,
+    force = player.force,
+    target = collector,
+    modules = {
+      {
+        id = { name = FREIGHTER, quality = "normal" },
+        items = { in_inventory = { { inventory = defines.inventory.chest, stack = 1, count = 1 } } },
+      },
+    },
+  }))
+  assert(logistics.match_freighters(collector, 2) == 2, "storage cargo was counted in the fleet")
+  assert(cargo_plan.valid and cargo_plan.proxy_target == collector, "storage cargo plan was redirected to the fleet")
+  local tags = logistics.settings_tags(collector)
+  assert(tags.jatz_priority == 5 and tags.jatz_robot_access and tags.jatz_freighters == 2, "storage settings tags")
+  logistics.apply_tags(built, tags)
+  assert(logistics.get_priority(built) == 5 and logistics.requested_freighters(built) == 2)
+  assert(built.get_logistic_point()[1].enabled, "storage robot access was not restored")
+  logistics.set_priority(built, 1)
+  logistics.on_entity_settings_pasted({ source = collector, destination = built })
+  assert(logistics.get_priority(built) == 5, "storage priority was not pasted")
+  script.get_event_handler(defines.events.on_gui_closed)({ player_index = player.index, entity = collector })
+  frame.destroy()
+end
+
 script.on_event(defines.events.on_tick, function(event)
   local player = game.get_player(1)
   if not player then
@@ -57,6 +111,7 @@ script.on_event(defines.events.on_tick, function(event)
     local surface = game.create_surface("drop-check", { width = 64, height = 64 })
     surface.request_to_generate_chunks({ 0, 0 }, 2)
     surface.force_generate_chunk_requests()
+    check_storage_panel(player, surface)
     local pockets, cursor = player.get_main_inventory(), player.cursor_stack
     pockets.clear()
     cursor.set_stack({ name = FREIGHTER, count = 5 })

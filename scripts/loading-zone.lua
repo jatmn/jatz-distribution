@@ -9,7 +9,8 @@ local orientation = require("prototypes.orientation")
 
 local loading_zone = {}
 
-local ROLES = { "provider", "request", "buffer", "fuel", "liquid-provider", "liquid-request", "liquid-buffer" }
+local ROLES =
+  { "provider", "request", "buffer", "storage", "fuel", "liquid-provider", "liquid-request", "liquid-buffer" }
 loading_zone.depots = {}
 for _, role in ipairs(ROLES) do
   loading_zone.depots["jatz-" .. role .. "-depot"] = true

@@ -14,11 +14,11 @@ local blueprints = {}
 local item_name, freighter_total = robot_requests.item_name, robot_requests.freighter_total
 
 -- scripts/logistics.lua, and its helpers, from blueprints.install.
-local logistics, request_depot, supplying_depot, PRIORITY_DEFAULT, FREIGHTER, LIQUID
+local logistics, request_depot, fleet_depot, supplying_depot, PRIORITY_DEFAULT, FREIGHTER, LIQUID
 
 function blueprints.install(owner, shared)
   logistics = owner
-  request_depot, supplying_depot = shared.request_depot, shared.supplying_depot
+  request_depot, fleet_depot, supplying_depot = shared.request_depot, shared.fleet_depot, shared.supplying_depot
   PRIORITY_DEFAULT, FREIGHTER, LIQUID = shared.priority_default, shared.freighter, shared.liquid
 end
 
@@ -72,8 +72,13 @@ local function plan_settings(planned, entity)
   if supplying and not depot then
     -- A provider depot: its priority, unless it's the one every new depot has.
     planned.tags = planned.tags or {}
-    planned.tags[PRIORITY_TAG] = supplying.priority ~= PRIORITY_DEFAULT and supplying.priority or nil
+    local default = supplying.role == "storage" and logistics.priority.storage or PRIORITY_DEFAULT
+    planned.tags[PRIORITY_TAG] = supplying.priority ~= default and supplying.priority or nil
     planned.tags[robot_access.tag] = robot_access.get(entity) or nil
+    if fleet_depot(entity) then
+      local freighters = freighter_total(entity)
+      planned.tags[FREIGHTERS_TAG] = freighters > 0 and freighters or nil
+    end
     planned.tags[CIRCUIT_TAG] = circuit_tag(supplying)
     if next(planned.tags) == nil then
       planned.tags = nil
@@ -208,19 +213,28 @@ function blueprints.on_player_setup_blueprint(event)
   end
 end
 
+local function restore_freighters(entity, count)
+  if type(count) == "number" and count >= 0 then
+    -- A depot's ghost from a blueprint from before asked for them by its insert plan too:
+    -- trimming above made that its target, so they aren't asked for twice.
+    logistics.match_freighters(entity, count)
+  end
+end
+
 -- A depot built from a blueprint ghost takes its settings from the ghost's tags: any delivery
 -- depot its circuit condition, a provider or buffer depot its priority, a request or buffer depot
 -- its request and freighters. Called for every depot built, tags or not.
 function blueprints.apply_tags(entity, tags)
   local request, freighters
-  if request_depot(entity) then
+  local fleet = fleet_depot(entity)
+  if fleet then
     -- The ghost's insert plan for freighters, into an item depot's own chest: asked of its truck
     -- chest instead at once, before robots bring any (a ghost built without its tags too).
     logistics.trim_freighter_requests(entity)
     -- Built from a blueprint with its request settings (scripts/depot-settings.lua): what they
     -- hold, which parametrisation may have changed, comes before the tags' (a request of false:
     -- the blueprint's depot had none). Taken with or without tags, so they never stay.
-    if logistics.take_request_settings then
+    if request_depot(entity) and logistics.take_request_settings then
       request, freighters = logistics.take_request_settings(entity)
     end
   end
@@ -246,6 +260,9 @@ function blueprints.apply_tags(entity, tags)
   end
   local depot = request_depot(entity)
   if not depot then
+    if fleet then
+      restore_freighters(entity, tags[FREIGHTERS_TAG])
+    end
     return
   end
   if request == nil then
@@ -273,12 +290,7 @@ function blueprints.apply_tags(entity, tags)
   if type(tags["jatz_trash_unrequested"]) == "boolean" then
     logistics.set_trash_unrequested(entity, tags["jatz_trash_unrequested"])
   end
-  freighters = freighters or tags[FREIGHTERS_TAG]
-  if type(freighters) == "number" and freighters >= 0 then
-    -- An item depot's ghost from a blueprint from before asked for them by its insert plan too:
-    -- trimming above made that its target, so they aren't asked for twice.
-    logistics.match_freighters(entity, freighters)
-  end
+  restore_freighters(entity, freighters or tags[FREIGHTERS_TAG])
 end
 
 -- Copy one depot's settings onto another (Copy and Paste settings, and clones): any delivery
@@ -332,8 +344,8 @@ end
 function blueprints.on_entity_settings_pasted(event)
   copy_request(event.source, event.destination)
   if
-    request_depot(event.source)
-    and request_depot(event.destination)
+    fleet_depot(event.source)
+    and fleet_depot(event.destination)
     and (LIQUID[event.source.name] or false) == (LIQUID[event.destination.name] or false)
   then
     -- All the source has or will have: slot, out, chest (not leaving) and coming.
