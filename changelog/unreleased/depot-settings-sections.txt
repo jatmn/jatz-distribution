@@ -1,4 +1,4 @@
   Gui:
     - Reorganized every depot settings window into consistently ordered, labeled sections (Request / Liquid fuel, Pickup & load rules, Network & priority, Freighters & fuel, and Circuit control), omitting empty sections.
     - Refreshed depot entity, panel, and status tooltips with concise multi-line formatting, icons, and color highlights.
-    - Refreshed the Road network monitor window with a titlebar close button, labeled Output reading and Currently sending sections, road/wire status, live signal preview, and updated hover/option tooltips.
+    - Refreshed the Road network monitor window with a titlebar close button, labeled Output reading and Output signals sections, road/wire status, live signal preview, and updated hover/option tooltips.

@@ -96,6 +96,7 @@ function road_monitor.set_reading(entity, reading)
     return false
   end
   monitor.reading = reading ~= READINGS[1] and reading or nil
+  refresh(monitor)
   return true
 end
 
@@ -165,7 +166,7 @@ local function connect(surface, monitors)
   for unit_number, depot in pairs(storage.depots or {}) do
     local entity = depot.entity
     if
-      (depot.role == "provider" or depot.role == "buffer" or depot.role == "request")
+      (depot.role == "provider" or depot.role == "buffer" or depot.role == "request" or depot.role == "storage")
       and entity.valid
       and entity.surface_index == surface.index
     then
@@ -339,7 +340,20 @@ function road_monitor.inspect(entity)
       depots = depots + 1
     end
   end
-  local filters = contents(monitor.depots, reading, entity.force)
+  local filters = {}
+  local behavior = entity.get_or_create_control_behavior and entity.get_or_create_control_behavior()
+  if behavior then
+    for index = 1, behavior.sections_count or 0 do
+      local section = behavior.get_section(index)
+      if section and section.filters then
+        for _, filter in ipairs(section.filters) do
+          if filter and filter.value and (filter.min or 0) > 0 then
+            filters[#filters + 1] = filter
+          end
+        end
+      end
+    end
+  end
   table.sort(filters, function(a, b)
     if a.min ~= b.min then
       return a.min > b.min

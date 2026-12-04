@@ -3342,6 +3342,9 @@ do -- The road network monitor shows what the provider and buffer depots on its 
     { name = "iron-plate", quality = "normal", count = 10 },
     { name = "iron-plate", quality = "uncommon", count = 2 },
   })
+  local storage_depot = depot(501)
+  storage_depot.name = "jatz-storage-depot"
+  holding(storage_depot, { { name = "steel-plate", quality = "normal", count = 43 } })
   local liquid = depot(504)
   liquid.name = "jatz-liquid-provider-depot"
   liquid.get_fluid_contents = function()
@@ -3433,8 +3436,9 @@ do -- The road network monitor shows what the provider and buffer depots on its 
   check("and a liquid provider's fluid, in whole units", seen["fluid:water:normal"] == 1500)
   check("but not a request depot's items", seen["item:wood:normal"] == nil)
   check("nor another force's", seen["item:copper-plate:normal"] == nil)
+  check("and a storage depot's items", seen["item:steel-plate:normal"] == 43)
   check("and a mining depot's output", seen["item:iron-ore:normal"] == 4)
-  check("nor a provider on another road", #sections == 1 and #sections[1].filters == 4)
+  check("nor a provider on another road", #sections == 1 and #sections[1].filters == 5)
   -- What it reads is chosen in its panel, which opening it shows instead of the combinator's own
   -- window. A buffer depot holding 3 stone joins the road, and the request depot asks for 12 wood
   -- (it holds 5).
@@ -3503,13 +3507,33 @@ do -- The road network monitor shows what the provider and buffer depots on its 
   end
   seen = choose("supply")
   check(
-    "provider and buffer depots: the buffer's stone too",
-    seen["item:stone:normal"] == 3 and seen["item:iron-plate:normal"] == 10 and seen["item:wood:normal"] == nil
+    "provider, storage and buffer depots: the buffer's stone and storage's steel too",
+    seen["item:stone:normal"] == 3
+      and seen["item:steel-plate:normal"] == 43
+      and seen["item:iron-plate:normal"] == 10
+      and seen["item:wood:normal"] == nil
+  )
+  -- Switching readings updates the combinator's published output and the GUI grid immediately in lockstep.
+  local prov_button = reading_section.jatz_monitor_reading_providers
+  prov_button.state = true
+  fire("on_gui_checked_state_changed", { player_index = 15, element = prov_button })
+  local immediate = shown()
+  check(
+    "switching reading updates combinator output immediately before the next 1s tick",
+    immediate["item:stone:normal"] == nil
+      and immediate["item:steel-plate:normal"] == 43
+      and immediate["item:iron-plate:normal"] == 10
+      and output_section.signals_table.children[1].sprite == "fluid/water"
+      and output_section.signals_table.children[2].sprite == "item/steel-plate"
+      and output_section.signals_table.children[2].number == 43
   )
   seen = choose("providers")
   check(
-    "provider depots only: no stone",
-    seen["item:stone:normal"] == nil and seen["item:iron-plate:normal"] == 10 and seen["fluid:water:normal"] == 1500
+    "provider and storage depots only: no stone, keeps storage steel",
+    seen["item:stone:normal"] == nil
+      and seen["item:steel-plate:normal"] == 43
+      and seen["item:iron-plate:normal"] == 10
+      and seen["fluid:water:normal"] == 1500
   )
   check("and only that choice ticked", not reading_section.jatz_monitor_reading_supply.state)
   -- Two liquid request depots, with nothing requested, holding fluid in their parked freighters too
