@@ -317,6 +317,15 @@ local function script_inventory(size)
   function self.is_empty()
     return self.get_item_count() == 0
   end
+  function self.is_full()
+    for index = 1, size do
+      local held = self[index]
+      if not held.valid_for_read or held.count < prototypes.item[held.name].stack_size then
+        return false
+      end
+    end
+    return true
+  end
   function self.supports_bar()
     return false
   end

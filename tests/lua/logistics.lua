@@ -188,6 +188,30 @@ do -- A storage fleet collects live trash, reserves space, and offers it again a
   )
 end
 
+do -- Full storage does not allocate temporary inventories for trash offers.
+  local logistics = reset()
+  local collector = entity("jatz-storage-depot", 0.5, 0.5)
+  local source = entity("jatz-request-depot", 10.5, 0.5, { a = 1, b = 1 })
+  local chest = script_inventory(1)
+  assert(chest.insert(stack("a", prototypes.item.a.stack_size)) == prototypes.item.a.stack_size)
+  collector.get_inventory = function()
+    return chest
+  end
+  logistics.add(collector)
+  logistics.add(source)
+  assert(logistics.set_trash_unrequested(source, true))
+  assert(logistics.put_freighters(collector, stack(logistics.freighter, 1)) == 1)
+  local create_inventory = game.create_inventory
+  local created = 0
+  game.create_inventory = function(size)
+    created = created + 1
+    return create_inventory(size)
+  end
+  logistics.on_tick()
+  game.create_inventory = create_inventory
+  check(string.format("full storage uses no temporary inventory (got %d)", created), created == 0 and #requests == 0)
+end
+
 do -- A request changed while its search waits: the old search's answer changes nothing.
   local logistics = reset()
   local request, provider = setup(logistics)

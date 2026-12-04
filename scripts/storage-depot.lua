@@ -54,7 +54,8 @@ end
 local function storage_space(depot, except)
   local chest = logistics.inventory(depot.entity)
   local reserved = reserved_slots(depot, except)
-  return { chest = chest, reserved = reserved, free = chest.count_empty_stacks(false, false) - reserved }
+  local empty = chest.count_empty_stacks(false, false)
+  return { chest = chest, reserved = reserved, free = empty - reserved, full = empty == 0 and chest.is_full() }
 end
 
 -- Storage inventories have a bar and unfiltered slots. Copy the usable inventory in order,
@@ -82,41 +83,83 @@ local function copy_unreserved_space(space)
   return copy
 end
 
-local function fit_load(from, space, stacks, item, into)
-  local name, grade = item.name, item.quality
-  local limit = math.min(item.count, stacks * cargo.stack_size_of(name))
-  if limit <= 0 or space.free < 0 then
+-- Probe a cargo slot using the same transfer that will load it. The engine checks the
+-- stack data and tells us how many items that slot can take.
+local function cargo_room(source, target, sample, trial, size, limit)
+  local count = math.min(source.count, limit)
+  if not target.valid_for_read then
+    return math.min(count, size)
+  end
+  if target.count >= size then
     return 0
   end
-  if space.free >= stacks then
-    -- Even a cargo full of nonmerging stacks has an empty destination slot for each one.
-    return into and cargo.load(from, into, name, limit, nil, grade) or limit
-  end
+  sample.set_stack(source)
+  trial.set_stack(target)
+  trial.transfer_stack(sample, count)
+  return source.count - (sample.valid_for_read and sample.count or 0)
+end
 
+local function fit_stacks(from, space, stacks, item, into, size, limit)
   local copy = copy_unreserved_space(space)
   if not copy then
     return 0
   end
-  local moved, used = 0, 0
+
+  local hold = into or game.create_inventory(stacks)
+  local scratch = game.create_inventory(into and 2 or 3)
+  local sample, trial = scratch[1], scratch[2]
+  local moved = 0
   for index = 1, #from do
-    local slot = from[index]
-    if slot.valid_for_read and slot.name == name and slot.quality.name == grade then
-      local count = math.min(copy.insert(slot), limit - moved)
-      if count > 0 then
-        used = used + 1
-        -- Keep the same stacks in the same order as the probe so unloading can replay it.
-        if into then
-          into[used].transfer_stack(slot, count)
-        end
-        moved = moved + count
-        if moved == limit or used == stacks then
+    if moved == limit then
+      break
+    end
+    local source = from[index]
+    if source.valid_for_read and source.name == item.name and source.quality.name == item.quality then
+      if not into then
+        scratch[3].set_stack(source)
+        source = scratch[3]
+      end
+      for slot = 1, stacks do
+        if moved == limit or not source.valid_for_read then
           break
+        end
+        local target = hold[slot]
+        local room = cargo_room(source, target, sample, trial, size, limit - moved)
+        if room > 0 then
+          sample.set_stack(source)
+          sample.count = room
+          local count = copy.insert(sample)
+          if count == 0 then
+            break
+          end
+          target.transfer_stack(source, count)
+          moved = moved + count
         end
       end
     end
   end
+  scratch.destroy()
+  if not into then
+    hold.destroy()
+  end
   copy.destroy()
   return moved
+end
+
+local function fit_load(from, space, stacks, item, into)
+  if space.full or space.free < 0 then
+    return 0
+  end
+  local size = cargo.stack_size_of(item.name)
+  local limit = math.min(item.count, stacks * size)
+  if limit <= 0 then
+    return 0
+  end
+  if space.free >= stacks then
+    -- Even a cargo full of nonmerging stacks has an empty destination slot for each one.
+    return into and cargo.load(from, into, item.name, limit, nil, item.quality) or limit
+  end
+  return fit_stacks(from, space, stacks, item, into, size, limit)
 end
 
 -- Offer the largest usable load at this source. Ties use item and quality names so the result

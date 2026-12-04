@@ -585,9 +585,12 @@ local function setup_storage_delivery()
   end
   local chest = furnaces(collector, 1, 5, 0.5)
   local intact = furnaces(near, 1, 10, 1)
-  -- The farther offer also has an intact stack first. Only its damaged stack should move.
-  furnaces(far, 1, 3, 1)
-  local damaged = furnaces(far, 2, 7, 0.5)
+  -- The farther offer has one intact stack followed by compatible singles.
+  -- The freighter needs to pack the damaged units together to move them in one trip.
+  local damaged = furnaces(far, 1, 3, 1)
+  for index = 2, 8 do
+    furnaces(far, index, 1, 0.5)
+  end
   chest.set_bar(2)
   assert(chest.get_insertable_count("stone-furnace") >= 10, "fixture needs a positive nominal capacity")
   assert(not chest.can_insert(intact[1]) and chest.can_insert(damaged[2]), "fixture needs incompatible stack data")
@@ -2404,8 +2407,10 @@ end
 
 local function watch_storage_delivery(result)
   local fit = storage.storage_stack_fit
-  if not result.storage_stack_fit and count(fit.collector, "stone-furnace") == 12 then
+  local collected = count(fit.collector, "stone-furnace")
+  if not result.storage_stack_fit and collected > 5 then
     result.storage_stack_fit = {
+      collected = collected - 5,
       intact_left = count(fit.near, "stone-furnace"),
       far_left = count(fit.far, "stone-furnace"),
       health = fit.collector.get_inventory(defines.inventory.chest)[1].health,
