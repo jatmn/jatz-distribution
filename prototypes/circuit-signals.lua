@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: LGPL-3.0-only
 -- What depots send on their wires besides their contents (scripts/circuit-output.lua): three
 -- virtual signals of our own, in their own row of the signal list, and the hidden constant
--- combinator that puts them, with a Fuel depot's liquid fuel, a liquid depot's parked fluid and a
--- mining depot's output, on the depot's own connector. It can't be seen, selected, mined, built or
+-- combinator that puts them, with a Fuel depot's liquid fuel and a liquid depot's parked fluid, on
+-- the depot's own connector. It can't be seen, selected, mined, built or
 -- blueprinted, collides with nothing, and goes with its depot.
 local util = require("util")
 local constants = require("prototypes.constants")
@@ -55,17 +55,10 @@ publisher.sprites = util.empty_sprite()
 publisher.activity_led_sprites = util.empty_sprite()
 publisher.activity_led_light = nil
 
--- Mining Drones' mining depot (an item provider depot, docs/design/compatibility.md) has no
--- connector of its own in some versions: it gets an assembling machine's.
-local mining_depot = data.raw["assembling-machine"]["mining-depot"]
-if mining_depot and not mining_depot.circuit_connector then
-  mining_depot.circuit_connector =
-    table.deepcopy(data.raw["assembling-machine"]["assembling-machine-1"].circuit_connector)
-  mining_depot.circuit_wire_max_distance = default_circuit_wire_max_distance
-end
-
 data:extend({
-  { type = "item-subgroup", name = subgroup, group = "signals", order = "z[jatz-depots]" },
+  -- Right under the special signals (Everything, Anything, Each), above the numbers, so they're
+  -- easy to find.
+  { type = "item-subgroup", name = subgroup, group = "signals", order = "a[jatz-depots]" },
   signal("jatz-signal-requested", string.format(constants.depot_icon, "request"), "signal-info", "a"),
   signal("jatz-signal-freighters", constants.freighter_icon, "signal-check", "b"),
   signal("jatz-signal-freighters-wanted", constants.freighter_icon, "signal-plus", "c"),

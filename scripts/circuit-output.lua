@@ -10,11 +10,11 @@
 --   jatz-signal-freighters-wanted: the total robots are asked to bring it to or a lost freighter
 --   is replaced to, or else the freighters present;
 -- - a Fuel depot: its hidden tank's liquid fuel, in whole units, while the chest reads contents;
--- - a liquid request or buffer depot: the fluid its parked freighters hold for the tank (Use
---   freighter storage), in whole units, while the tank sends its contents; and a liquid depot that
---   sends its whole pipe segment's fluid (the storage tank's other reading) sends its own instead;
--- - a mining depot: its output inventory, items by quality, as an item provider depot's chest
---   does (its assembling machine's own reading, which counts its drones, is switched off).
+-- - a liquid request or buffer depot with Use freighter storage ticked: the fluid its parked
+--   freighters hold for the tank, in whole units, while the tank sends its contents (unticked, what
+--   they still hold drains into the tank but isn't sent); and a liquid depot that
+--   sends its whole pipe segment's fluid (the storage tank's other reading) sends its own instead.
+-- Provider depots, Mining Drones' mining depot among them, send nothing more and are left alone.
 -- Refreshed with the depot's once-a-second check, and when mods change.
 local depot_circuit = require("scripts.depot-circuit")
 
@@ -29,7 +29,6 @@ local COLOURS = { "red", "green" }
 local WIRES = { red = defines.wire_connector_id.circuit_red, green = defines.wire_connector_id.circuit_green }
 local INT_MAX = 2147483647
 local FLEET = { request = true, buffer = true, storage = true }
-local MINING_DEPOT = "mining-depot"
 
 local function add(filters, counts, kind, name, quality, count)
   count = math.min(INT_MAX, math.floor(count))
@@ -43,24 +42,24 @@ local function add(filters, counts, kind, name, quality, count)
 end
 
 -- What the depot's combinator sends: its filters, and the same as counts by depot_circuit.key.
+-- `behavior`: the depot's control behavior, or nil for one never wired (its defaults: a chest reads
+-- its contents, a tank sends them).
 local function signals(depot, behavior, logistics)
   local filters, counts = {}, {}
   local entity = depot.entity
   local kind = defines.control_behavior.type
-  if entity.name == MINING_DEPOT then
-    for _, item in ipairs(logistics.inventory(entity).get_contents()) do
-      add(filters, counts, "item", item.name, item.quality, item.count)
-    end
-  elseif depot.role == "fuel" then
+  local modes = defines.control_behavior.single_fluid_box.exclusive_mode
+  if depot.role == "fuel" then
     -- (Its check has just looked after its tank, logistics.fuel_tank_of.)
-    local tank = behavior.type == kind.container and behavior.read_contents and depot.tank
+    local tank = (not behavior or behavior.type == kind.container and behavior.read_contents) and depot.tank
     for name, amount in pairs(tank and tank.valid and tank.get_fluid_contents() or {}) do
       add(filters, counts, "fluid", name, nil, amount)
     end
-  elseif depot.fluid and depot.reserve and depot.reserve.amount >= 1 then
-    local modes = defines.control_behavior.single_fluid_box.exclusive_mode
+  elseif depot.fluid and depot.freighter_storage and depot.reserve and depot.reserve.amount >= 1 then
     if
-      behavior.type == kind.single_fluid_box and behavior.circuit_exclusive_mode_of_operation == modes.send_contents
+      not behavior
+      or behavior.type == kind.single_fluid_box
+        and behavior.circuit_exclusive_mode_of_operation == modes.send_contents
     then
       add(filters, counts, "fluid", depot.reserve.name, nil, depot.reserve.amount)
     end
@@ -92,6 +91,12 @@ local function same(a, b)
   return true
 end
 
+-- What the depot sends besides its contents, wired or not (as it would once wired), for its panel:
+-- a list of { value = SignalFilter, min = count }.
+function output.signals(depot, logistics)
+  return (signals(depot, depot.entity.get_control_behavior(), logistics))
+end
+
 -- Forget the depot's combinator, destroying it: the depot is gone, or replaced by a new entity
 -- (scripts/depot-swap.lua, scripts/depot-upgrades.lua, scripts/legacy-depots.lua), whose next
 -- check makes it a new one.
@@ -118,10 +123,8 @@ function output.refresh(depot, logistics)
     if behavior.circuit_exclusive_mode_of_operation == modes.send_segment_contents then
       behavior.circuit_exclusive_mode_of_operation = modes.send_contents
     end
-  elseif entity.name == MINING_DEPOT and behavior.circuit_read_contents then
-    behavior.circuit_read_contents = false
   end
-  if depot.role == "provider" and entity.name ~= MINING_DEPOT then
+  if depot.role == "provider" then
     -- Its contents are all it sends, and the game sends those.
     return
   end

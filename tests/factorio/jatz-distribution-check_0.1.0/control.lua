@@ -2383,14 +2383,6 @@ local function setup_circuit_outputs()
     ),
     "circuit outputs: condition refused"
   )
-  -- With Mining Drones: a mining depot with 25 iron ore in its output.
-  if prototypes.entity["mining-depot"] then
-    outputs.mine =
-      area.create_entity({ name = "mining-depot", position = { -2.5, -16 }, force = "player", raise_built = true })
-    outputs.mine.set_recipe("mine-iron-ore")
-    assert(outputs.mine.get_output_inventory().insert({ name = "iron-ore", count = 25 }) == 25)
-    outputs.hubs.mine = hub(outputs.mine, red, 4)
-  end
   storage.circuit_outputs = outputs
 end
 
@@ -2412,7 +2404,6 @@ local function watch_circuit_outputs(result)
   local outputs = storage.circuit_outputs
   local red, green = defines.wire_connector_id.circuit_red, defines.wire_connector_id.circuit_green
   local area = outputs.request.surface
-  -- The depot row, without a mining depot's.
   local row = { { -40, -6 }, { 40, 6 } }
   if game.tick == 150 then
     local found = {}
@@ -2431,9 +2422,6 @@ local function watch_circuit_outputs(result)
       unwired = outputs.unwired.get_control_behavior() == nil,
       fulfilled = remote.call("jatz-distribution", "get_circuit", outputs.request).fulfilled,
     }
-    if outputs.mine then
-      outputs.mine_wire = wire_signals(outputs.mine, red)
-    end
     local behavior = outputs.hubs.request.get_or_create_control_behavior()
     behavior.add_section().filters = {
       { value = { type = "virtual", name = "jatz-signal-requested", quality = "normal" }, min = 200 },
@@ -3218,8 +3206,6 @@ local function deliveries_finished(surface, tick, result)
       zone = deliveries.mining.zone,
       delivered = count(deliveries.mining.request, "iron-ore"),
       left = deliveries.mining.mine.get_output_inventory().get_item_count("iron-ore"),
-      -- What the mining depot on the circuit outputs surface sends (setup_circuit_outputs).
-      wire = storage.circuit_outputs.mine_wire,
     }
   end
   result.provider_left = count(deliveries.provider)

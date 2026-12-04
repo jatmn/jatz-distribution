@@ -4,12 +4,14 @@ The latest test result for each area of the mod. When you test an area again, re
 
 ## Depot circuit outputs (December 4, 2026)
 
-Issue #152 on `fix/depot-circuit-outputs`, based on `843eba9`. Factorio 2.1.25 (build 88022) headless on Linux, with Lua 5.2.4 for the harness, and Mining Drones Remastered 2.3.0.
+Issue #152 on `fix/depot-circuit-outputs`, based on `843eba9`. Factorio 2.1.25 (build 88022) headless on Linux, with Lua 5.2.4 for the harness.
 
-- `tests/lua/circuit-outputs.lua` fails on `843eba9` and passes with the change: requested amount, freighters present and wanted (a lost freighter's replacement target), storage depot cargo not counted as fleet, Fuel depot liquid fuel, liquid own tank and parked fluid, segment mode updated on load, wire colors and player wires, network-mode conditions leaving out the depot's own signals, replacement and clones.
-- `tools/test_mod.py` passed with the base game and Space Age. On the depots' own red wire: a request depot with 50 wood and a request for 125 sent 50 wood and Depot requested amount 125, with its green wire (output off) empty and signal-E equal to its empty slots; Fuel depot coal and petroleum gas; a liquid provider set to send its pipe segment switched to its own tank; a mining depot's output. No combinator for an item provider or an unwired depot, and none once a wire was removed.
+- `tests/lua/circuit-outputs.lua` fails on `843eba9` and passes with the change: requested amount, freighters present and wanted (a lost freighter's replacement target), storage depot cargo not counted as fleet, Fuel depot liquid fuel, liquid own tank and parked fluid (only while Use freighter storage is ticked), segment mode updated on load, wire colors and player wires (also after another mod destroys the combinator), network-mode conditions leaving out the depot's own signals, replacement and clones. `tests/lua/control-events.lua` checks the panel's "Also sends" row.
+- A headless probe with powered combinators: a decider reading "Depot requested amount > 100" from a request depot for 125 wood output its signal, and an arithmetic combinator turned Freighters present 3 into 30.
+- **Graphical client (owner, December 4, 2026):** no terminal or icon on wired depots, the signals on the wire, and the three signal icons in the picker. A first try showed the old terminal because the zip was the earlier build (both are `jatz-distribution_0.1.11.zip`).
+- `tools/test_mod.py` passed with the base game and Space Age. On the depots' own red wire: a request depot with 50 wood and a request for 125 sent 50 wood and Depot requested amount 125, with its green wire (output off) empty and signal-E equal to its empty slots; Fuel depot coal and petroleum gas; a liquid provider set to send its pipe segment switched to its own tank. No combinator for an item provider or an unwired depot, and none once a wire was removed.
 - Setup, emulator, release, portal, CI-routing and lint checks passed. Engine benchmark mean update -0.3%; emulation +0.5% Lua instructions per tick.
-- **Still needed:** a graphical-client look confirming nothing new is drawn on or around wired depots, and the signals' icons in the signal picker.
+- **Still needed:** a graphical look at the "Also sends" row in the depot panel.
 
 ## Depot request quantity (December 3, 2026)
 

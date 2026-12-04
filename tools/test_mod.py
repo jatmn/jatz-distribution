@@ -462,7 +462,7 @@ EXPECTED = {'recipes': RECIPES,
                 'combinators_after': 3}}
 # With a Mining Drones mod: the mining depot's road, and 30 of its 40 iron ore delivered.
 MINING_DRONES = {'Mining_Drones', 'Mining_Drones_Remastered', 'Mining_Drones_Mod'}
-EXPECTED_MINING = {'zone': 'jatz-depot-road', 'delivered': 30, 'left': 10, 'wire': 'item:iron-ore=25'}
+EXPECTED_MINING = {'zone': 'jatz-depot-road', 'delivered': 30, 'left': 10}
 # With Milestones: its log line when a new game loads our preset addon (control.lua).
 MILESTONES_LOADED = re.compile(r'Preset addons loaded: \{[^}]*"Jat\'z Distribution"')
 # Long enough for the check mod's deliveries (it fails itself at tick 2500).

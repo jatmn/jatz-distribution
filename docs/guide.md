@@ -229,12 +229,13 @@ Every depot takes red and green wires at its own connector, and sends on them:
 | --- | --- |
 | Item provider, request, buffer and storage | The items in its chest, each quality its own signal, as a chest does. |
 | Fuel | The fuel items in its chest, and the liquid fuel in its tank (whole units). |
-| Liquid provider, request and buffer | The fluid in its own tank (whole units), not its whole pipe segment. With **Use freighter storage**, fluid waiting in its parked freighters is added to it. |
+| Liquid provider, request and buffer | The fluid in its own tank (whole units), not its whole pipe segment. While **Use freighter storage** is ticked, fluid waiting in its parked freighters is added to it. |
 | Request and buffer, item and liquid | **Depot requested amount**: the amount of its request. |
 | Request, buffer and storage | **Freighters present**: freighters in its slot and out on trips. **Freighters wanted**: how many robots are bringing it up to, or replacing lost ones up to, and otherwise the freighters present. |
-| Mining Drones' mining depot | The items in its output, as an item provider does. Its own machine reading, which would count its drones too, is switched off. |
 
-**Depot requested amount**, **Freighters present** and **Freighters wanted** are signals of their own, in their own row of the signal list. The request never adds to the item or fluid signal: a depot holding 50 wood with a request for 125 sends 50 wood and a **Depot requested amount** of 125, and that 125 is there while it holds no wood at all. They update once a second.
+**Depot requested amount** (the request depot icon with an "i"), **Freighters present** (the freighter with a check mark) and **Freighters wanted** (the freighter with a plus) are signals of their own: pick them in a combinator, lamp, inserter or depot condition from the row right under **Everything**, **Anything** and **Each** in the **Signals** tab. They are not the game's own check mark, plus or info signals. The request never adds to the item or fluid signal: a depot holding 50 wood with a request for 125 sends 50 wood and a **Depot requested amount** of 125, and that 125 is there while it holds no wood at all. They update once a second. Signals from several depots on one wire add up.
+
+The **Also sends** line at the bottom of a request, buffer or storage depot's panel shows these signals and their amounts for that depot; hover one for its name.
 
 The depot's own circuit settings in its window still apply: unticking **Read contents** (or choosing not to send a tank's contents) leaves out the fuel or parked fluid as well, and choosing which wire colors it sends on applies to all of these signals. A liquid depot set to send its whole pipe segment's fluid sends its own tank's instead.
 

@@ -160,6 +160,14 @@ return function(h)
     game.tick = 60
     logistics.on_tick()
     check("both: both", combinator.wired[GREEN] and combinator.wired[RED])
+    -- Another mod destroys the combinator, and with it its wires; the player's red one stays.
+    combinator.destroy()
+    request.get_wire_connector(GREEN).player = 0
+    check("its destroyed combinator's wire isn't taken for the player's", logistics.get_circuit(request).connected)
+    request.get_wire_connector(GREEN).player = nil
+    logistics.on_tick()
+    _, combinator = sent(request)
+    check("its next check makes a new one", combinator and combinator.wired[GREEN] and combinator.wired[RED])
     -- The player takes the red wire away: the network stays, through the combinator's.
     request.get_wire_connector(RED).player = 0
     check("with the green one left, the depot is still wired", logistics.get_circuit(request).connected)
@@ -216,6 +224,7 @@ return function(h)
     local depot = storage.depots[request.unit_number]
     -- Full: the parked fluid stays in the freighters.
     request.held.name, request.held.amount = "water", 25000
+    depot.freighter_storage = true
     depot.reserve = { name = "water", amount = 750.6, temperature = 15 }
     logistics.on_tick()
     check(
@@ -234,6 +243,14 @@ return function(h)
     game.tick = 60
     logistics.on_tick()
     check("sending nothing, no parked fluid either", sent(request)["fluid:water"] == nil)
+    behavior.circuit_exclusive_mode_of_operation = CONTENTS
+    assert(logistics.set_freighter_storage(request, false))
+    game.tick = 120
+    logistics.on_tick()
+    check(
+      "with Use freighter storage unticked, its parked fluid isn't sent, though they still hold it",
+      sent(request)["fluid:water"] == nil and depot.reserve.amount == 750.6
+    )
     local provider = tank("jatz-liquid-provider-depot", 30.5, 0.5, "water", 1000)
     logistics.add(provider)
     behavior = wire_tank(provider, SEGMENT)

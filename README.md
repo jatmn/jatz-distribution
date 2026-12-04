@@ -96,6 +96,28 @@ That's it. Freighters set off, load up and bring the goods home. A status light 
 
 ---
 
+## Circuit signals
+
+Wire any depot and it sends what it holds, as a chest or tank does, plus three signals of its own. Find them in any signal picker, in the **Signals** tab, in the row right under **Everything**, **Anything** and **Each**:
+
+| Signal | Its icon | Sent by | The amount |
+| --- | --- | --- | --- |
+| **Depot requested amount** | The request depot, with an "i" | Request and buffer depots, item and liquid | The amount the depot asks for |
+| **Freighters present** | The freighter, with a check mark | Request, buffer and storage depots | Freighters in its slot plus those out on trips |
+| **Freighters wanted** | The freighter, with a plus | Request, buffer and storage depots | How many it is being brought up to by robots, or else the freighters present |
+
+They're not the game's own check mark, plus or info signals, so they never mix with your other wiring. The request is never added to the item's own signal: a depot holding 50 wood with a request for 125 sends 50 wood and a **Depot requested amount** of 125, even with no wood at all. A depot's panel lists what it sends under **Also sends**.
+
+Some uses:
+
+- **Feed a depot only while it's short.** Wire an inserter to the request depot with *wood < Depot requested amount*: it loads wood until the chest holds the request, then stops.
+- **Spot a depot missing freighters.** Light a lamp with *Freighters present < Freighters wanted* while robots are still bringing trucks or replacing lost ones.
+- **Watch a whole fleet.** Several depots on one wire add up, so a combinator reading **Freighters present** from all of them counts every truck on that wire.
+
+Fuel depots also send the liquid fuel in their tank, and liquid depots send their own tank, never their whole pipe segment, plus any fluid parked in their freighters. The [player guide](docs/guide.md#circuit-network) has the details.
+
+---
+
 ## Fuel that works like fuel
 
 - A new freighter comes with a full tank: 20 MJ, about 2,000 tiles of driving.

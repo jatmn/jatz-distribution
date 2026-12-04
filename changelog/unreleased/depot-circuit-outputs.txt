@@ -2,4 +2,3 @@
     - Depots send more on their wires: request and buffer depots their requested amount, and depots with freighters how many they have and want, as signals of their own. Fuel depots add their liquid fuel, and liquid depots their parked fluid.
   Changes:
     - Liquid depots send their own tank's fluid, not their whole pipe segment's. Saves are updated.
-    - Mining Drones' mining depot takes wires and sends its output.

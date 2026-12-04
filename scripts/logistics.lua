@@ -997,6 +997,7 @@ logistics.enabled = switching.enabled
 logistics.holds_less = switching.holds_less
 logistics.claims_ahead = switching.claims_ahead
 logistics.get_circuit = switching.get_circuit
+logistics.circuit_outputs = switching.circuit_outputs
 logistics.set_circuit = switching.set_circuit
 
 -- Set by scripts/road-monitor.lua: what the road network monitors on a circuit network counted for

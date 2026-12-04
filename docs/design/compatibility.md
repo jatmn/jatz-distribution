@@ -15,8 +15,7 @@ All three Mining Drones mods name their depot `mining-depot`, an `assembling-mac
 - It is added only when `prototypes.entity["mining-depot"]` exists. Engine trap: event filters and entity searches refuse unknown names.
 - Its loading zone is just past its back end, opposite its mining area, where Transport Drones puts its road node.
 - Its stock is its output inventory (`inventory()`).
-- On its wires it sends its output inventory through the depot's circuit output combinator, and its own assembling machine reading (which counts drones too) is switched off. A version without a connector gets an assembling machine's ([circuit network](circuit-network.md)).
-- In "network" mode, what that combinator sent is subtracted; the assembling machine's own reading isn't worked out.
+- In "network" mode, what it sends on its own wires isn't subtracted: an assembling machine's control behavior isn't worked out ([circuit network](circuit-network.md)).
 - It is not a logistic container, so it has no robot access setting.
 
 ## Milestones
