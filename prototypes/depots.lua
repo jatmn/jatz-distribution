@@ -183,7 +183,7 @@ for index, role in ipairs(ORDER) do
   local art_role = role == "storage" and "provider" or role
   local artwork =
     orientation.pictures(role, pictures(constants.mod_name, art_role, SIZE, definition.palette, constants.depot_sheets))
-  local icon = string.format(constants.depot_icon, art_role)
+  local icon = string.format(constants.depot_icon, role)
   local entity
   if #definition.ports == 0 or role == "fuel" then
     entity = table.deepcopy(data.raw.container["steel-chest"])

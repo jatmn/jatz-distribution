@@ -1,4 +1,27 @@
 -- SPDX-License-Identifier: LGPL-3.0-only
+-- Verify the packaged mod's actual building, item and wreck prototypes.
+do
+  local name = "jatz-storage-depot"
+  local depot = data.raw["logistic-container"][name]
+  local provider = data.raw["logistic-container"]["jatz-provider-depot"]
+  local wreck = data.raw.corpse[depot.corpse]
+  local yellow = depot.picture.north.layers[3].tint
+  assert(yellow[1] >= yellow[2] and yellow[2] >= 0.75 and yellow[3] < 0.25, "Storage paint should be yellow")
+  local function same_paint(tint)
+    return tint[1] == yellow[1] and tint[2] == yellow[2] and tint[3] == yellow[3]
+  end
+  for _, direction in ipairs({ "north", "east", "south", "west" }) do
+    local paint, shared = depot.picture[direction].layers[3], provider.picture[direction].layers[3]
+    assert(paint.filename == shared.filename and paint.x == shared.x, "Storage should share Provider geometry")
+    assert(same_paint(paint.tint), "Storage paint should match in every direction")
+  end
+  assert(same_paint(wreck.animation.layers[3].tint), "Storage wreck should match its depot")
+  assert(
+    depot.icon:match("/storage%-depot%.png$") and data.raw.item[name].icon == depot.icon and wreck.icon == depot.icon,
+    "Storage depot, item and wreck should use the Storage icon"
+  )
+end
+
 -- A sticker like fire, hitting every 10 ticks, mild enough not to upset the deliveries: the check
 -- mod sticks it to a freighter on its way to load, and loading must leave it, and the freighter it
 -- is stuck to, as they were (scripts/logistics.lua, repaint).

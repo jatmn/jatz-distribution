@@ -90,6 +90,26 @@
     "icon_size": 64,
     "mipmaps": 4
   },
+  "storage-depot.png": {
+    "source": "assets/depots/storage-paint.json",
+    "source_frame": [
+      1024,
+      0,
+      1536,
+      512
+    ],
+    "source_sha256": "b69c31183f7e9a70b456e50e428281714df0aa595ffce1c5cc4ed8b5684af49a",
+    "sha256": "19d11fe3d3deaa7b1b7d1b4874f6e9e1fe25070ac3e7b501b402ac9f3752a856",
+    "icon_size": 64,
+    "mipmaps": 4,
+    "source_dependencies": {
+      "assets/depots/provider/3/asset.json": "af483687169e59557e1e048377e9fc7b23f240e4fccecb8c09b520249f857bbf",
+      "assets/depots/provider/3/sheets/base.png": "c42e6819e26184307b96e4cb6b8ec690e0f0e178589f8194e29e79ace78cfa05",
+      "assets/depots/provider/3/sheets/mask-cab.png": "f2d07cdd5d0190fb5c0ff74f164c943455a0822d98d3faef9111a2c8a1438966",
+      "assets/depots/provider/3/sheets/mask-trim.png": "db0edf483d8977c028db3dfeae5baf0f48dc7539c3616380ad136ffdb7716669",
+      "assets/depots/provider/3/sheets/mask-cargo.png": "f6d8cb7059091d5d284eb8a05abde49f79963c870c409bb7bb4ad50e9b945a85"
+    }
+  },
   "road-monitor.png": {
     "source": "assets/depots/road-monitor/1/sheets/preview.png",
     "source_frame": [

@@ -2,7 +2,7 @@
 
 ![All seven depots in four rotations](previews/all-depots-3.png)
 
-Seven 3×3 depot buildings: Provider, Request, Buffer, Fuel, Liquid Provider, Liquid Request and Liquid Buffer. Each one is rendered from an editable Blender model in four directions (north, east, south, west), with three tintable paint layers and a separate ground shadow. The four fluid designs use a shared pipe connector that lines up with vanilla Factorio pipes.
+Seven 3×3 depot models: Provider, Request, Buffer, Fuel, Liquid Provider, Liquid Request and Liquid Buffer. Each one is rendered from an editable Blender model in four directions (north, east, south, west), with three tintable paint layers and a separate ground shadow. Storage uses the Provider model's layers with yellow identification paint from `storage-paint.json`. The four fluid designs use a shared pipe connector that lines up with vanilla Factorio pipes.
 
 ## Files
 
@@ -13,7 +13,7 @@ Seven 3×3 depot buildings: Provider, Request, Buffer, Fuel, Liquid Provider, Li
 | `<role>/3/sheets/` | **Game sprites.** 2048×512 atlases (north, east, south, west) for `base`, three paint masks, `shadow` and a default-color `preview` |
 | `<role>/3/masters/hero-default-palette.png` | 2048px presentation render |
 | `loading-zone/loading-zone.png` | The 1×1 loading zone ground marking (64 px, drawn at scale 0.5). It's drawn by `tools/make_loading_zone.py`, which is its source; `loading-zone.json` records both hashes |
-| `icons/<role>-depot.png` | In-game icons: each depot facing south, taken from the south frame of its `sheets/preview.png` by `tools/make_icons.py`. 64 px with three custom mipmaps (120 × 64); `icons/icons.json` records their sources |
+| `icons/<role>-depot.png` | In-game icons: each depot facing south. `tools/make_icons.py` uses the south preview frame or composites the Provider layers with Storage paint. 64 px with three custom mipmaps (120 × 64); `icons/icons.json` records their sources |
 | `technology/liquid-provider-depot.png` | Technology icon (Liquid freight research): the liquid provider depot's south frame at 256 px, no mipmaps, made by `tools/make_icons.py`; `technology/icons.json` records its source |
 | `technology/road-monitor.png` | Technology icon (Road network monitor research): the road network monitor's north frame, as its item icon shows it, at 256 px, no mipmaps, made by `tools/make_icons.py` |
 | `technology/road-tunnel.png` | Technology icon (Road tunnels research): the road tunnel's south frame, as its item icon shows it, at 256 px, no mipmaps, made by `tools/make_icons.py` |
@@ -41,7 +41,7 @@ The packaging pipeline is shared with the freighter, so the files keep the freig
 
 | File | Palette field | Painted parts |
 | --- | --- | --- |
-| `mask-cab` | `role` | Identification belts and roof panels (red, blue, green or amber by default) |
+| `mask-cab` | `role` | Identification belts and roof panels (red, blue, green, yellow or amber by default) |
 | `mask-trim` | `clamps` | Retention clasps and brackets |
 | `mask-cargo` | `housing` | Cargo walls and tank shells |
 
@@ -50,7 +50,7 @@ Masks are neutral grayscale with alpha, so any tint color works. Bare metal, cop
 ## Using it in Factorio
 
 **In Jat'z Distribution**, every depot placed unrotated has its loading zone to the south (`prototypes/orientation.lua`):
-- Provider, Request, Buffer and Fuel load through an opening at their front, so the mod shows their `south` artwork by default and turns their pipe ports with it. The Fuel depot's port is then on the east.
+- Provider, Request, Buffer, Storage and Fuel load through an opening at their front, so the mod shows their `south` artwork by default and turns their pipe ports with it. The Fuel depot's port is then on the east.
 - The liquid depots keep their pipes to the north and load from the opposite, south side.
 - The loading zone marking is the depot's `integration_patch`, drawn on the `ground-patch-higher2` render layer one tile beyond the footprint. It rotates with the depot, shows on ghosts and disappears with it.
 
@@ -162,11 +162,11 @@ Afterwards, test in game; see [docs/testing.md](../../docs/testing.md).
 
 ## Remnants
 
-What a destroyed depot or freighter leaves: a wreck of the building or vehicle itself, as the game's own machines leave theirs (base Factorio's destroyed assembling machine, chemical plant and storage tank were the reference, looked at, never copied). Five wrecks serve the seven depots, plus one for the freighter, which lives with the freighter's art so each art area holds its own wrecks:
+What a destroyed depot or freighter leaves: a wreck of the building or vehicle itself, as the game's own machines leave theirs (base Factorio's destroyed assembling machine, chemical plant and storage tank were the reference, looked at, never copied). Five wrecks serve the eight depots, plus one for the freighter, which lives with the freighter's art so each art area holds its own wrecks:
 
 | `remnants/<name>/` | Wrecked from | Left by |
 | --- | --- | --- |
-| `cargo` | `source/provider-3.blend` | Provider and Request depots |
+| `cargo` | `source/provider-3.blend` | Provider, Request and Storage depots |
 | `buffer` | `source/buffer-3.blend` | Buffer depot |
 | `fuel` | `source/fuel-3.blend` | Fuel depot |
 | `liquid` | `source/liquid-provider-3.blend` | Liquid Provider and Liquid Request depots |

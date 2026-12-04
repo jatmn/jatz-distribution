@@ -4,7 +4,7 @@
 -- the depots' and the freighter's own models by assets/depots/tools/build_remnants.py; the
 -- freighter's is in assets/quinityn-freighter/remnants/).
 --
--- Five wrecks serve the eight depots: the Provider and Request depots share the cargo depot's,
+-- Five wrecks serve the eight depots: Provider, Request and Storage share the cargo depot's,
 -- the Liquid Provider and Liquid Request depots the liquid depot's. Each depot still gets its own
 -- corpse, drawing the shared wreck in its own paint, so a red Provider leaves a red wreck and a
 -- blue Request a blue one, as the game's remnants keep a vehicle's or turret's colour.
@@ -21,7 +21,7 @@ local remnants = {}
 local WRECKS = {
   { "provider", "cargo" },
   { "request", "cargo" },
-  { "storage", "cargo", "provider" },
+  { "storage", "cargo" },
   { "buffer", "buffer" },
   { "liquid-provider", "liquid" },
   { "liquid-request", "liquid" },
@@ -95,7 +95,7 @@ for _, entry in ipairs(WRECKS) do
   local definition = definitions[role][3]
   prototypes[#prototypes + 1] = corpse(
     remnants.depot(role),
-    string.format(constants.depot_icon, entry[3] or role),
+    string.format(constants.depot_icon, role),
     definition.size,
     "storage-remnants",
     animation(string.format(constants.depot_remnant_sheets, wreck), 4, definition.scale, definition.palette, true)

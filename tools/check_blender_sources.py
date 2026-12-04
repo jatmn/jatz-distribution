@@ -195,6 +195,8 @@ def required_icons(root, area):
         return {'quinityn-freighter.png'}
     depots = root / 'assets/depots'
     icons = {f'{load(path)["role"]}-depot.png' for path in depots.glob('*/3/asset.json')}
+    if (depots / 'storage-paint.json').is_file():
+        icons.add('storage-depot.png')
     return icons | {f'{load(depots / small)["role"]}.png' for small in SMALL if (depots / small).is_file()}
 
 
@@ -283,6 +285,10 @@ def check_icons(root, area, errors):
             errors.append(f'{shown}: {problem}; {remake}')
         if not source.is_file() or sha256(source) != record['source_sha256']:
             errors.append(f'{shown}: made from an older {record["source"]}; {remake}')
+        for dependency, digest in record.get('source_dependencies', {}).items():
+            path = root / dependency
+            if not path.is_file() or sha256(path) != digest:
+                errors.append(f'{shown}: made from an older {dependency}; {remake}')
         if sha256(icon) != record['sha256']:
             errors.append(f'{shown}: does not match {record_path.name}; {remake}')
     for icon in sorted(folder.glob('*.png')):
