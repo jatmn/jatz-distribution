@@ -2447,6 +2447,23 @@ do -- The priority slider: provider depots get a panel with it and their circuit
   check("the field keeps what is being typed", amount.text == "1000000")
   fire("on_gui_confirmed", { player_index = 11, element = amount })
   check("and shows 48 stacks once confirmed", amount.text == "4800")
+  amount.text = "0000"
+  fire("on_gui_text_changed", { player_index = 11, element = amount, text = amount.text })
+  fire("on_gui_confirmed", { player_index = 11, element = amount })
+  check(
+    "confirming a quantity of several zeros displays one",
+    logistics.get_request(request).count == 0 and amount.text == "0"
+  )
+  amount.text = "0042"
+  fire("on_gui_text_changed", { player_index = 11, element = amount, text = amount.text })
+  nth[30]()
+  check("leading zeros stay while typing", amount.text == "0042")
+  game.tick = game.tick + 120
+  nth[30]()
+  check(
+    "after typing stops the quantity has no leading zeros",
+    logistics.get_request(request).count == 42 and amount.text == "42"
+  )
   amount.text = ""
   fire("on_gui_text_changed", { player_index = 11, element = amount, text = amount.text })
   game.tick = game.tick + 120

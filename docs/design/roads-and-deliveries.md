@@ -125,7 +125,7 @@ Factorio records a removal from the entity alone, so undo would bring back a bar
 - `scripts/request-gui.lua`: a relative GUI on `container_gui` or `pipe_gui` (2.1 removed `storage_tank_gui`).
 - `FluidPrototypeFilter` has no `is-parameter`; parameter fluids are left out by their `parameters` subgroup.
 - A pipe window doesn't show the character inventory, so a liquid depot's panel adds the player's main inventory.
-- The amount field isn't rewritten while typing (the next key would add to it).
+- The amount field keeps the text while the player types. On Enter or after typing stops, it removes leading zeros and shows any capacity limit. An empty field stays empty when it asks for zero.
 - Every `logistics.status` needs an entry in `request_gui.lights` (`tests/lua/control-events.lua` checks).
 
 ## Debugging and tests

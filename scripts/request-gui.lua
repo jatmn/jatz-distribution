@@ -259,7 +259,8 @@ local function show_request_count(field, entity, now)
   if not request or (not now and typed_at and game.tick - typed_at < TYPING_TICKS) then
     return
   end
-  if (tonumber(field.text) or 0) ~= request.count then
+  local text = field.text
+  if (tonumber(text) or 0) ~= request.count or text:find("^0%d") then
     field.text = tostring(request.count)
   end
   field.tags = {}

@@ -1,0 +1,2 @@
+  Bugfixes:
+    - Request and buffer depot amounts drop leading zeros on Enter or after typing stops.

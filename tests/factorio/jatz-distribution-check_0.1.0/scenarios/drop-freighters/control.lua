@@ -5,7 +5,27 @@
 local gui = require("__jatz-distribution__/scripts/request-gui")
 local logistics = require("__jatz-distribution__/scripts/logistics")
 local FREIGHTER = logistics.freighter
+gui.register()
 script.on_event(defines.events.on_player_cursor_stack_changed, gui.on_player_cursor_stack_changed)
+
+-- GUI input events cannot be raised by script. Exercise their registered handlers on the real
+-- depot panel, including Factorio's numeric textfield.
+local function check_quantity(player, depot)
+  assert(logistics.set_request(depot, "iron-plate", 10))
+  script.get_event_handler(defines.events.on_gui_opened)({ player_index = player.index, entity = depot })
+  local frame = player.gui.relative.jatz_request_frame
+  local amount = frame.children[1].request_row.jatz_request_count
+  amount.text = "0000"
+  local changed = { player_index = player.index, element = amount, text = amount.text }
+  script.get_event_handler(defines.events.on_gui_text_changed)(changed)
+  assert(amount.text == "0000" and logistics.get_request(depot).count == 0, "editing did not keep the typed amount")
+  script.get_event_handler(defines.events.on_gui_confirmed)({ player_index = player.index, element = amount })
+  assert(amount.text == "0", "confirming the amount did not remove leading zeros")
+  script.get_event_handler(defines.events.on_gui_closed)({ player_index = player.index, entity = depot })
+  frame.destroy()
+  assert(logistics.set_request(depot, nil))
+end
+
 script.on_event(defines.events.on_tick, function(event)
   local player = game.get_player(1)
   if not player then
@@ -31,6 +51,7 @@ script.on_event(defines.events.on_tick, function(event)
         force = player.force,
       })
       logistics.add(target)
+      check_quantity(player, target)
       assert(logistics.match_freighters(target, 2) == 2)
       drop(target, FREIGHTER)
       assert(logistics.freighter_counts(target) == 1, "Z drop did not reach " .. role .. " slot")
