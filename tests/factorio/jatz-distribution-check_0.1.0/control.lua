@@ -600,7 +600,7 @@ local function setup_storage_delivery()
 end
 
 local function setup_storage_charged()
-  local area = game.create_surface("jatz-storage-charged", { width = 48, height = 80 })
+  local area = game.create_surface("jatz-storage-charged", { width = 48, height = 96 })
   area.request_to_generate_chunks({ 0, 0 }, 2)
   area.force_generate_chunk_requests()
   for _, object in pairs(area.find_entities()) do
@@ -611,6 +611,15 @@ local function setup_storage_charged()
     { key = "limited_ammo", item = "firearm-magazine", field = "ammo", stock = 100, charge = 1, split = true },
     { key = "full_stack", item = "repair-pack", field = "durability", stock = 100, charge = 30 },
     { key = "packed", item = "repair-pack", field = "durability", stock = 99, charge = 150 },
+    {
+      key = "largest",
+      item = "repair-pack",
+      field = "durability",
+      stock = 98,
+      charge = 25,
+      extra = { 83, 100 },
+      offers = { { 4, 175 }, { 16, 125 } },
+    },
   }
   for index, row in ipairs(rows) do
     local y = -25 + (index - 1) * 15
@@ -621,18 +630,52 @@ local function setup_storage_charged()
     lay_road(area, -10, y + 2, 7, y + 2)
     assert(row.chest[1].set_stack({ name = row.item, count = row.stock }))
     row.chest[1][row.field] = row.charge
-    row.chest.set_bar(row.split and 3 or 2)
+    row.chest.set_bar((row.split or row.extra) and 3 or 2)
     if row.split then
       -- The other occupied slot defeats the full-inventory shortcut and forces a limited pickup.
       assert(row.chest[2].set_stack({ name = "iron-plate", count = 1 }))
     end
-    for slot = 1, row.key == "packed" and 3 or 1 do
-      assert(source[slot].set_stack({ name = row.item, count = row.split and 2 or 1 }))
-      source[slot][row.field] = row.charge
+    if row.extra then
+      assert(row.chest[2].set_stack({ name = row.item, count = row.extra[1] }))
+      row.chest[2][row.field] = row.extra[2]
+    end
+    local offers = row.offers or { { row.split and 2 or 1, row.charge } }
+    if row.key == "packed" then
+      offers = { { 1, row.charge }, { 1, row.charge }, { 1, row.charge } }
+    end
+    for slot, offer in ipairs(offers) do
+      assert(source[slot].set_stack({ name = row.item, count = offer[1] }))
+      source[slot][row.field] = offer[2]
     end
     assert(remote.call("jatz-distribution", "set_trash_unrequested", row.source, true))
   end
   storage.storage_charged = rows
+end
+
+local function setup_storage_promises()
+  local area = game.create_surface("jatz-storage-promises", { width = 160, height = 48 })
+  area.request_to_generate_chunks({ 0, 0 }, 3)
+  area.force_generate_chunk_requests()
+  for _, object in pairs(area.find_entities()) do
+    object.destroy()
+  end
+  local source = depot(area, "request", -34.5, 0.5, 0)
+  local near = depot(area, "storage", -25.5, 0.5, 0)
+  local far = depot(area, "storage", 15.5, 0.5, 1)
+  lay_road(area, -35, 2, 15, 2)
+  local function stock(entity, index, amount, durability)
+    local chest = entity.get_inventory(defines.inventory.chest)
+    assert(chest[index].set_stack({ name = "repair-pack", count = amount }))
+    chest[index].durability = durability
+    return chest
+  end
+  stock(source, 1, 1, 100)
+  stock(source, 2, 2, 100)
+  stock(near, 1, 97, 300).set_bar(2)
+  local far_chest = stock(far, 1, 100, 150)
+  far_chest.set_bar(2)
+  assert(remote.call("jatz-distribution", "set_trash_unrequested", source, true))
+  storage.storage_promises = { source = source, near = near, far = far, far_chest = far_chest }
 end
 
 local function check_trash_unrequested(surface)
@@ -2442,17 +2485,36 @@ local function check_milestones(result)
 end
 
 local function watch_storage_delivery(result)
+  local promises = storage.storage_promises
+  local far_parked, far_out = remote.call("jatz-distribution", "freighter_counts", promises.far)
+  if not promises.started and far_out == 1 then
+    -- The farther freighter reserves one pack first. The nearer one can reach the source first.
+    assert(remote.call("jatz-distribution", "add_freighters", promises.near, 1) == 1)
+    promises.started = true
+  end
+  if not result.storage_promises and count(promises.near, "repair-pack") > 97 then
+    result.storage_promises = { left = count(promises.source, "repair-pack"), far_out = far_out }
+    -- The pack left after the split can have full durability. Give it an empty slot at the far depot.
+    promises.far_chest.set_bar(3)
+  end
+  if result.storage_promises and far_parked == 1 then
+    result.storage_promises.delivered = count(promises.far, "repair-pack") - 100
+  end
   result.storage_charged = result.storage_charged or {}
   for _, row in ipairs(storage.storage_charged) do
     local stack = row.chest[1]
     -- Wait for the freighter to be available again, including a return trip if any cargo overflowed.
     if
       not result.storage_charged[row.key]
-      and (stack.count ~= row.stock or stack[row.field] ~= row.charge)
+      and (stack.count ~= row.stock or stack[row.field] ~= row.charge or (row.key == "largest" and count(
+        row.source,
+        row.item
+      ) < 20))
       and remote.call("jatz-distribution", "freighter_counts", row.collector) == 1
     then
-      result.storage_charged[row.key] =
-        { count = stack.count, charge = stack[row.field], left = count(row.source, row.item) }
+      local left = count(row.source, row.item)
+      result.storage_charged[row.key] = row.key == "largest" and { left = left }
+        or { count = stack.count, charge = stack[row.field], left = left }
     end
   end
   local fit = storage.storage_stack_fit
@@ -2896,6 +2958,8 @@ local function deliveries_finished(surface, tick, result)
   local done = upward
     and result.storage_delivery ~= nil
     and result.storage_stack_fit ~= nil
+    and result.storage_promises ~= nil
+    and result.storage_promises.delivered ~= nil
     and count(deliveries.connected) >= 30
     and status(deliveries.connected) ~= "delivering"
     and count(deliveries.sticky.request, "iron-plate") == 10
@@ -3423,6 +3487,7 @@ script.on_init(function()
   setup_deliveries(surface, result)
   setup_storage_delivery()
   setup_storage_charged()
+  setup_storage_promises()
   setup_mining(surface)
   setup_robot_access(result)
   check_milestones(result)
