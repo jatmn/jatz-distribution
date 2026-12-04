@@ -463,8 +463,9 @@ function network_gui.open(player)
   })
   controls.style.horizontally_stretchable = true
   controls.style.width = CONTENT_WIDTH
-  controls.style.horizontal_spacing = 6
-  controls.add({ type = "drop-down", name = SURFACE }).style.width = 180
+  local surface_drop = controls.add({ type = "drop-down", name = SURFACE })
+  surface_drop.style.width = 180
+  surface_drop.style.right_margin = 6
   local filter_drop = controls.add({
     type = "drop-down",
     name = FILTER,
@@ -476,6 +477,7 @@ function network_gui.open(player)
     selected_index = 1,
   })
   filter_drop.style.horizontally_stretchable = true
+  filter_drop.style.right_margin = 6
   for _, kind in ipairs({ "item", "fluid" }) do
     local chooser = controls.add({
       type = "choose-elem-button",
@@ -503,11 +505,11 @@ function network_gui.open(player)
     direction = "horizontal",
   })
   freighters.style.padding = { 3, 8 }
-  freighters.style.horizontal_spacing = 6
   freighters.style.vertical_align = "center"
   local fleet = freighters.add({ type = "flow", name = "fleet", direction = "horizontal" })
   fleet.style.vertical_align = "center"
   fleet.style.horizontal_spacing = 5
+  fleet.style.right_margin = 6
   fleet.add({
     type = "sprite",
     name = "freighter_icon",
@@ -522,6 +524,7 @@ function network_gui.open(player)
   total_label.style.font_color = { 1, 0.9, 0.75 }
   local sep = freighters.add({ type = "label", caption = "·" })
   sep.style.font_color = { 0.6, 0.6, 0.6 }
+  sep.style.right_margin = 6
   local active = freighters.add({ type = "flow", name = "on_road", direction = "horizontal" })
   active.style.vertical_align = "center"
   active.style.horizontal_spacing = 4
@@ -563,16 +566,16 @@ function network_gui.open(player)
         tooltip = prototype.localised_name,
       })
       summary.style.padding = { 3, 6 }
-      summary.style.horizontal_spacing = 4
       summary.style.vertical_align = "center"
-      summary.add({
+      local chip_icon = summary.add({
         type = "sprite",
         name = "icon",
         resize_to_sprite = false,
         sprite = "entity/" .. name,
         tooltip = prototype.localised_name,
-      }).style.size =
-        CHIP_ICON_SIZE
+      })
+      chip_icon.style.size = CHIP_ICON_SIZE
+      chip_icon.style.right_margin = 4
       local count = summary.add({ type = "label", name = "count", caption = "…", tooltip = prototype.localised_name })
       count.style.font = "default-semibold"
     end
@@ -677,18 +680,19 @@ function network_gui.open(player)
   })
   paging.style.horizontally_stretchable = true
   paging.style.width = CONTENT_WIDTH
-  paging.style.horizontal_spacing = 8
   paging.style.vertical_align = "center"
-  paging.add({
+  local prev_button = paging.add({
     type = "sprite-button",
     name = PREVIOUS,
     style = "tool_button",
     sprite = "utility/backward_arrow",
     tooltip = { "jatz-network.previous" },
     enabled = false,
-  }).style.size =
-    24
-  paging.add({ type = "label", name = "page_label", caption = { "jatz-network.page", 1, 1 } })
+  })
+  prev_button.style.size = 24
+  prev_button.style.right_margin = 8
+  local page_label = paging.add({ type = "label", name = "page_label", caption = { "jatz-network.page", 1, 1 } })
+  page_label.style.right_margin = 8
   paging.add({
     type = "sprite-button",
     name = NEXT,

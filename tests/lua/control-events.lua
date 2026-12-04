@@ -1145,10 +1145,21 @@ local function element(spec, parent)
     self[key] = value
   end
   -- As in game, an element's style reads back as a style (here, a table), even when it was added
-  -- with a style's name.
+  -- with a style's name. Enforce Factorio 2.1 LuaStyle type restrictions on spacing properties.
   if type(self.style) ~= "table" then
     self.style = { name = self.style }
   end
+  setmetatable(self.style, {
+    __newindex = function(tbl, key, value)
+      if key == "horizontal_spacing" and self.type ~= "table" and self.type ~= "flow" then
+        error("Expected Table or Flow or HorizontalFlow style type but was " .. tostring(self.type), 2)
+      end
+      if key == "vertical_spacing" and self.type ~= "table" and self.type ~= "flow" and self.type ~= "tabbed-pane" then
+        error("Expected Table or Flow or VerticalFlow or TabbedPane style type but was " .. tostring(self.type), 2)
+      end
+      rawset(tbl, key, value)
+    end,
+  })
   if self.type == "table" then
     -- Factorio 2.1.25: column_alignments is a mutable LuaCustomTable, not a style assignment.
     self.style.column_alignments = {}
