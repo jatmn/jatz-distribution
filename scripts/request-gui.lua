@@ -74,6 +74,7 @@ local CIRCUIT_MODE = "jatz_circuit_mode_"
 local COMPARATORS = depot_circuit.comparators
 -- The depots with a request, freighters and status: request and buffer depots, item and liquid.
 local REQUESTING = logistics.requesting
+local FLEET = logistics.fleet
 -- Liquid depots: storage tanks, whose window is a storage tank window, requesting fluids.
 local LIQUID = logistics.liquid
 -- Every depot's role (provider, request, buffer or fuel): all have this panel, provider depots
@@ -97,7 +98,13 @@ local function frame_of(player)
 end
 
 local function status_caption(entity)
-  return { "jatz-request-status." .. (logistics.get_status(entity) or "none") }
+  local status = logistics.get_status(entity) or "none"
+  if
+    ROLES[entity.name] == "storage" and (status == "searching" or status == "delivering" or status == "unreachable")
+  then
+    status = "storage-" .. status
+  end
+  return { "jatz-request-status." .. status }
 end
 
 -- The status light beside the request: the game's own status indicators, answering "can I get
@@ -128,6 +135,7 @@ local LIGHTS = {
   ["minimum-load"] = "utility/status_yellow",
   ["least-fluid"] = "utility/status_yellow",
   ["no-provider"] = "utility/status_not_working",
+  ["no-trash"] = "utility/status_inactive",
   ["no-fuel-depot"] = "utility/status_not_working",
   none = "utility/status_inactive",
 }
@@ -603,6 +611,28 @@ local function show_quality(graded, request)
   end
 end
 
+local function add_freighter_slot(inner, entity)
+  local freighters = inner.add({ type = "flow", name = "freighter_row", direction = "horizontal" })
+  freighters.style.vertical_align = "center"
+  freighters.add({
+    type = "sprite-button",
+    name = SLOT,
+    style = "inventory_slot",
+    sprite = "item/" .. logistics.freighter,
+    tooltip = { "jatz-gui.freighter-slot-tooltip" },
+    -- The freighter's own tooltip, and hover events so pipette works over the slot.
+    elem_tooltip = { type = "item", name = logistics.freighter },
+    raise_hover_events = true,
+  })
+  freighters.add({ type = "label", name = SLOT_LABEL })
+  show_freighters(inner, entity)
+  inner.add({ type = "label", name = "freighter_fuel" })
+  show_freighter_fuel(inner, entity)
+  if ROLES[entity.name] == "storage" then
+    show_status(freighters.add({ type = "sprite", name = STATUS, style = "status_image" }), entity)
+  end
+end
+
 local function open(player, entity)
   local old = frame_of(player)
   if old then
@@ -643,6 +673,9 @@ local function open(player, entity)
     )
   end
   if not REQUESTING[entity.name] then
+    if FLEET[entity.name] then
+      add_freighter_slot(inner, entity)
+    end
     add_circuit(inner, entity)
     return
   end
@@ -744,22 +777,7 @@ local function open(player, entity)
       tooltip = { "jatz-gui.trash-unrequested-tooltip" },
     })
   end
-  local freighters = inner.add({ type = "flow", name = "freighter_row", direction = "horizontal" })
-  freighters.style.vertical_align = "center"
-  freighters.add({
-    type = "sprite-button",
-    name = SLOT,
-    style = "inventory_slot",
-    sprite = "item/" .. logistics.freighter,
-    tooltip = { "jatz-gui.freighter-slot-tooltip" },
-    -- The freighter's own tooltip, and hover events so pipette works over the slot.
-    elem_tooltip = { type = "item", name = logistics.freighter },
-    raise_hover_events = true,
-  })
-  freighters.add({ type = "label", name = SLOT_LABEL })
-  show_freighters(inner, entity)
-  inner.add({ type = "label", name = "freighter_fuel" })
-  show_freighter_fuel(inner, entity)
+  add_freighter_slot(inner, entity)
   add_circuit(inner, entity)
 end
 
@@ -810,7 +828,7 @@ local function on_gui_opened(event)
   local entity = event.entity
   if entity and entity.valid and (ROLES[entity.name] == "provider" or ROLES[entity.name] == "fuel") then
     open(game.get_player(event.player_index), entity)
-  elseif entity and entity.valid and REQUESTING[entity.name] then
+  elseif entity and entity.valid and FLEET[entity.name] then
     local player = game.get_player(event.player_index)
     -- Before the player can put any freighters in by hand: note what the depot's freighter
     -- requests are for, so a request Factorio drops when partly filled is asked again.
@@ -1221,10 +1239,15 @@ local function refresh()
         open(player, entity)
         inner = frame_of(player).children[1]
       end
-      if requesting then
-        show_status(inner.request_row[STATUS], entity)
+      if FLEET[entity.name] then
         show_freighters(inner, entity)
         show_freighter_fuel(inner, entity)
+      end
+      if ROLES[entity.name] == "storage" then
+        show_status(inner.freighter_row[STATUS], entity)
+      end
+      if requesting then
+        show_status(inner.request_row[STATUS], entity)
         inner[FULL_LOADS].state = logistics.get_full_loads(entity)
         show_minimum_load(inner, entity)
         -- With no request (the item was cleared), the row is as the player left it for the next item.

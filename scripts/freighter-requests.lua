@@ -471,7 +471,8 @@ function requests.trim_freighter_requests(entity)
   -- Several proxies can target it, and `item_request_proxy` names only the first found (another
   -- item's, say), so it only says whether to look: every one targeting the depot is looked at, and
   -- their freighters are added up before any becomes the target.
-  if not depot.fluid and entity.item_request_proxy then
+  -- A storage depot uses its main inventory for cargo, including plans to insert freighter items.
+  if not depot.fluid and depot.role ~= "storage" and entity.item_request_proxy then
     local x, y = entity.position.x, entity.position.y
     local moved = 0
     for _, proxy in

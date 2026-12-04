@@ -171,7 +171,7 @@ script.on_event(defines.events.on_entity_cloned, function(event)
 end, clone_filters)
 -- Request and buffer depots: the depots that hold freighters.
 local requesting_filters = {}
-for name in pairs(logistics.requesting) do
+for name in pairs(logistics.fleet) do
   requesting_filters[#requesting_filters + 1] = { filter = "name", name = name }
 end
 -- A request depot mined by a player, robot or platform hands its freighters (in its slot and out

@@ -380,6 +380,28 @@ local function new_inventory(size)
   function inv.is_empty()
     return inv.get_item_count() == 0
   end
+  function inv.is_full()
+    for index = 1, #inv do
+      local stack = inv[index]
+      if not stack.valid_for_read or stack.count < STACK_SIZE[stack.name] then
+        return false
+      end
+    end
+    return true
+  end
+  -- The benchmark map uses unfiltered inventories without bars.
+  function inv.supports_bar()
+    return false
+  end
+  function inv.count_empty_stacks()
+    local count = 0
+    for index = 1, #inv do
+      if not inv[index].valid_for_read then
+        count = count + 1
+      end
+    end
+    return count
+  end
   -- An ItemFilter of any quality (every item here is normal quality).
   function inv.get_item_count_filtered(filter)
     assert(type(filter) == "table" and filter.name and not filter.quality, "emulator: an item filter of any quality")

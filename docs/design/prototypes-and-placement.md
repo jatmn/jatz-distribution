@@ -16,6 +16,8 @@ Placed unrotated, every depot loads from the south, one tile beyond its 3x3 foot
 
 Some decoratives draw on `floor` or `object`, above any ground layer, so `scripts/loading-zone.lua` clears decoratives from the loading zone whenever a depot is built by any means or turned, and on `on_init` and `on_configuration_changed`.
 
+The Storage depot uses the Provider depot's geometry, sprites and icon. Select it by its Storage depot name.
+
 ## Depot road
 
 Every depot lays `jatz-depot-road` under its loading zone (`scripts/depot-road.lua`), so road a tile away connects. This hidden copy of `jatz-road` mines to nothing, so it can't be farmed; being its own tile marks it as the depot's. Laying and lifting it counts as road laid and removed ([roads and deliveries](roads-and-deliveries.md), [road tunnels](road-tunnels.md)).

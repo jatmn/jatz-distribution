@@ -1,6 +1,6 @@
 # Logistic robots and replacing depots
 
-Item provider and buffer depots are logistic containers that robots may use, but only while the depot lets them. Item request and buffer depots replace each other in place, as Factorio's chests do. Both create a new entity with a new unit number, so both rely on `logistics.replaced` (with `depot_road.replaced` and `road_monitor.replaced`) to move what the old unit number kept. Replacement by the same depot at another quality: [quality](quality.md).
+Item provider, buffer and storage depots are logistic containers that robots may use, but only while the depot lets them. Item request and buffer depots replace each other in place, as Factorio's chests do. Both create a new entity with a new unit number, so both rely on `logistics.replaced` (with `depot_road.replaced` and `road_monitor.replaced`) to move what the old unit number kept. Replacement by the same depot at another quality: [quality](quality.md).
 
 ## Code
 
@@ -14,7 +14,7 @@ Item provider and buffer depots are logistic containers that robots may use, but
 
 The owner's request, November 7, 2026; off by default (the owner's choice).
 
-- The setting is the depot's logistic points' `enabled`. A disabled point is out of the network: robots neither take from it nor bring it anything (probed on 2.1.24). A buffer depot has two points; write both.
+- Storage and provider depots are passive providers for robots. The setting is the depot's logistic points' `enabled`. A disabled point is out of the network: robots neither take from it nor bring it anything (probed on 2.1.24). A buffer depot has two points; write both.
 - Engine trap: the game's own logistic container circuit condition writes the same `enabled` at every update while it is on (probed on 2.1.24). So while it is on, the checkbox is greyed out and shows what the condition makes it.
 
 ## Depots from before they were logistic containers

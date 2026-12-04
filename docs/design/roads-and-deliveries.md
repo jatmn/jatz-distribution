@@ -1,13 +1,13 @@
 # Roads and deliveries
 
-Freighters drive only on road: every other tile is off-road for the freighter unit, so the engine's pathfinder keeps them on road and Lua keeps no road bookkeeping for ordinary driving. Request and buffer depots send freighters to the supplier nearest by road that has what they ask for.
+Freighters drive only on road: every other tile is off-road for the freighter unit, so the engine's pathfinder keeps them on road and Lua keeps no road bookkeeping for ordinary driving. Request and buffer depots send freighters to suppliers that have what they ask for. Storage depots send their own freighters to collect unrequested items.
 
 Trip, search, undo and road states: [runtime state](../runtime-state.md). Related: [spreading the work](spreading-the-work.md), [fuel](fuel.md), [road tunnels](road-tunnels.md), [prototypes and placement](prototypes-and-placement.md), [circuit network](circuit-network.md), [depots, robots and replacing](depots-robots-and-replacing.md), [compatibility](compatibility.md), [quality](quality.md), [cargo paint](cargo-paint.md), [player guide](../guide.md).
 
 ## Code
 
 - `prototypes/`: `roads.lua`, `off-road.lua` (from `data-final-fixes.lua`), `freighter-drone.lua`, `truck-chest.lua`.
-- `scripts/`: `logistics.lua`, `routes.lua`, `promises.lua`, `trash.lua`, `cargo.lua`, `trip-state.lua`, `freighter-requests.lua`, `blueprints.lua`, `depot-settings.lua`, `undo.lua`, `impact.lua`, `request-gui.lua`.
+- `scripts/`: `logistics.lua`, `routes.lua`, `promises.lua`, `trash.lua`, `storage-depot.lua`, `cargo.lua`, `trip-state.lua`, `freighter-requests.lua`, `blueprints.lua`, `depot-settings.lua`, `undo.lua`, `impact.lua`, `request-gui.lua`.
 - `control.lua`: every event registration (Factorio keeps one handler per event).
 
 ## Road tiles and collision layers
@@ -26,7 +26,7 @@ Trip, search, undo and road states: [runtime state](../runtime-state.md). Relate
 
 ## Depots and requests
 
-Roles (provider, request, buffer, fuel; item and liquid) are in `logistics.depots`. Request and buffer depots request; buffers also supply; providers send nothing. A supplier must be the same kind (`depot.fluid`), so items and fluids never meet.
+Roles are in `logistics.depots`. Request and buffer depots fetch configured stock. Buffers and storage also supply items, and storage dispatches a collection fleet. Providers send nothing. A supplier must be the same kind (`depot.fluid`), so items and fluids never meet.
 
 - Deliveries read depot sizes (startup settings) from the entity, never a constant.
 - An item request is capped at slots times stack size. A liquid request keeps the amount set (`request.asked`) and asks for it as far as the depot holds (`logistics.fit_request`); a request saved before `asked` gets it when first fitted.
@@ -39,7 +39,7 @@ Roles (provider, request, buffer, fuel; item and liquid) are in `logistics.depot
 `search_providers` looks for the supplier nearest **by road** holding the item unpromised; both loading zones must be road.
 
 - Buffers take providers, and with `jatz-buffer-priority-pull` buffers of strictly lower priority (`logistics.buffer_source`); never equal, never itself.
-- Ranked by kind, then priority. With `from_buffers`, buffers come first. Unset, a buffer is asked only when no provider holding the item unpromised and off cooldown has a road (the owner's choice, November 4, 2026).
+- Ranked by kind, then priority. Storage shares the provider tier and defaults to priority 8 versus 5 for providers and buffers. With `from_buffers`, buffers come first. Unset, a buffer is asked only when no provider holding the item unpromised and off cooldown has a road (the owner's choice, November 4, 2026).
 - Within a rank: straight-line distance, then unit number, so every player's game agrees.
 - One candidate at a time is asked of the pathfinder; the search stops once a rank has a road, or at a candidate farther in a straight line than the best road. No route puts it on a 10 s cooldown for that depot.
 - Each search has a token held by its owner; changes or the 10 s timeout replace it, so stale answers neither set cooldowns nor send freighters ([runtime state](../runtime-state.md)). A busy pathfinder ends a depot's search; a freighter's asks the same question again at its next check, keeping answered candidates: restarting re-asked all of them and kept the pathfinder busy for good.
@@ -60,6 +60,13 @@ Each requesting depot's once-a-second `dispatch` absorbs freighters into the slo
 - Minimum items per load takes precedence over Full loads only on item depots. It uses the same threshold checks and waits if the current need, destination room, freighter capacity, or supplier stock is below the configured amount. A missing value on an existing depot means off.
 - Least fluid: a liquid depot not on full loads still waits for `logistics.least_fluid` (100, the owner's choice, November 8, 2026), or its request if smaller.
 - At the provider a freighter loads what fits whatever the threshold: something beats driving home empty.
+
+## Storage collection
+
+- Only storage fleets search for live trash from other depots. The search reuses the road candidate heap and chooses the nearest reachable source with a usable offer. A trip loads one eligible item and quality.
+- Recheck the offer at dispatch and pickup. Source promises use the ordinary ledger. Destination room reserves slots for the storage depot's outbound and returning freighters. When space is scarce, Factorio probes the actual stack data in a temporary copy of the unreserved space and lets compatible source stacks share a cargo slot. For tools and magazines, remaining durability or ammo room limits which quantities need probing. Split off only the authorised source quantity before packing, then check the packed cargo in unload order. If other stock fills the depot during a trip, return the overflow to its source using the ordinary return state.
+- The main chest is supply. A freighter item collected as trash stays in the chest. The fleet's freighter slot and hidden truck chest are separate.
+- Storage uses normal fleet, priority and robot-access tags. It has no configured item request.
 
 ## The trip
 

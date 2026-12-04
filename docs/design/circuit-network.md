@@ -1,6 +1,6 @@
 # Circuit network
 
-Every depot takes red and green wires. Provider, request and buffer depots also have an enable/disable condition, like a logistic chest's. The road network monitor puts one reading of the depots on its road network on the wires. Player view: [player guide](../guide.md).
+Every depot takes red and green wires. Provider, request, buffer and storage depots also have an enable/disable condition, like a logistic chest's. The road network monitor puts one reading of the depots on its road network on the wires. Player view: [player guide](../guide.md).
 
 ## Code
 
@@ -66,7 +66,7 @@ Freighters promise what they will load at a provider ([roads and deliveries](roa
 
 - `jatz-road-monitor` is a copy of the constant combinator with our own model in the liquid depots' finish (the owner, November 5, 2026). Base graphics can't be recoloured to it (tints only multiply channels), and copies of them may not be committed. Art: [assets/depots/README.md](../../assets/depots/README.md).
 - No fast replaceable group and no `next_upgrade`, so it is never swapped for a constant combinator. It collides with road, so it is built beside it. Research: [research and recipes](research-and-recipes.md).
-- It outputs one reading (the owner's request, November 5, 2026): `supply` (default), `providers`, `requests` or `needs`.
+- It outputs one reading (the owner's request, November 5, 2026): `supply` (default), `providers`, `requests` or `needs`. Storage inventory counts with providers in both stock readings.
 - Only enabled depots of its own force count, checked at each read. Freighters on the road are not counted.
 - A depot is on its network when its loading zone tile is on the monitor's road; that is found again only for surfaces marked changed.
 - It owns its whole output. Copy and Paste settings from a constant combinator, or a blueprint, brings that combinator's on/off switch and sections with it (probed on 2.1.24), so it resets them before writing its filters.

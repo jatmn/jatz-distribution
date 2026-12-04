@@ -17,7 +17,7 @@ local CONTENT_WIDTH, ROW_WIDTH, SLOT_SIZE, ROLE_WIDTH, NEED_WIDTH = 760, 744, 48
 -- right-aligned column so values line up from row to row whatever their width.
 local RESOURCE_SIZE, HEADER_DEPOT_SIZE, STOCK_WIDTH, COUNT_WIDTH, GAP = 40, 32, 104, 64, 8
 -- Bumped whenever the window's element tree changes, so a window saved by an older build rebuilds.
-local LAYOUT = 8
+local LAYOUT = 9
 network_gui.shortcut = SHORTCUT
 -- The depots in the crafting menu's order; any other (Mining Drones' mining depot) after them.
 local KINDS = {
@@ -28,6 +28,7 @@ local KINDS = {
   "jatz-liquid-request-depot",
   "jatz-liquid-buffer-depot",
   "jatz-fuel-depot",
+  "jatz-storage-depot",
 }
 do
   local listed, others = {}, {}
@@ -56,14 +57,15 @@ end
 -- Read each depot once. Stored fluid in parked freighters is held, but cannot be offered to
 -- another depot. Configured requests count even when paused; missing counts active demand only.
 local function count_depot(counts, depot)
-  local entity, role = depot.entity, depot.role
+  local entity = depot.entity
+  local role = depot.role == "storage" and "provider" or depot.role
   local surface = counts.surfaces[entity.surface_index]
   if not surface then
     surface = new_counts()
     counts.surfaces[entity.surface_index] = surface
   end
   local home, out = 0, 0
-  if logistics.requesting[entity.name] then
+  if logistics.fleet[entity.name] then
     home, out = logistics.freighter_counts(entity)
   end
   local resources = {}

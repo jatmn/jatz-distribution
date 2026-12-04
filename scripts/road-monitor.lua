@@ -48,8 +48,8 @@ local QUALITY = "normal"
 local READINGS = { "supply", "providers", "requests", "needs" }
 road_monitor.readings = READINGS
 local ROLES = {
-  supply = { provider = true, buffer = true },
-  providers = { provider = true },
+  supply = { provider = true, buffer = true, storage = true },
+  providers = { provider = true, storage = true },
   requests = { request = true },
   needs = { request = true },
 }

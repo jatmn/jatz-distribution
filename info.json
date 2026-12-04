@@ -17,5 +17,5 @@
     "! Transport_Drones_Continued_Unofficial",
     "! Transport_Drones_Yunli"
   ],
-  "description": "Armored freight trucks that keep your factory supplied by road. Build provider and request depots, lay road between them, and freighters fetch items and fluids from the nearest source by road, refueling themselves at fuel depots. Inspired by Transport Drones, with buffers, priorities, circuit control and blueprints."
+  "description": "Armored freight trucks that keep your factory supplied by road. Freighters haul items and fluids from depots, collect unrequested items in storage depots, and refuel along the way. Inspired by Transport Drones, with buffers, priorities, circuit control and blueprints."
 }

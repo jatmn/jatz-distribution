@@ -275,6 +275,13 @@ local function stack(name, count)
   local self = { name = name, count = count or 0, valid_for_read = (count or 0) > 0, spoil_tick = 0 }
   function self.clear()
     self.name, self.count, self.valid_for_read, self.health, self.spoil_tick = nil, 0, false, nil, 0
+    self.durability, self.ammo = nil, nil
+  end
+  function self.set_stack(from)
+    self.name, self.count, self.valid_for_read = from.name, from.count, true
+    self.health, self.quality, self.spoil_tick = from.health, from.quality, from.spoil_tick
+    self.durability, self.ammo = from.durability, from.ammo
+    return true
   end
   function self.transfer_stack(from, amount)
     amount = math.min(amount or from.count, from.count)
@@ -291,6 +298,7 @@ local function stack(name, count)
     end
     if not self.valid_for_read then
       self.health, self.quality, self.spoil_tick = from.health, from.quality, from.spoil_tick
+      self.durability, self.ammo = from.durability, from.ammo
     elseif self.spoil_tick > 0 then
       self.spoil_tick = math.floor((self.spoil_tick * self.count + from.spoil_tick * moved) / (self.count + moved))
     end
@@ -312,6 +320,27 @@ local function script_inventory(size)
   function self.is_empty()
     return self.get_item_count() == 0
   end
+  function self.is_full()
+    for index = 1, size do
+      local held = self[index]
+      if not held.valid_for_read or held.count < prototypes.item[held.name].stack_size then
+        return false
+      end
+    end
+    return true
+  end
+  function self.supports_bar()
+    return false
+  end
+  function self.count_empty_stacks()
+    local empty = 0
+    for index = 1, size do
+      if not self[index].valid_for_read then
+        empty = empty + 1
+      end
+    end
+    return empty
+  end
   -- Of one item at one quality (an ItemWithQualityID: a name alone is normal, as in the game), or of
   -- all.
   function self.get_item_count(item)
@@ -329,6 +358,36 @@ local function script_inventory(size)
       end
     end
     return total
+  end
+  function self.get_insertable_count(item)
+    local name, grade = id_of(item)
+    local limit = prototypes.item[name].stack_size
+    local total = 0
+    for index = 1, size do
+      local held = self[index]
+      if not held.valid_for_read then
+        total = total + limit
+      elseif held.name == name and grade_of(held) == grade then
+        total = total + limit - held.count
+      end
+    end
+    return total
+  end
+  function self.get_contents()
+    local found, list = {}, {}
+    for index = 1, size do
+      local held = self[index]
+      if held.valid_for_read then
+        local grade = grade_of(held)
+        local key = key_of(held.name, grade)
+        if not found[key] then
+          found[key] = { name = held.name, quality = grade, count = 0 }
+          list[#list + 1] = found[key]
+        end
+        found[key].count = found[key].count + held.count
+      end
+    end
+    return list
   end
   function self.get_item_count_filtered(filter)
     assert(type(filter) == "table" and filter.name, "an ItemFilter table")
@@ -374,13 +433,18 @@ local function script_inventory(size)
           left > 0
           and (
             empty and not slot.valid_for_read
-            or not empty and slot.valid_for_read and slot.name == from.name and grade_of(slot) == grade
+            or not empty
+              and slot.valid_for_read
+              and slot.name == from.name
+              and grade_of(slot) == grade
+              and slot.health == from.health
           )
         then
           local moved = math.min(left, limit - slot.count)
           if moved > 0 then
             slot.name, slot.count, slot.valid_for_read = from.name, slot.count + moved, true
             slot.quality = { name = grade }
+            slot.health = from.health
             left = left - moved
           end
         end
@@ -603,6 +667,7 @@ local function reset()
   package.loaded["scripts.promises"] = nil
   package.loaded["scripts.quality"] = nil
   package.loaded["scripts.trash"] = nil
+  package.loaded["scripts.storage-depot"] = nil
   package.loaded["scripts.logistics"] = nil
   package.loaded["scripts.impact"] = nil
   local logistics = require("scripts.logistics")

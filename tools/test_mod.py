@@ -47,6 +47,8 @@ RECIPES = {
         'steel-chest': 1, 'transport-belt': 1, 'iron-gear-wheel': 6, 'electronic-circuit': 4, 'stone-brick': 4}},
     'jatz-buffer-depot': {'time': 5, 'made': 1, 'ingredients': {
         'steel-chest': 1, 'transport-belt': 2, 'iron-gear-wheel': 6, 'electronic-circuit': 4, 'stone-brick': 4}},
+    'jatz-storage-depot': {'time': 5, 'made': 1, 'ingredients': {
+        'steel-chest': 1, 'transport-belt': 1, 'iron-gear-wheel': 6, 'electronic-circuit': 4, 'stone-brick': 4}},
     'jatz-liquid-provider-depot': {'time': 5, 'made': 1, 'ingredients': {
         'storage-tank': 1, 'pipe': 1, 'iron-gear-wheel': 6, 'stone-brick': 4}},
     'jatz-liquid-request-depot': {'time': 5, 'made': 1, 'ingredients': {
@@ -78,8 +80,8 @@ EXPECTED = {'recipes': RECIPES,
             # freighter leaves at 2.2 times the speed, slows to 1.6 times on the road when speed
             # level 4 is undone, and brings 4 stacks (400 iron plates) a trip, 2000 in all.
             'research_unlocks': {
-                'jatz-freight-system': {'prerequisites': ['engine'], 'locked': 6, 'unlocked': 6, 'recipes': [
-                    'jatz-provider-depot', 'jatz-request-depot', 'jatz-buffer-depot', 'jatz-fuel-depot',
+                'jatz-freight-system': {'prerequisites': ['engine'], 'locked': 7, 'unlocked': 7, 'recipes': [
+                    'jatz-provider-depot', 'jatz-request-depot', 'jatz-buffer-depot', 'jatz-storage-depot', 'jatz-fuel-depot',
                     'jatz-quinityn-freighter', 'jatz-road']},
                 'jatz-liquid-freight': {'prerequisites': ['fluid-handling', 'jatz-freight-system'], 'locked': 3,
                                         'unlocked': 3, 'recipes': [
@@ -94,12 +96,12 @@ EXPECTED = {'recipes': RECIPES,
             'researched_levels': {'speed': 6, 'item_capacity': 2, 'fluid_capacity': 3, 'fresh': 0},
             'researched_speed': 2.2, 'researched_speed_reversed': 1.6, 'researched_first_load': 400,
             'researched_received': 2000,
-            'ghosts': 28, 'placed': 28, 'rotations': 112, 'pipe_connections': 20,
+            'ghosts': 32, 'placed': 32, 'rotations': 128, 'pipe_connections': 20,
             # Each depot destroyed facing east, south and west leaves its own wreck, facing as it did.
             'wrecks': {f'jatz-{role}-depot-remnants/{heading}': True for role in (
-                'provider', 'request', 'buffer', 'fuel', 'liquid-provider', 'liquid-request', 'liquid-buffer')
+                'provider', 'request', 'buffer', 'storage', 'fuel', 'liquid-provider', 'liquid-request', 'liquid-buffer')
                 for heading in (4, 8, 12)},
-            'cleared_zones': 28,
+            'cleared_zones': 32,
             # Deliveries (tests/factorio/jatz-distribution-check_0.1.0/control.lua): 30 of the
             # provider's 50 iron plates reach the request over the road; the request on an
             # isolated road tile gets nothing, and the one without road sends no freighter.
@@ -223,7 +225,7 @@ EXPECTED = {'recipes': RECIPES,
             # liquid provider hold, leaving out a switched-off provider, request depots and the
             # other road. Only delivery depots take a condition; players can't open the monitor.
             # The monitor opens, to its own panel (its reading); its signals stay its own.
-            'wired_depots': 28, 'circuit_refused_elsewhere': False, 'monitor_operable': True,
+            'wired_depots': 32, 'circuit_refused_elsewhere': False, 'monitor_operable': True,
             # Monitors reading request depots: before tick 300 the wall request depot holds none
             # and still needs all 10 (its provider is switched off); afterwards it holds 10 and
             # needs none. An unknown reading is refused; the default is providers and buffers.
@@ -371,6 +373,16 @@ EXPECTED = {'recipes': RECIPES,
             'full_loads_default': False, 'provider_has_no_full_loads': False,
             'full_loads_received': 30, 'full_loads_from_near': 0, 'full_loads_from_far': 30,
             'minimum_load_received': 35, 'minimum_load_near_left': 20, 'minimum_load_far_left': 0,
+            # Storage collects only opt-in trash, then wins over the nearer default provider.
+            'storage_delivery': {'collected_left': 28, 'source_left': 0, 'buffer_left': 0, 'opted_out_left': 20,
+                                 'provider_left': 20, 'requested_iron': 12, 'requested_copper': 14, 'fleet': 2},
+            'storage_stack_fit': {'collected': 7, 'intact_left': 10, 'far_left': 3, 'health': 0.5},
+            'storage_charged': {'limited_repair': {'count': 100, 'charge': 60, 'left': 1},
+                                'limited_ammo': {'count': 100, 'charge': 2, 'left': 1},
+                                'full_stack': {'count': 100, 'charge': 60, 'left': 0},
+                                'packed': {'count': 100, 'charge': 300, 'left': 0},
+                                'largest': {'left': 0}},
+            'storage_promises': {'left': 1, 'far_out': 1, 'delivered': 1},
             # Liquid depots: 1200 water in loads of 750 from a liquid provider holding 2000; a liquid
             # request depot set to request from buffers takes 300 steam from a liquid buffer, at its
             # 500 degrees, not from a nearer provider; only liquid request depots get a truck chest;
@@ -399,7 +411,7 @@ EXPECTED = {'recipes': RECIPES,
             'hand_fill_same_proxy': True, 'hand_fill_requested': 4,
             # Slots and tank sizes: the check mod sets the depots' settings to these
             # (settings-updates.lua).
-            'slot_counts': {'provider': 60, 'request': 52, 'buffer': 56, 'fuel': 24},
+            'slot_counts': {'provider': 60, 'request': 52, 'buffer': 56, 'storage': 48, 'fuel': 24},
             'tank_sizes': {'fuel': 30000, 'liquid-provider': 40000, 'liquid-request': 35000,
                            'liquid-buffer': 15000},
             # Fuel: a freighter short of fuel for the leg fills up at a Fuel depot first (5 of 10
@@ -605,8 +617,8 @@ def expected_for(enabled_mods):
     """EXPECTED, with Space Age's carbon freighter recipe when it is on."""
     if 'space-age' not in enabled_mods:
         return EXPECTED
-    system = dict(EXPECTED['research_unlocks']['jatz-freight-system'], locked=7, unlocked=7)
-    system['recipes'] = [*system['recipes'][:5], CARBON_RECIPE, *system['recipes'][5:]]
+    system = dict(EXPECTED['research_unlocks']['jatz-freight-system'], locked=8, unlocked=8)
+    system['recipes'] = [*system['recipes'][:6], CARBON_RECIPE, *system['recipes'][6:]]
     return {**EXPECTED, 'recipes': RECIPES_SPACE_AGE,
             'research_unlocks': {**EXPECTED['research_unlocks'], 'jatz-freight-system': system}}
 

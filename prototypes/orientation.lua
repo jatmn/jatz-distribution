@@ -9,7 +9,7 @@
 local orientation = {}
 
 -- Depots shown half a turn from their artwork's default, so the opening faces south.
-orientation.half_turn = { provider = true, request = true, buffer = true, fuel = true }
+orientation.half_turn = { provider = true, request = true, buffer = true, storage = true, fuel = true }
 
 -- The loading zone marking's render layer: the highest ground-patch layer, so it draws over
 -- every decorative (plants, small stones, ground cover; layer 19) and ground patch, but under

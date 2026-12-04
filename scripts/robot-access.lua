@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: LGPL-3.0-only
--- Whether logistic robots may use an item provider or buffer depot, as a passive provider or buffer
+-- Whether robots may use an item provider, storage or buffer depot, as a passive provider or buffer
 -- chest (the owner's request, November 7, 2026). The depots are logistic containers
 -- (prototypes/depots.lua), and the setting is their logistic points' `enabled`
 -- (LuaLogisticPoint::enabled, read and write in 2.1), which the game saves: a disabled point is
@@ -16,7 +16,11 @@ local function points(entity)
   if not (entity and entity.valid and entity.type == "logistic-container") then
     return nil
   end
-  if not (entity.name == "jatz-provider-depot" or entity.name == "jatz-buffer-depot") then
+  if
+    entity.name ~= "jatz-provider-depot"
+    and entity.name ~= "jatz-buffer-depot"
+    and entity.name ~= "jatz-storage-depot"
+  then
     return nil
   end
   return entity.get_logistic_point()
