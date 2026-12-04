@@ -34,6 +34,7 @@ Make it again whenever the freighter's art changes. The other pictures come from
 | `depots-on-road.jpg`, `fuel-depot-flush.jpg` | `gallery/01-depots-on-road.png` and `gallery/09-fuel-depot-flush.png`, 1000 px wide, JPEG quality 88 to 90 |
 | `recipes-*.jpg` | Factoriopedia screenshots of each recipe, cropped to the right-hand panel and set side by side (`montage -tile x1`), JPEG quality 92 |
 | `milestones.png` | The chat message Milestones prints when it loads our milestones |
+| `signal-requested.png`, `signal-freighters.png`, `signal-freighters-wanted.png` | The three depot signals in a signal list (Factorio 2.1.25, graphical client), each slot cropped to 39 px and doubled without smoothing (`convert -crop 39x39+X+Y -filter point -resize 200%`). Take them again if the signal icons change |
 
 The recipe sheets show the recipes and descriptions as they are in game, so take them again whenever a recipe, a crafting time or an entity description changes.
 

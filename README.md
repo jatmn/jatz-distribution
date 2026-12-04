@@ -102,11 +102,11 @@ Wire any depot and it sends what it holds, as a chest or tank does, plus three s
 
 | Signal | Its icon | Sent by | The amount |
 | --- | --- | --- | --- |
-| **Depot requested amount** | The request depot, with an "i" | Request and buffer depots, item and liquid | The amount the depot asks for |
-| **Freighters present** | The freighter, with a check mark | Request, buffer and storage depots | Freighters in its slot plus those out on trips |
-| **Freighters wanted** | The freighter, with a plus | Request, buffer and storage depots | How many it is being brought up to by robots, or else the freighters present |
+| **Depot requested amount** | ![Depot requested amount: the request depot icon with a blue "i"](portal/images/signal-requested.png) | Request and buffer depots, item and liquid | The amount the depot asks for |
+| **Freighters present** | ![Freighters present: the freighter icon with a green check mark](portal/images/signal-freighters.png) | Request, buffer and storage depots | Freighters in its slot plus those out on trips |
+| **Freighters wanted** | ![Freighters wanted: the freighter icon with a plus](portal/images/signal-freighters-wanted.png) | Request, buffer and storage depots | How many it is being brought up to by robots, or else the freighters present |
 
-They're not the game's own check mark, plus or info signals, so they never mix with your other wiring. The request is never added to the item's own signal: a depot holding 50 wood with a request for 125 sends 50 wood and a **Depot requested amount** of 125, even with no wood at all. A depot's panel lists what it sends under **Also sends**.
+They look like the depot and the freighter with a small mark in the corner. They're not the game's own check mark, plus or info signals, so they never mix with your other wiring. The request is never added to the item's own signal: a depot holding 50 wood with a request for 125 sends 50 wood and a **Depot requested amount** of 125, even with no wood at all. A depot's panel lists what it sends under **Also sends**.
 
 Some uses:
 
