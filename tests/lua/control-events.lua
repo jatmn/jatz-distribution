@@ -2711,6 +2711,14 @@ do -- Both item depot panels keep the two load rules mutually exclusive.
       role .. " an empty confirmation preserves a newer external minimum",
       field.text == "15" and slider.slider_value == 15
     )
+    assert(logistics.set_minimum_load(entity, 9))
+    field.text = ""
+    fire("on_gui_text_changed", { player_index = 11, element = field, text = field.text })
+    fire("on_gui_confirmed", { player_index = 11, element = field })
+    check(
+      role .. " an empty edit cannot clear a newer minimum that has not been displayed",
+      logistics.get_minimum_load(entity) == 9 and field.text == "9" and slider.slider_value == 9
+    )
     field.text = ""
     fire("on_gui_text_changed", { player_index = 11, element = field, text = field.text })
     fire("on_gui_confirmed", { player_index = 11, element = field })

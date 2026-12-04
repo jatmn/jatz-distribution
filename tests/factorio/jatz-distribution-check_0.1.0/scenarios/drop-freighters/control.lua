@@ -54,6 +54,14 @@ local function check_quantity(player, depot)
   minimum.text = "75"
   change_minimum({ player_index = player.index, element = minimum, text = minimum.text })
   assert(minimum.text == "75" and slider.slider_value == 75, "typing a replacement minimum did not update the slider")
+  assert(logistics.set_minimum_load(depot, 90))
+  minimum.text = ""
+  change_minimum({ player_index = player.index, element = minimum, text = minimum.text })
+  script.get_event_handler(defines.events.on_gui_confirmed)({ player_index = player.index, element = minimum })
+  assert(
+    minimum.text == "90" and slider.slider_value == 90 and logistics.get_minimum_load(depot) == 90,
+    "a stale empty edit cleared a newer minimum"
+  )
   slider.slider_value = 0
   move_slider({ player_index = player.index, element = slider })
   assert(

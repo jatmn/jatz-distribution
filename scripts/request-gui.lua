@@ -942,8 +942,10 @@ local function on_gui_text_changed(event)
       local enabled = minimum_load_enabled(count, full_loads)
       if enabled then
         if event.text == "" and full_loads then
-          -- A transient blank must not commit zero and lock the field before the next key.
-          field.tags = { minimum_before_clear = count }
+          -- Keep a blank draft only for the minimum this panel was showing.
+          if field.parent[MINIMUM_LOAD_SLIDER].slider_value == count then
+            field.tags = { minimum_before_clear = count }
+          end
         else
           logistics.set_minimum_load(entity, tonumber(event.text) or 0)
         end
