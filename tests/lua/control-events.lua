@@ -2398,6 +2398,7 @@ do -- The "full loads only" checkbox, on buffer and request depots alike, carrie
     "provider and liquid depots reject it",
     not logistics.set_minimum_load(provider, 25) and not logistics.set_minimum_load(storing, 25)
   )
+  assert(logistics.set_full_loads(source, true))
   assert(logistics.set_minimum_load(source, 25))
   fire("on_entity_settings_pasted", { source = source, destination = destination, player_index = 11 })
   check(

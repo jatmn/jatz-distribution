@@ -32,7 +32,7 @@ Issue #139 on `queue/depot-139`. Factorio 2.1.25 (build 88022) headless on Linux
 
 - The Lua GUI and logistics suites passed. They verify input normalization, two-way control updates, settings persistence, and thresholds for stock, demand, and vehicle capacity.
 - The packaged mod passed `tools/test_mod.py` with the base game and Space Age. A buffer leaves 20 items at the nearer provider, collects 35 from a farther source with a minimum of 30, and waits with 15 still needed.
-- Graphical layout remains unverified.
+- The headless depot-panel scenario verified the actual slider and text field, including a value that expands the slider range. The blueprint overlay fixture applied positive and zero settings to a standing depot. Graphical layout remains unverified.
 
 ## Buffers pull by priority: passed (automated)
 

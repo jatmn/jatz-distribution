@@ -1722,15 +1722,20 @@ local function setup_deliveries(surface, result)
     end
   end
   assert(remote.call("jatz-distribution", "set_trash_unrequested", pasted_over, true))
+  assert(remote.call("jatz-distribution", "set_minimum_load", pasted_over, 25))
   paste_over()
   assert(not remote.call("jatz-distribution", "get_trash_unrequested", pasted_over), "blueprint overlay kept trash on")
+  assert(remote.call("jatz-distribution", "get_minimum_load", pasted_over) == 0, "blueprint overlay kept the minimum")
   assert(remote.call("jatz-distribution", "set_trash_unrequested", source, true))
-  local trash_mapping =
+  assert(remote.call("jatz-distribution", "set_minimum_load", source, 30))
+  local settings_mapping =
     limit_print.create_blueprint({ surface = surface, force = "player", area = { { -68, -68 }, { -65, -65 } } })
-  remote.call("jatz-distribution", "setup_blueprint", limit_print, trash_mapping)
+  remote.call("jatz-distribution", "setup_blueprint", limit_print, settings_mapping)
   paste_over()
   assert(remote.call("jatz-distribution", "get_trash_unrequested", pasted_over), "blueprint overlay left trash off")
+  assert(remote.call("jatz-distribution", "get_minimum_load", pasted_over) == 30, "blueprint overlay lost the minimum")
   assert(remote.call("jatz-distribution", "set_trash_unrequested", source, false))
+  assert(remote.call("jatz-distribution", "set_minimum_load", source, 0))
   local over_request = remote.call("jatz-distribution", "get_request", pasted_over)
   result.pasted_over_oversized = over_request and string.format("%s x%d", over_request.item, over_request.count)
     or "none"
