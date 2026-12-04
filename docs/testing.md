@@ -86,8 +86,8 @@ The request panel:
 - Hover a freighter on the road: its fuel shows as a status line (green, yellow when low, red when dry). A request depot shows a fuel line under its freighter slot, its tooltip listing every freighter's fuel. With a fuel item worth more than 20 MJ (a mod's), the hover shows the whole amount after filling up and on the next trip.
 
 The freighter network window (click the freighter shortcut after Freight system research):
-- Summary: fleet counts align, item and liquid depots align by role, Fuel and optional Mining Drones depots stay under Support, and read-only depot icons and counts have no button chrome or click feedback. Hover the icons and counts, zero included.
-- Each resource is one line, full-width dividers separate rows, the depot icon and name head each role, and the Stock/Depots/Requests/Still needed headings sit over their right-aligned numbers.
+- Summary: the top subheader toolbar holds the surface drop-down, filter drop-down and resource picker (switching between item and fluid pickers with the active tab); the strip below shows fleet counts and compact count chips for every depot type (item depots with Storage, Fuel, liquid depots, and optional Mining Drones) with read-only hover tooltips, zero included.
+- Each resource is one line with icon and localized name, full-width dividers separate rows, the depot icon and name head each role in the sunken header bar, and the Stock/Depots/Requests/Still needed headings sit over their right-aligned numbers.
 - A page of seven rows shows with no scrollbar and no cut-off row; large amounts read as 63.8k/189k with the exact amount on hover; zero shows as a dash.
 - The Items and Fluids tabs, hover details, quality and demand tooltips, empty requests, and shortages first.
 - The resource picker's search and right-click clear, all three filters, and the page arrows with over seven resources, at your normal resolution and UI scale. Long platform names and large counts fit, and the snapshot age beside the arrows updates.

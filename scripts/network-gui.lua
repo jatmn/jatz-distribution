@@ -215,6 +215,17 @@ local function rebuilt(player, frame)
   return false
 end
 
+local function sync_picker(inner)
+  local tabs = inner and inner[TABS]
+  local controls = inner and inner.controls
+  if not (tabs and controls and controls.jatz_network_item and controls.jatz_network_fluid) then
+    return
+  end
+  local kind = tabs.selected_tab_index == 2 and "fluid" or "item"
+  controls.jatz_network_item.visible = kind == "item"
+  controls.jatz_network_fluid.visible = kind == "fluid"
+end
+
 local function show(player, frame, counts)
   if rebuilt(player, frame) then
     return
@@ -278,8 +289,7 @@ local function show(player, frame, counts)
   local paging, tabs = inner.paging, inner[TABS]
   paging.snapshot.caption = { "jatz-network.snapshot", math.floor((game.tick - counts.tick) / 60) }
   local kind = tabs.selected_tab_index == 2 and "fluid" or "item"
-  inner.controls.jatz_network_item.visible = kind == "item"
-  inner.controls.jatz_network_fluid.visible = kind == "fluid"
+  sync_picker(inner)
   local content = tabs[kind .. "_content"]
   local rows = {}
   local totals = { item = 0, fluid = 0 }
@@ -784,6 +794,11 @@ function network_gui.on_gui_selection_state_changed(event)
       state.surface = state.listed and state.listed[element.selected_index - 1]
     elseif element.name == FILTER then
       state.filter = element.selected_index
+    elseif element.name == TABS then
+      local frame = frame_of(player)
+      if frame and not rebuilt(player, frame) then
+        sync_picker(frame.inner)
+      end
     end
     show_cached(player)
   end

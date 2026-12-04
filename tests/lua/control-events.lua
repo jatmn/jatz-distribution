@@ -5303,6 +5303,14 @@ do -- Network command center: real GUI events and production snapshots, fake eng
     "shortcut opens native tabs without scanning inventories",
     frame and player.opened == frame and toggled["jatz-network"] and reads == 0
   )
+  frame.inner.jatz_network_tabs.selected_tab_index = 2
+  fire("on_gui_selected_tab_changed", { player_index = 30, element = frame.inner.jatz_network_tabs })
+  check(
+    "switching tabs before the first snapshot immediately swaps the toolbar resource picker",
+    not frame.inner.controls.jatz_network_item.visible and frame.inner.controls.jatz_network_fluid.visible
+  )
+  frame.inner.jatz_network_tabs.selected_tab_index = 1
+  fire("on_gui_selected_tab_changed", { player_index = 30, element = frame.inner.jatz_network_tabs })
   sample()
   local depot_grid = frame.inner.overview.depot_summary.depots
   check(
