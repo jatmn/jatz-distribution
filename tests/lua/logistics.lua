@@ -54,6 +54,36 @@ local function setup(logistics)
   return request, provider
 end
 
+do -- Trash is live, by item and quality, and shares the buffer depot's normal promises.
+  local logistics = reset()
+  local destination = entity("jatz-request-depot", 0.5, 0.5)
+  local source = entity("jatz-buffer-depot", 10.5, 0.5, { a = 20, ["a/rare"] = 12, b = 9 })
+  logistics.add(destination)
+  logistics.add(source)
+  local trash = require("scripts.trash")
+  local depot = storage.depots[source.unit_number]
+  assert(logistics.set_request(source, "a", 5, "rare", "≥"))
+  check("a depot offers no trash when the setting is off", trash.contents(depot) == nil)
+  assert(logistics.set_trash_unrequested(source, true))
+  check("even above the request amount, matching quality stays", not trash.is_unrequested(depot, "a", "rare"))
+  check("the unrequested quality can be collected", trash.is_unrequested(depot, "a", "normal"))
+  assert(logistics.set_request(destination, "a", 15))
+  assert(logistics.put_freighters(destination, stack("jatz-quinityn-freighter", 1)) == 1)
+  logistics.on_tick()
+  answer(logistics, 1, "route")
+  assert(trip_of(destination).planned == 15, "ordinary buffer supply must still work")
+  local offered = {}
+  for _, item in ipairs(trash.contents(depot)) do
+    offered[item.name] = item.count
+  end
+  check("only unpromised and unrequested inventory is offered", offered.a == 5 and offered.b == 9)
+  assert(logistics.set_request(source, "b", 1))
+  check("a request changed during pickup protects the new item", not trash.is_unrequested(depot, "b", "normal"))
+  check("the previous request's items are now eligible", trash.is_unrequested(depot, "a", "rare"))
+  assert(logistics.set_trash_unrequested(source, false))
+  check("unticking trash invalidates an outstanding pickup", not trash.is_unrequested(depot, "a", "rare"))
+end
+
 do -- A request changed while its search waits: the old search's answer changes nothing.
   local logistics = reset()
   local request, provider = setup(logistics)

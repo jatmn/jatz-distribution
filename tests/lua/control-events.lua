@@ -2254,6 +2254,10 @@ do -- The "full loads only" checkbox, on buffer and request depots alike, carrie
     element = { name = "jatz_request_full_loads", state = true },
   })
   check("ticking the checkbox has a buffer depot send full loads only", logistics.get_full_loads(source))
+  fire("on_gui_checked_state_changed", {
+    player_index = 11,
+    element = { name = "jatz_trash_unrequested", state = true },
+  })
   fire("on_entity_settings_pasted", { source = source, destination = destination, player_index = 11 })
   check("Copy and Paste settings carries it to a request depot", logistics.get_full_loads(destination))
   local saved
@@ -2271,17 +2275,30 @@ do -- The "full loads only" checkbox, on buffer and request depots alike, carrie
   }
   logistics.setup_blueprint(blueprint, { [1] = destination })
   check("a blueprint keeps it", saved[1].tags and saved[1].tags.jatz_full_loads == true)
+  check("trash unrequested is copied and keeps its tag with no request", saved[1].tags.jatz_trash_unrequested == true)
   local built = requesting(230, "jatz-request-depot")
   fire("on_robot_built_entity", { entity = built, tags = saved[1].tags })
   check("and the depot built from it sends full loads only", logistics.get_full_loads(built))
+  check("the depot built from it offers unrequested stock", logistics.get_trash_unrequested(built))
   storage.request_gui = { [11] = built }
   fire("on_gui_checked_state_changed", {
     player_index = 11,
     element = { name = "jatz_request_full_loads", state = false },
   })
   check("unticking it turns it off", not logistics.get_full_loads(built))
+  fire("on_gui_checked_state_changed", {
+    player_index = 11,
+    element = { name = "jatz_trash_unrequested", state = false },
+  })
+  fire("on_entity_settings_pasted", { source = built, destination = source, player_index = 11 })
+  check("pasting the off state clears the destination's trash setting", not logistics.get_trash_unrequested(source))
+  logistics.setup_blueprint(blueprint, { [1] = built })
+  check("a blueprint records when trash unrequested is off", saved[1].tags.jatz_trash_unrequested == false)
+  fire("on_robot_built_entity", { entity = destination, tags = saved[1].tags })
+  check("building an off blueprint clears a retained trash setting", not logistics.get_trash_unrequested(destination))
   local provider = requesting(240, "jatz-provider-depot")
   check("provider depots have no such setting", not logistics.set_full_loads(provider, true))
+  check("provider depots cannot offer trash", not logistics.set_trash_unrequested(provider, true))
   local function blueprinted(entity)
     logistics.setup_blueprint(blueprint, { [1] = entity })
     return saved[1].tags or {}
@@ -2411,6 +2428,18 @@ do -- The priority slider: provider depots get a panel with it and their circuit
   fire("on_gui_opened", { player_index = 11, entity = buffer })
   local inner = relative.jatz_request_frame.children[1]
   check("a buffer depot's panel has its request", inner.request_row and inner.request_row.jatz_request_status)
+  local trash = inner.jatz_trash_unrequested
+  check("the item buffer panel shows Trash unrequested, off by default", trash and trash.state == false)
+  assert(logistics.set_trash_unrequested(buffer, true))
+  nth[30]()
+  check(
+    "an open panel refreshes the trash checkbox without rebuilding",
+    relative.jatz_request_frame.children[1] == inner and trash.state
+  )
+  trash.destroy()
+  nth[30]()
+  inner = relative.jatz_request_frame.children[1]
+  check("a panel from before Trash unrequested rebuilds with the saved setting", inner.jatz_trash_unrequested.state)
   check("and a priority slider", inner.priority_row and inner.priority_row.jatz_depot_priority)
   check("above the request", inner.children[1] == inner.priority_row and inner.children[2] == inner.request_row)
   inner.priority_row.jatz_depot_priority.slider_value = 2
@@ -2610,6 +2639,7 @@ do -- Liquid depots: the same panels, beside the storage tank window, choosing a
   check("leaving out blueprint parameter fluids", parameters_hidden)
   check("with the request-from-buffers checkbox", inner.jatz_request_from_buffers ~= nil)
   check("and the full-loads-only checkbox", inner.jatz_request_full_loads ~= nil)
+  check("liquid depots have no Trash unrequested checkbox", inner.jatz_trash_unrequested == nil)
   check("and no priority", inner.priority_row == nil)
   check("and a freighter slot", inner.freighter_row and inner.freighter_row.jatz_request_freighters)
   check(
@@ -3705,7 +3735,7 @@ do -- Undo: a depot a player removes keeps its settings, as they were when it we
     for _ in pairs(settings) do
       count = count + 1
     end
-    return count == 1 and settings.jatz_full_loads == false
+    return count == 2 and settings.jatz_full_loads == false and settings.jatz_trash_unrequested == false
   end
   -- A player mining it by hand: before, the mining (its freighters to the player), then gone.
   local function hand_mine(entity)

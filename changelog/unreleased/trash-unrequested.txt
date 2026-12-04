@@ -1,0 +1,2 @@
+  Features:
+    - Item request and buffer depots can offer unrequested items for storage-depot pickup.
