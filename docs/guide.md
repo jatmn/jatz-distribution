@@ -68,6 +68,12 @@ A freighter's cargo bays are light grey while empty and turn the color of its ca
 
 Tick **Full loads only** on a request or buffer depot (item or liquid) to keep freighters from driving out for a handful of items: they set off only when they can come back full: a depot they fetch from has a whole load to give (two stacks of the item, or 750 of a fluid, more with capacity research), and the requesting depot has room for one. A request smaller than one load is fetched whole. Providers holding less than a load are passed by, even when nearer. The check is made when a freighter sets off; if the stock changes while it is on its way, it still brings back what fits rather than come home empty. It's off by default. **Full loads only by default** under **Settings → Mod settings → Startup** ticks it on new depots; depots already built keep their own.
 
+### Minimum items per load
+
+Use the slider or type a whole number on an item request or buffer depot. The freighter sets off when a source has that many items available, the freighter can carry them, and the depot needs and has room for them. It can bring more when stock, capacity and demand allow. If it takes 45 items on a request for 60 with a minimum of 30, the remaining 15 wait until the depot needs 30 again.
+
+The slider covers one load of the selected item. You can type a higher amount to wait for a larger freighter or higher capacity. A positive minimum greys out **Full loads only**. Set the minimum to 0 to turn it off and restore the checkbox's previous setting.
+
 ### Trash unrequested
 
 Tick **Trash unrequested** on an item request or buffer depot to offer items it doesn't ask for. This includes leftover items after a request changes and items added by players or inserters. Items matching the current request and its quality filter stay in the depot, including stock above the requested amount. With an empty request or an amount of zero, every item in the chest is eligible. The checkbox is off by default. Pickup by storage depots will be available when storage depots are added.
@@ -120,7 +126,7 @@ A light beside the request shows at a glance whether it can be filled. Hover it 
 | Light | Meaning |
 | --- | --- |
 | 🟢 Green | Stocked, a freighter is on its way, or it's finding a provider by road |
-| 🟡 Yellow | Waiting on something in the way: no room in the depot, waiting for a full load or, for a liquid depot, for at least 100, its loading zone isn't on road, no road route to a provider that has it, no freighters (or none could be sent), freighters too low on fuel while the fuel depots are empty, or a liquid depot's tank holds another fluid |
+| 🟡 Yellow | Waiting on something in the way: no room in the depot, waiting for the minimum items per load, a full load or, for a liquid depot, for at least 100, its loading zone isn't on road, no road route to a provider that has it, no freighters (or none could be sent), freighters too low on fuel while the fuel depots are empty, or a liquid depot's tank holds another fluid |
 | 🔴 Red | No provider with road at its loading zone has it, its freighters need fuel and no fuel depot is connected by road, or the depot is switched off by its circuit condition |
 | ⚪ Grey | Nothing requested |
 
@@ -242,7 +248,7 @@ With [Milestones](https://mods.factorio.com/mod/Milestones) installed, its list 
 
 ## Copy, paste and blueprints
 
-- Copy and Paste settings, copy and paste and blueprints carry a depot's request (with its quality), **Request from buffer depots**, **Full loads only**, **Trash unrequested**, **Use freighter storage**, priority, circuit condition and **Logistic robots can use it**, and a request depot's number of freighters. The new depot asks robots for the freighters, or you bring them by hand. A road network monitor keeps its reading.
+- Copy and Paste settings, copy and paste and blueprints carry a depot's request (with its quality), **Request from buffer depots**, **Full loads only**, **Minimum items per load**, **Trash unrequested**, **Use freighter storage**, priority, circuit condition and **Logistic robots can use it**, and a request depot's number of freighters. The new depot asks robots for the freighters, or you bring them by hand. A road network monitor keeps its reading.
 - Clones keep a depot's request, priority and circuit condition.
 - Undoing the removal of a depot or road network monitor brings back its settings, and a request depot asks robots for its freighters again.
 - Blueprint parametrisation works on request and buffer depots: a depot's item or fluid, its quality, its amount and its number of freighters become parameters. The blueprint lists one "Depot request settings" per depot; it never stays in the world. Pasting a blueprint over the same kind of depot sets its request (clearing it if the blueprint had none) and freighters too. A request above 2,147,483,647 is kept but can't be parametrised.

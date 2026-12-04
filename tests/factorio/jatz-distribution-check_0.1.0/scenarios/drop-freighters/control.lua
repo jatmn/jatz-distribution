@@ -9,7 +9,7 @@ gui.register()
 script.on_event(defines.events.on_player_cursor_stack_changed, gui.on_player_cursor_stack_changed)
 
 -- GUI input events cannot be raised by script. Exercise their registered handlers on the real
--- depot panel, including Factorio's numeric textfield.
+-- depot panel, including Factorio's numeric textfields and slider.
 local function check_quantity(player, depot)
   assert(logistics.set_request(depot, "iron-plate", 10))
   script.get_event_handler(defines.events.on_gui_opened)({ player_index = player.index, entity = depot })
@@ -21,6 +21,28 @@ local function check_quantity(player, depot)
   assert(amount.text == "0000" and logistics.get_request(depot).count == 0, "editing did not keep the typed amount")
   script.get_event_handler(defines.events.on_gui_confirmed)({ player_index = player.index, element = amount })
   assert(amount.text == "0", "confirming the amount did not remove leading zeros")
+  local panel = frame.children[1]
+  local minimum_row = panel.minimum_load_row
+  local slider = minimum_row.jatz_request_minimum_load_slider
+  local minimum = minimum_row.jatz_request_minimum_load_count
+  local full = panel.jatz_request_full_loads
+  full.state = true
+  script.get_event_handler(defines.events.on_gui_checked_state_changed)({ player_index = player.index, element = full })
+  slider.slider_value = 15
+  local move_slider = script.get_event_handler(defines.events.on_gui_value_changed)
+  move_slider({ player_index = player.index, element = slider })
+  assert(minimum.text == "15" and not full.enabled, "slider and checkbox did not follow the minimum")
+  minimum.text = "001000"
+  script.get_event_handler(defines.events.on_gui_text_changed)({
+    player_index = player.index,
+    element = minimum,
+    text = minimum.text,
+  })
+  assert(minimum.text == "1000" and slider.slider_value == 1000, "typing did not normalize and resize the slider")
+  slider.slider_value = 0
+  move_slider({ player_index = player.index, element = slider })
+  assert(minimum.text == "0" and full.enabled and full.state, "zero did not restore the full-load preference")
+  assert(logistics.set_full_loads(depot, false))
   script.get_event_handler(defines.events.on_gui_closed)({ player_index = player.index, entity = depot })
   frame.destroy()
   assert(logistics.set_request(depot, nil))

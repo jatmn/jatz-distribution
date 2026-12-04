@@ -53,6 +53,8 @@ local SLOT = "jatz_request_freighters"
 local SLOT_LABEL = "jatz_request_freighters_label"
 local FROM_BUFFERS = "jatz_request_from_buffers"
 local FULL_LOADS = "jatz_request_full_loads"
+local MINIMUM_LOAD_SLIDER = "jatz_request_minimum_load_slider"
+local MINIMUM_LOAD_COUNT = "jatz_request_minimum_load_count"
 local TRASH_UNREQUESTED = "jatz_trash_unrequested"
 local FREIGHTER_STORAGE = "jatz_request_freighter_storage"
 local PRIORITY = "jatz_depot_priority"
@@ -123,6 +125,7 @@ local LIGHTS = {
   ["other-fluid"] = "utility/status_yellow",
   ["no-fuel"] = "utility/status_yellow",
   ["full-load"] = "utility/status_yellow",
+  ["minimum-load"] = "utility/status_yellow",
   ["least-fluid"] = "utility/status_yellow",
   ["no-provider"] = "utility/status_not_working",
   ["no-fuel-depot"] = "utility/status_not_working",
@@ -265,6 +268,60 @@ local function show_request_count(field, entity, now)
     field.text = tostring(request.count)
   end
   field.tags = {}
+end
+
+-- The slider covers one load of the selected item and still represents any higher typed amount.
+-- Leave a cleared field blank while the player edits it; a slider move or Enter writes zero.
+local function show_minimum_load(inner, entity, normalize_empty)
+  local row = inner.minimum_load_row
+  if not row then
+    return
+  end
+  local count = logistics.get_minimum_load(entity)
+  local slider, field = row[MINIMUM_LOAD_SLIDER], row[MINIMUM_LOAD_COUNT]
+  local maximum = math.max(1, logistics.item_load_capacity(entity), count)
+  if slider.get_slider_maximum() ~= maximum then
+    slider.set_slider_minimum_maximum(0, maximum)
+  end
+  if slider.slider_value ~= count then
+    slider.slider_value = count
+  end
+  if count > 0 or field.text ~= "" or normalize_empty then
+    local text = tostring(count)
+    if field.text ~= text then
+      field.text = text
+    end
+  end
+  inner[FULL_LOADS].enabled = count == 0
+end
+
+local function add_minimum_load(inner, entity)
+  local count = logistics.get_minimum_load(entity)
+  local row = inner.add({ type = "flow", name = "minimum_load_row", direction = "horizontal" })
+  row.style.vertical_align = "center"
+  local tooltip = { "jatz-gui.request-minimum-load-tooltip" }
+  row.add({ type = "label", caption = { "jatz-gui.request-minimum-load" }, tooltip = tooltip })
+  row.add({
+    type = "slider",
+    name = MINIMUM_LOAD_SLIDER,
+    minimum_value = 0,
+    maximum_value = math.max(1, logistics.item_load_capacity(entity), count),
+    value = count,
+    value_step = 1,
+    discrete_values = true,
+    tooltip = tooltip,
+  })
+  local field = row.add({
+    type = "textfield",
+    name = MINIMUM_LOAD_COUNT,
+    text = tostring(count),
+    numeric = true,
+    allow_decimal = false,
+    allow_negative = false,
+    lose_focus_on_confirm = true,
+    tooltip = tooltip,
+  })
+  field.style.width = 80
 end
 
 -- Show a provider or buffer depot's priority on its slider and beside it.
@@ -655,10 +712,14 @@ local function open(player, entity)
       tooltip = { "jatz-gui.request-from-buffers-tooltip" },
     })
   end
+  if not LIQUID[entity.name] then
+    add_minimum_load(inner, entity)
+  end
   inner.add({
     type = "checkbox",
     name = FULL_LOADS,
     state = logistics.get_full_loads(entity),
+    enabled = logistics.get_minimum_load(entity) == 0,
     caption = { "jatz-gui.request-full-loads" },
     tooltip = {
       LIQUID[entity.name] and "jatz-gui.request-full-loads-fluid-tooltip" or "jatz-gui.request-full-loads-tooltip",
@@ -830,9 +891,17 @@ local function on_gui_elem_changed(event)
   end
   logistics.set_request(entity, item, amount, grade, comparator)
   show_request_count(field, entity, true)
+  show_minimum_load(event.element.parent.parent, entity)
 end
 
 local function on_gui_text_changed(event)
+  if event.element.name == MINIMUM_LOAD_COUNT then
+    local entity = opened_depot(game.get_player(event.player_index), true)
+    if entity and logistics.set_minimum_load(entity, tonumber(event.text) or 0) then
+      show_minimum_load(event.element.parent.parent, entity)
+    end
+    return
+  end
   if event.element.name == CIRCUIT_CONSTANT then
     local entity = opened_depot(game.get_player(event.player_index))
     local row = event.element.parent
@@ -862,14 +931,19 @@ local function on_gui_text_changed(event)
   end
 end
 
--- Enter in the request amount: show it as the depot asks for it at once.
+-- Enter in a quantity field shows the depot's current setting.
 local function on_gui_confirmed(event)
-  if event.element.name ~= COUNT then
+  local name = event.element.name
+  if name ~= COUNT and name ~= MINIMUM_LOAD_COUNT then
     return
   end
-  local entity = opened_depot(game.get_player(event.player_index))
+  local entity = opened_depot(game.get_player(event.player_index), true)
   if entity then
-    show_request_count(event.element, entity, true)
+    if name == COUNT then
+      show_request_count(event.element, entity, true)
+    else
+      show_minimum_load(event.element.parent.parent, entity, true)
+    end
   end
 end
 
@@ -1028,7 +1102,7 @@ local function on_gui_checked_state_changed(event)
   end
   if event.element.name == FULL_LOADS then
     local entity = opened_depot(game.get_player(event.player_index))
-    if entity then
+    if entity and logistics.get_minimum_load(entity) == 0 then
       logistics.set_full_loads(entity, event.element.state)
     end
     return
@@ -1071,6 +1145,13 @@ local function on_gui_checked_state_changed(event)
 end
 
 local function on_gui_value_changed(event)
+  if event.element.name == MINIMUM_LOAD_SLIDER then
+    local entity = opened_depot(game.get_player(event.player_index), true)
+    if entity and logistics.set_minimum_load(entity, event.element.slider_value) then
+      show_minimum_load(event.element.parent.parent, entity, true)
+    end
+    return
+  end
   if event.element.name ~= PRIORITY then
     return
   end
@@ -1132,6 +1213,7 @@ local function refresh()
         or (requesting and (inner.quality_row ~= nil) ~= (not LIQUID[entity.name] and quality.available()))
         or (requesting and LIQUID[entity.name] and not inner[FREIGHTER_STORAGE])
         or (requesting and not LIQUID[entity.name] and not inner[TRASH_UNREQUESTED])
+        or (requesting and not LIQUID[entity.name] and not inner.minimum_load_row)
         or not inner.circuit_mode_row
         or (robot_access.get(entity) ~= nil and not inner[ROBOT_ACCESS])
       then
@@ -1144,6 +1226,7 @@ local function refresh()
         show_freighters(inner, entity)
         show_freighter_fuel(inner, entity)
         inner[FULL_LOADS].state = logistics.get_full_loads(entity)
+        show_minimum_load(inner, entity)
         -- With no request (the item was cleared), the row is as the player left it for the next item.
         local graded, request = inner.quality_row, logistics.get_request(entity)
         if graded and request then

@@ -1325,6 +1325,41 @@ do -- A request larger than a load: it waits for room for a full one, then fetch
   )
 end
 
+do -- A custom minimum requires supply, destination room and freighter capacity.
+  local logistics = reset()
+  local request, _, far = supplied(logistics, 5)
+  assert(logistics.set_full_loads(request, true))
+  far.chest.contents.a = 200
+  assert(logistics.set_minimum_load(request, 101))
+  assert(logistics.set_request(request, "a", 300))
+  logistics.on_tick()
+  check(
+    "a minimum above the freighter capacity waits",
+    #requests == 0 and logistics.get_status(request) == "minimum-load"
+  )
+  far.chest.contents.a = 60
+  assert(logistics.set_request(request, "a", 90))
+  assert(logistics.set_minimum_load(request, 40))
+  game.tick = 60
+  logistics.on_tick()
+  check(
+    "minimum passes the nearer depot with 30 and considers 60 even with Full loads only ticked",
+    #requests == 1 and requests[1].goal.x == 40.5
+  )
+  far.chest.contents.a = 39
+  answer(logistics, 1, "route")
+  check("stock dropping below the minimum during the search stops dispatch", #trips_from(request) == 0)
+  far.chest.contents.a = 60
+  game.tick = 120
+  logistics.on_tick()
+  local trip = trips_from(request)[1]
+  check("the chosen provider fills the freighter as far as it can", trip and trip.planned == 60)
+  far.chest.contents.a = 120
+  game.tick = 180
+  logistics.on_tick()
+  check("the remaining 30 waits even if the provider has the stock", #requests == 1 and #trips_from(request) == 1)
+end
+
 do -- A provider emptied below a load during the search: no freighter goes there.
   local logistics = reset()
   local request, _, far = supplied(logistics, 5)
