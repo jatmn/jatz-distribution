@@ -28,6 +28,10 @@ local function check_quantity(player, depot)
   local full = panel.jatz_request_full_loads
   full.state = true
   script.get_event_handler(defines.events.on_gui_checked_state_changed)({ player_index = player.index, element = full })
+  assert(not slider.enabled and not minimum.enabled, "ticking Full loads only did not disable the minimum inputs")
+  full.state = false
+  script.get_event_handler(defines.events.on_gui_checked_state_changed)({ player_index = player.index, element = full })
+  assert(slider.enabled and minimum.enabled, "unticking Full loads only did not enable the minimum inputs")
   slider.slider_value = 15
   local move_slider = script.get_event_handler(defines.events.on_gui_value_changed)
   move_slider({ player_index = player.index, element = slider })
@@ -39,9 +43,31 @@ local function check_quantity(player, depot)
     text = minimum.text,
   })
   assert(minimum.text == "1000" and slider.slider_value == 1000, "typing did not normalize and resize the slider")
+  assert(logistics.set_full_loads(depot, true))
+  local change_minimum = script.get_event_handler(defines.events.on_gui_text_changed)
+  minimum.text = ""
+  change_minimum({ player_index = player.index, element = minimum, text = minimum.text })
+  assert(
+    minimum.text == "" and minimum.enabled and slider.slider_value == 1000 and logistics.get_minimum_load(depot) == 1000,
+    "an empty edit locked the minimum field before typing a replacement"
+  )
+  minimum.text = "75"
+  change_minimum({ player_index = player.index, element = minimum, text = minimum.text })
+  assert(minimum.text == "75" and slider.slider_value == 75, "typing a replacement minimum did not update the slider")
+  assert(logistics.set_minimum_load(depot, 90))
+  minimum.text = ""
+  change_minimum({ player_index = player.index, element = minimum, text = minimum.text })
+  script.get_event_handler(defines.events.on_gui_confirmed)({ player_index = player.index, element = minimum })
+  assert(
+    minimum.text == "90" and slider.slider_value == 90 and logistics.get_minimum_load(depot) == 90,
+    "a stale empty edit cleared a newer minimum"
+  )
   slider.slider_value = 0
   move_slider({ player_index = player.index, element = slider })
-  assert(minimum.text == "0" and full.enabled and full.state, "zero did not restore the full-load preference")
+  assert(
+    minimum.text == "0" and full.enabled and full.state and not slider.enabled and not minimum.enabled,
+    "zero did not restore Full loads only and disable minimum editing"
+  )
   assert(logistics.set_full_loads(depot, false))
   script.get_event_handler(defines.events.on_gui_closed)({ player_index = player.index, entity = depot })
   frame.destroy()

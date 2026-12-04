@@ -26,13 +26,20 @@ Branch `fix/z-drop-freighter-absorption`, based on `51c25b6`; Factorio 2.1.25 (b
 - **Graphical check passed (owner-confirmed):** Z-dropping loads the depot and loaders do not immediately extract the dropped freighter.
 - **Known gaps:** the exact event order was not instrumented, and modded inserter and loader variants were not recorded. The headless scenario supplies the event payload to the production handler because the engine cannot raise this event by script.
 
-## Minimum items per load (December 3, 2026)
+## Minimum items per load (December 4, 2026)
 
 Issue #139 on `queue/depot-139`. Factorio 2.1.25 (build 88022) headless on Linux and Lua 5.2.4.
 
 - The Lua GUI and logistics suites passed. They verify input normalization, two-way control updates, settings persistence, and thresholds for stock, demand, and vehicle capacity.
 - The packaged mod passed `tools/test_mod.py` with the base game and Space Age. A buffer leaves 20 items at the nearer provider, collects 35 from a farther source with a minimum of 30, and waits with 15 still needed.
 - The headless depot-panel scenario verified the actual slider and text field, including a value that expands the slider range. The blueprint overlay fixture applied positive and zero settings to a standing depot, and clearing a pasted minimum restored the saved Full loads only preference. Graphical layout remains unverified.
+
+Issue #155 on `fix/minimum-load-controls-155`, based on `208db3f`, used the same Lua and Factorio versions.
+
+- The Lua event regression failed on the original request panel and passed with the fix. It covers open panels, refreshes, stale input events, and both directions of the exclusion on item request and buffer depots. A saved positive minimum stays editable when it overrides a saved Full loads only preference.
+- The packaged mod passed with the base game and Space Age. The `drop-freighters` scenario checked both real minimum inputs on each item depot and verified replacing a positive minimum after temporarily emptying the field.
+- The review regressions failed on the original PR head and pass after the follow-up. They check immediate restoration after rejected input, replacing a saved minimum, and preserving newer settings changed before a blank edit or before it is confirmed.
+- **Graphical check passed (owner-confirmed).** The item request and buffer depot panels passed the manual control checks.
 
 ## Storage depot paint (December 4, 2026)
 
