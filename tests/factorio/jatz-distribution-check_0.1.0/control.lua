@@ -1723,11 +1723,17 @@ local function setup_deliveries(surface, result)
   end
   assert(remote.call("jatz-distribution", "set_trash_unrequested", pasted_over, true))
   assert(remote.call("jatz-distribution", "set_minimum_load", pasted_over, 25))
+  assert(remote.call("jatz-distribution", "set_full_loads", pasted_over, true))
   paste_over()
   assert(not remote.call("jatz-distribution", "get_trash_unrequested", pasted_over), "blueprint overlay kept trash on")
   assert(remote.call("jatz-distribution", "get_minimum_load", pasted_over) == 0, "blueprint overlay kept the minimum")
   assert(remote.call("jatz-distribution", "set_trash_unrequested", source, true))
+  assert(
+    not remote.call("jatz-distribution", "get_full_loads", pasted_over),
+    "blueprint overlay kept Full loads only on"
+  )
   assert(remote.call("jatz-distribution", "set_minimum_load", source, 30))
+  assert(remote.call("jatz-distribution", "set_full_loads", source, true))
   local settings_mapping =
     limit_print.create_blueprint({ surface = surface, force = "player", area = { { -68, -68 }, { -65, -65 } } })
   remote.call("jatz-distribution", "setup_blueprint", limit_print, settings_mapping)
@@ -1735,7 +1741,10 @@ local function setup_deliveries(surface, result)
   assert(remote.call("jatz-distribution", "get_trash_unrequested", pasted_over), "blueprint overlay left trash off")
   assert(remote.call("jatz-distribution", "get_minimum_load", pasted_over) == 30, "blueprint overlay lost the minimum")
   assert(remote.call("jatz-distribution", "set_trash_unrequested", source, false))
+  assert(remote.call("jatz-distribution", "set_minimum_load", pasted_over, 0))
+  assert(remote.call("jatz-distribution", "get_full_loads", pasted_over), "clearing the minimum lost Full loads only")
   assert(remote.call("jatz-distribution", "set_minimum_load", source, 0))
+  assert(remote.call("jatz-distribution", "set_full_loads", source, false))
   local over_request = remote.call("jatz-distribution", "get_request", pasted_over)
   result.pasted_over_oversized = over_request and string.format("%s x%d", over_request.item, over_request.count)
     or "none"
