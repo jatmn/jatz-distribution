@@ -542,7 +542,7 @@ local function setup_storage_delivery()
   end
   local tiles = {}
   for x = -33, 33 do
-    for y = -3, 4 do
+    for y = -3, 18 do
       tiles[#tiles + 1] = { name = "concrete", position = { x = x, y = y } }
     end
   end
@@ -570,6 +570,30 @@ local function setup_storage_delivery()
   assert(remote.call("jatz-distribution", "set_robot_access", row.collector, true))
   assert(remote.call("jatz-distribution", "get_robot_access", row.collector) == true)
   storage.storage_delivery = row
+
+  -- On a separate road, the only usable slot has room for a matching damaged stack.
+  -- A nearer source offers intact furnaces, which do not fit that slot.
+  local collector = depot(area, "storage", -22.5, 14.5, 1)
+  local near = depot(area, "request", -17.5, 14.5, 0)
+  local far = depot(area, "buffer", -10.5, 14.5, 0)
+  lay_road(area, -23, 16, -10, 16)
+  local function furnaces(entity, index, amount, health)
+    local chest = entity.get_inventory(defines.inventory.chest)
+    assert(chest[index].set_stack({ name = "stone-furnace", count = amount }))
+    chest[index].health = health
+    return chest
+  end
+  local chest = furnaces(collector, 1, 5, 0.5)
+  local intact = furnaces(near, 1, 10, 1)
+  -- The farther offer also has an intact stack first. Only its damaged stack should move.
+  furnaces(far, 1, 3, 1)
+  local damaged = furnaces(far, 2, 7, 0.5)
+  chest.set_bar(2)
+  assert(chest.get_insertable_count("stone-furnace") >= 10, "fixture needs a positive nominal capacity")
+  assert(not chest.can_insert(intact[1]) and chest.can_insert(damaged[2]), "fixture needs incompatible stack data")
+  assert(remote.call("jatz-distribution", "set_trash_unrequested", near, true))
+  assert(remote.call("jatz-distribution", "set_trash_unrequested", far, true))
+  storage.storage_stack_fit = { collector = collector, near = near, far = far }
 end
 
 local function check_trash_unrequested(surface)
@@ -2379,6 +2403,14 @@ local function check_milestones(result)
 end
 
 local function watch_storage_delivery(result)
+  local fit = storage.storage_stack_fit
+  if not result.storage_stack_fit and count(fit.collector, "stone-furnace") == 12 then
+    result.storage_stack_fit = {
+      intact_left = count(fit.near, "stone-furnace"),
+      far_left = count(fit.far, "stone-furnace"),
+      health = fit.collector.get_inventory(defines.inventory.chest)[1].health,
+    }
+  end
   if result.storage_delivery then
     return
   end
@@ -2809,6 +2841,7 @@ local function deliveries_finished(surface, tick, result)
   -- A depot's status updates at its next dispatch, up to a second after the last unload.
   local done = upward
     and result.storage_delivery ~= nil
+    and result.storage_stack_fit ~= nil
     and count(deliveries.connected) >= 30
     and status(deliveries.connected) ~= "delivering"
     and count(deliveries.sticky.request, "iron-plate") == 10

@@ -276,6 +276,11 @@ local function stack(name, count)
   function self.clear()
     self.name, self.count, self.valid_for_read, self.health, self.spoil_tick = nil, 0, false, nil, 0
   end
+  function self.set_stack(from)
+    self.name, self.count, self.valid_for_read = from.name, from.count, true
+    self.health, self.quality, self.spoil_tick = from.health, from.quality, from.spoil_tick
+    return true
+  end
   function self.transfer_stack(from, amount)
     amount = math.min(amount or from.count, from.count)
     if
@@ -311,6 +316,18 @@ local function script_inventory(size)
   end
   function self.is_empty()
     return self.get_item_count() == 0
+  end
+  function self.supports_bar()
+    return false
+  end
+  function self.count_empty_stacks()
+    local empty = 0
+    for index = 1, size do
+      if not self[index].valid_for_read then
+        empty = empty + 1
+      end
+    end
+    return empty
   end
   -- Of one item at one quality (an ItemWithQualityID: a name alone is normal, as in the game), or of
   -- all.
@@ -404,13 +421,18 @@ local function script_inventory(size)
           left > 0
           and (
             empty and not slot.valid_for_read
-            or not empty and slot.valid_for_read and slot.name == from.name and grade_of(slot) == grade
+            or not empty
+              and slot.valid_for_read
+              and slot.name == from.name
+              and grade_of(slot) == grade
+              and slot.health == from.health
           )
         then
           local moved = math.min(left, limit - slot.count)
           if moved > 0 then
             slot.name, slot.count, slot.valid_for_read = from.name, slot.count + moved, true
             slot.quality = { name = grade }
+            slot.health = from.health
             left = left - moved
           end
         end

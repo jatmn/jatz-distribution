@@ -376,6 +376,7 @@ EXPECTED = {'recipes': RECIPES,
             # Storage collects only opt-in trash, then wins over the nearer default provider.
             'storage_delivery': {'collected_left': 28, 'source_left': 0, 'buffer_left': 0, 'opted_out_left': 20,
                                  'provider_left': 20, 'requested_iron': 12, 'requested_copper': 14, 'fleet': 2},
+            'storage_stack_fit': {'intact_left': 10, 'far_left': 3, 'health': 0.5},
             # Liquid depots: 1200 water in loads of 750 from a liquid provider holding 2000; a liquid
             # request depot set to request from buffers takes 300 steam from a liquid buffer, at its
             # 500 degrees, not from a nearer provider; only liquid request depots get a truck chest;

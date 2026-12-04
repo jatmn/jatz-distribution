@@ -38,7 +38,7 @@ Issue #139 on `queue/depot-139`. Factorio 2.1.25 (build 88022) headless on Linux
 
 Issue #141 on `queue/depot-141` with the #140 producer and #139 minimum controls. Factorio 2.1.25 (build 88022) headless on Linux and Lua 5.2.4.
 
-- The packaged mod passed with the base game and Space Age. Storage collected trash from both eligible depot types, left the current requests and opted-out stock alone, and supplied the ordinary request depot ahead of a nearer default provider.
+- The packaged mod passed with the base game and Space Age. Storage collected trash from both eligible depot types, left the current requests and opted-out stock alone, and supplied the ordinary request depot ahead of a nearer default provider. With one usable slot holding damaged furnaces, storage skipped a nearer intact load and collected only the matching damaged stack from a farther mixed offer.
 - The headless depot panel exercised the priority slider, robot checkbox and fleet controls. Blueprint tags and settings paste restored storage settings, including an explicit priority of 5. Freighters and robot requests in the main cargo inventory did not affect the saved fleet count.
 - Lua regressions confirmed that search completion and pickup recheck eligibility, that an in-flight collection reserves destination capacity, and that overflow returns to the source with its quality when storage fills in transit. The rendered scene was not checked in the graphical client.
 

@@ -51,19 +51,83 @@ local function reserved_slots(depot, except)
   return reserved
 end
 
-local function room(chest, reserved, name, grade, size)
-  return math.max(0, chest.get_insertable_count(quality.id(quality.key(name, grade))) - reserved * size)
+local function storage_space(depot, except)
+  local chest = logistics.inventory(depot.entity)
+  local reserved = reserved_slots(depot, except)
+  return { chest = chest, reserved = reserved, free = chest.count_empty_stacks(false, false) - reserved }
+end
+
+-- Storage inventories have a bar and unfiltered slots. Copy the usable inventory in order,
+-- omitting empty slots reserved for other freighters. Factorio decides which actual stacks merge
+-- when we insert into the copy. Neither inventory in the world is changed by the probe.
+local function copy_unreserved_space(space)
+  local chest, reserved = space.chest, space.reserved
+  local usable = chest.supports_bar() and chest.get_bar() - 1 or #chest
+  if usable <= reserved then
+    return nil
+  end
+  local copy = game.create_inventory(usable - reserved)
+  local target = 1
+  for index = 1, usable do
+    local slot = chest[index]
+    if slot.valid_for_read then
+      copy[target].set_stack(slot)
+      target = target + 1
+    elseif reserved > 0 then
+      reserved = reserved - 1
+    else
+      target = target + 1
+    end
+  end
+  return copy
+end
+
+local function fit_load(from, space, stacks, item, into)
+  local name, grade = item.name, item.quality
+  local limit = math.min(item.count, stacks * cargo.stack_size_of(name))
+  if limit <= 0 or space.free < 0 then
+    return 0
+  end
+  if space.free >= stacks then
+    -- Even a cargo full of nonmerging stacks has an empty destination slot for each one.
+    return into and cargo.load(from, into, name, limit, nil, grade) or limit
+  end
+
+  local copy = copy_unreserved_space(space)
+  if not copy then
+    return 0
+  end
+  local moved, used = 0, 0
+  for index = 1, #from do
+    local slot = from[index]
+    if slot.valid_for_read and slot.name == name and slot.quality.name == grade then
+      local count = math.min(copy.insert(slot), limit - moved)
+      if count > 0 then
+        used = used + 1
+        -- Keep the same stacks in the same order as the probe so unloading can replay it.
+        if into then
+          into[used].transfer_stack(slot, count)
+        end
+        moved = moved + count
+        if moved == limit or used == stacks then
+          break
+        end
+      end
+    end
+  end
+  copy.destroy()
+  return moved
 end
 
 -- Offer the largest usable load at this source. Ties use item and quality names so the result
 -- does not depend on the inventory's enumeration order.
-local function offer(source, chest, reserved, stacks)
+local function offer(source, space, stacks)
+  local from = logistics.inventory(source.entity)
   local best
   local stocked = false
   for _, item in ipairs(trash.contents(source) or {}) do
     stocked = true
-    local size = cargo.stack_size_of(item.name)
-    local count = math.min(item.count, stacks * size, room(chest, reserved, item.name, item.quality, size))
+    local count = fit_load(from, space, stacks, item)
     if
       count > 0
       and (
@@ -81,7 +145,7 @@ end
 
 function collection.search(depot, from)
   local home = depot.entity
-  local chest, reserved = logistics.inventory(home), reserved_slots(depot)
+  local space = storage_space(depot)
   local stacks = research.cargo_stacks(home.force, logistics.next_freighter(depot))
   local ids, positions, distances, ranks = {}, {}, {}, {}
   local waiting, cramped
@@ -91,7 +155,7 @@ function collection.search(depot, from)
       if source_eligible(home, source) then
         local position, on_road = loading_tile(source.entity)
         if on_road and enabled(source, true) then
-          local load, stocked = offer(source, chest, reserved, stacks)
+          local load, stocked = offer(source, space, stacks)
           if not load then
             cramped = cramped or stocked
           elseif (depot.cooldowns[id] or 0) > game.tick then
@@ -145,7 +209,7 @@ function collection.finish_search(depot, search, source)
     return
   end
   local grade = logistics.next_freighter(depot)
-  local load = offer(source, logistics.inventory(home), reserved_slots(depot), research.cargo_stacks(home.force, grade))
+  local load = offer(source, storage_space(depot), research.cargo_stacks(home.force, grade))
   if not load then
     return
   end
@@ -180,9 +244,11 @@ function collection.load(depot, trip)
   if not left then
     return
   end
-  local size = cargo.stack_size_of(name)
-  local fits = room(logistics.inventory(depot.entity), reserved_slots(depot, trip.drone.unit_number), name, grade, size)
-  cargo.load(logistics.inventory(source.entity), trip.cargo, name, math.min(left, fits, trip.planned), nil, grade)
+  fit_load(logistics.inventory(source.entity), storage_space(depot, trip.drone.unit_number), #trip.cargo, {
+    name = name,
+    quality = grade,
+    count = math.min(left, trip.planned),
+  }, trip.cargo)
 end
 
 return collection
