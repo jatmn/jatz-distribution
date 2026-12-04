@@ -3469,12 +3469,33 @@ do -- The road network monitor shows what the provider and buffer depots on its 
   fire("on_gui_opened", { player_index = 15, entity = monitor })
   local panel = screen.jatz_monitor_frame
   check("opening a monitor shows its panel in place of the combinator's window", panel and viewer.opened == panel)
+  local reading_section = panel.inner and panel.inner.section_reading
+  local output_section = panel.inner and panel.inner.section_output
+  check(
+    "the monitor panel uses Concept C subheader sections with a titlebar close button",
+    panel.tags
+      and panel.tags.layout == 1
+      and panel.titlebar
+      and panel.titlebar.jatz_monitor_close ~= nil
+      and panel.inner.style.name == "inside_shallow_frame"
+      and panel.inner.section_reading_header.style.name == "subheader_frame"
+      and panel.inner.section_output_header.style.name == "repeated_subheader_frame"
+      and output_section ~= nil
+      and output_section.signals_table ~= nil
+  )
   check(
     "reading what provider and buffer depots hold to start with",
-    panel.inner.jatz_monitor_reading_supply.state and not panel.inner.jatz_monitor_reading_providers.state
+    reading_section.jatz_monitor_reading_supply.state and not reading_section.jatz_monitor_reading_providers.state
+  )
+  check(
+    "showing live road status and output signal slots immediately",
+    output_section.status_row.status_label.caption[1] == "jatz-gui.monitor-status-no-wire"
+      and #output_section.signals_table.children > 0
+      and output_section.signals_table.children[1].sprite == "fluid/water"
+      and output_section.signals_table.children[1].number == 1500
   )
   local function choose(reading)
-    local button = panel.inner["jatz_monitor_reading_" .. reading]
+    local button = reading_section["jatz_monitor_reading_" .. reading]
     button.state = true
     fire("on_gui_checked_state_changed", { player_index = 15, element = button })
     road_monitor.update()
@@ -3490,7 +3511,7 @@ do -- The road network monitor shows what the provider and buffer depots on its 
     "provider depots only: no stone",
     seen["item:stone:normal"] == nil and seen["item:iron-plate:normal"] == 10 and seen["fluid:water:normal"] == 1500
   )
-  check("and only that choice ticked", not panel.inner.jatz_monitor_reading_supply.state)
+  check("and only that choice ticked", not reading_section.jatz_monitor_reading_supply.state)
   -- Two liquid request depots, with nothing requested, holding fluid in their parked freighters too
   -- (logistics.store_in_freighters): one 600.5 water in its tank and 400.5 in its freighters, the
   -- other 250.75 steam in its freighters only (asked for before), its tank empty. And a liquid
@@ -3608,6 +3629,22 @@ do -- The road network monitor shows what the provider and buffer depots on its 
   check("the remote interface refuses another reading", not road_monitor.set_reading(monitor, "everything"))
   fire("on_gui_closed", { player_index = 15, element = panel })
   check("E or Esc closes the panel", screen.jatz_monitor_frame == nil)
+  fire("on_gui_opened", { player_index = 15, entity = monitor })
+  fire("on_gui_click", { player_index = 15, element = screen.jatz_monitor_frame.titlebar.jatz_monitor_close })
+  check("the titlebar close button closes the monitor panel", screen.jatz_monitor_frame == nil)
+  -- Legacy monitor panels (missing tags.layout) rebuild into the Concept C panel on refresh.
+  local old_monitor = screen.add({ name = "jatz_monitor_frame" })
+  old_monitor.add({ name = "inner" })
+  storage.monitor_gui = { [15] = monitor }
+  nth[30]()
+  check(
+    "a legacy monitor panel rebuilds on refresh",
+    screen.jatz_monitor_frame ~= old_monitor
+      and screen.jatz_monitor_frame.tags
+      and screen.jatz_monitor_frame.tags.layout == 1
+      and screen.jatz_monitor_frame.inner.section_output ~= nil
+  )
+  fire("on_gui_closed", { player_index = 15, element = screen.jatz_monitor_frame })
   -- Back to providers and buffers, without the buffer, for the rest.
   check("setup", road_monitor.set_reading(monitor, "supply"))
   removed(buffer)

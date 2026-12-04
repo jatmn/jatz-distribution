@@ -304,6 +304,59 @@ local function contents(members, reading, force)
   return filters, counted
 end
 
+-- Live snapshot for an open monitor window (scripts/road-monitor-gui.lua): road adjacency,
+-- connected wire colors, enabled matching depot count, and current signals (largest first).
+-- Runs only while a player has the monitor window open.
+function road_monitor.inspect(entity)
+  local monitor = monitor_of(entity)
+  if not monitor then
+    return nil
+  end
+  local reading = monitor.reading or READINGS[1]
+  local roles = ROLES[reading]
+  local on_road = false
+  local surface = entity.surface
+  if surface and surface.valid ~= false and surface.get_tile and entity.position then
+    local x, y = math.floor(entity.position.x), math.floor(entity.position.y)
+    for _, offset in ipairs(NEIGHBOURS) do
+      local tile = surface.get_tile(x + offset[1], y + offset[2])
+      if tile and tile.valid and ROAD[tile.name] then
+        on_road = true
+        break
+      end
+    end
+  end
+  local depots = 0
+  for unit_number in pairs(monitor.depots) do
+    local depot = storage.depots and storage.depots[unit_number]
+    if
+      depot
+      and depot.entity.valid
+      and depot.entity.force == entity.force
+      and roles[depot.role]
+      and logistics.enabled(depot)
+    then
+      depots = depots + 1
+    end
+  end
+  local filters = contents(monitor.depots, reading, entity.force)
+  table.sort(filters, function(a, b)
+    if a.min ~= b.min then
+      return a.min > b.min
+    end
+    if a.value.type ~= b.value.type then
+      return a.value.type < b.value.type
+    end
+    if a.value.name ~= b.value.name then
+      return a.value.name < b.value.name
+    end
+    return (a.value.quality or QUALITY) < (b.value.quality or QUALITY)
+  end)
+  local red = entity.get_circuit_network(defines.wire_connector_id.circuit_red) ~= nil
+  local green = entity.get_circuit_network(defines.wire_connector_id.circuit_green) ~= nil
+  return { reading = reading, road = on_road, red = red, green = green, depots = depots, signals = filters }
+end
+
 -- What the monitors whose signals are on `network` (a LuaCircuitNetwork) show for depot
 -- `unit_number` now: a list of counts by key (depot_circuit.key), for its condition to leave out.
 function road_monitor.counted(unit_number, network)

@@ -1114,7 +1114,7 @@ end
 
 -- The freighter slot clicked: put freighters in from the cursor, or take them out.
 local function on_gui_click(event)
-  if network_gui.on_gui_click(event) then
+  if monitor_gui.on_gui_click(event) or network_gui.on_gui_click(event) then
     return
   end
   if event.element.name == FLUSH then
@@ -1425,6 +1425,7 @@ end
 -- Keep the status line, the checkboxes, the quality row, priority and circuit light current while
 -- the window is open: other players, Copy and Paste settings and mods change them too.
 local function refresh()
+  monitor_gui.refresh()
   if not storage.request_gui then
     return
   end
@@ -1493,6 +1494,7 @@ end
 -- today's list. Built again after the depots' requests are normalized (a request for a quality
 -- that is gone is normal now), so each panel shows and means what the request is.
 function request_gui.on_configuration_changed()
+  monitor_gui.on_configuration_changed()
   for index, entity in pairs(storage.request_gui or {}) do
     local player = game.get_player(index)
     if player and player.valid and entity.valid and frame_of(player) then
