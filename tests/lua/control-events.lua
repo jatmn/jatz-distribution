@@ -3562,26 +3562,29 @@ do -- The road network monitor shows what the provider and buffer depots on its 
       and prov_gui["item/iron-plate/uncommon"] ~= nil
       and prov_gui["item/iron-plate/uncommon"].number == 2
   )
-  -- Virtual signals map to virtual-signal/<name> and prototypes.virtual_signal, and omitted filter types default to item.
+  -- Virtual signals map to virtual-signal/<name> and prototypes.virtual_signal, and omitted filter types default to item
+  -- (equal counts exercise the type tiebreaker in road_monitor.inspect's sort comparator).
   do
     local saved_virtual = prototypes.virtual_signal["signal-A"]
     prototypes.virtual_signal["signal-A"] = { localised_name = "Signal A" }
     sections[1].filters = {
       { value = { type = "virtual", name = "signal-A" }, min = 7 },
-      { value = { name = "iron-plate" }, min = 5 },
+      { value = { name = "iron-plate" }, min = 7 },
     }
     nth[30]()
     local special_gui, special_count = gui_signals()
     check(
       "virtual signal preview uses virtual-signal sprite and localized name, and omitted filter type defaults to item",
       special_count == 2
+        and output_section.signals_table.children[1].sprite == "item/iron-plate"
+        and output_section.signals_table.children[2].sprite == "virtual-signal/signal-A"
         and special_gui["virtual/signal-A/normal"] ~= nil
         and special_gui["virtual/signal-A/normal"].sprite == "virtual-signal/signal-A"
         and special_gui["virtual/signal-A/normal"].number == 7
         and special_gui["virtual/signal-A/normal"].tooltip[2] == "Signal A"
         and special_gui["item/iron-plate/normal"] ~= nil
         and special_gui["item/iron-plate/normal"].sprite == "item/iron-plate"
-        and special_gui["item/iron-plate/normal"].number == 5
+        and special_gui["item/iron-plate/normal"].number == 7
     )
     prototypes.virtual_signal["signal-A"] = saved_virtual
   end
