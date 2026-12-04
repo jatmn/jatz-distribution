@@ -3516,28 +3516,75 @@ do -- The road network monitor shows what the provider and buffer depots on its 
     road_monitor.update()
     return shown()
   end
+  local function gui_signals()
+    local by_name = {}
+    for _, child in ipairs(output_section.signals_table.children) do
+      by_name[child.name] = child
+    end
+    return by_name, #output_section.signals_table.children
+  end
   seen = choose("supply")
+  nth[30]()
+  local supply_gui, supply_count = gui_signals()
   check(
     "provider, storage and buffer depots: the buffer's stone and storage's steel too",
     seen["item:stone:normal"] == 3
       and seen["item:steel-plate:normal"] == 43
       and seen["item:iron-plate:normal"] == 10
       and seen["item:wood:normal"] == nil
+      and supply_count == 6
+      and supply_gui["item/stone/normal"] ~= nil
+      and supply_gui["item/stone/normal"].number == 3
   )
   -- Switching readings updates the combinator's published output and the GUI grid immediately in lockstep.
   local prov_button = reading_section.jatz_monitor_reading_providers
   prov_button.state = true
   fire("on_gui_checked_state_changed", { player_index = 15, element = prov_button })
   local immediate = shown()
+  local prov_gui, prov_count = gui_signals()
   check(
-    "switching reading updates combinator output immediately before the next 1s tick",
+    "switching reading updates combinator output and GUI signal grid immediately before the next 1s tick",
     immediate["item:stone:normal"] == nil
       and immediate["item:steel-plate:normal"] == 43
       and immediate["item:iron-plate:normal"] == 10
-      and output_section.signals_table.children[1].sprite == "fluid/water"
-      and output_section.signals_table.children[2].sprite == "item/steel-plate"
-      and output_section.signals_table.children[2].number == 43
+      and prov_count == 5
+      and prov_gui["item/stone/normal"] == nil
+      and prov_gui["fluid/water/normal"] ~= nil
+      and prov_gui["fluid/water/normal"].sprite == "fluid/water"
+      and prov_gui["fluid/water/normal"].number == 1500
+      and prov_gui["item/steel-plate/normal"] ~= nil
+      and prov_gui["item/steel-plate/normal"].sprite == "item/steel-plate"
+      and prov_gui["item/steel-plate/normal"].number == 43
+      and prov_gui["item/iron-plate/normal"] ~= nil
+      and prov_gui["item/iron-plate/normal"].number == 10
+      and prov_gui["item/iron-ore/normal"] ~= nil
+      and prov_gui["item/iron-ore/normal"].number == 4
+      and prov_gui["item/iron-plate/uncommon"] ~= nil
+      and prov_gui["item/iron-plate/uncommon"].number == 2
   )
+  -- Virtual signals map to virtual-signal/<name> and prototypes.virtual_signal, and omitted filter types default to item.
+  do
+    local saved_virtual = prototypes.virtual_signal["signal-A"]
+    prototypes.virtual_signal["signal-A"] = { localised_name = "Signal A" }
+    sections[1].filters = {
+      { value = { type = "virtual", name = "signal-A" }, min = 7 },
+      { value = { name = "iron-plate" }, min = 5 },
+    }
+    nth[30]()
+    local special_gui, special_count = gui_signals()
+    check(
+      "virtual signal preview uses virtual-signal sprite and localized name, and omitted filter type defaults to item",
+      special_count == 2
+        and special_gui["virtual/signal-A/normal"] ~= nil
+        and special_gui["virtual/signal-A/normal"].sprite == "virtual-signal/signal-A"
+        and special_gui["virtual/signal-A/normal"].number == 7
+        and special_gui["virtual/signal-A/normal"].tooltip[2] == "Signal A"
+        and special_gui["item/iron-plate/normal"] ~= nil
+        and special_gui["item/iron-plate/normal"].sprite == "item/iron-plate"
+        and special_gui["item/iron-plate/normal"].number == 5
+    )
+    prototypes.virtual_signal["signal-A"] = saved_virtual
+  end
   seen = choose("providers")
   check(
     "provider and storage depots only: no stone, keeps storage steel",
@@ -5250,9 +5297,9 @@ do -- Network command center: real GUI events and production snapshots, fake eng
   liquid.reserve = { name = "water", amount = 250 }
   liquid.request = { item = "water", count = 500 }
   placed("jatz-provider-depot", 1, { { name = "copper-plate", quality = "normal", count = 7 } }, other)
-  for _, name in ipairs({ "iron-plate", "copper-plate", "wood" }) do
+  for name, label in pairs({ ["iron-plate"] = "Iron plate", ["copper-plate"] = "Copper plate", wood = "Wood" }) do
     prototypes.item[name] = prototypes.item[name] or { stack_size = 100 }
-    prototypes.item[name].localised_name = name
+    prototypes.item[name].localised_name = label
   end
   prototypes.fluid.water.localised_name = "Water"
   local parked = script_inventory()
@@ -5382,10 +5429,11 @@ do -- Network command center: real GUI events and production snapshots, fake eng
       and row("item").needed.caption == "19"
   )
   check(
-    "resource cells show icon, name and hover definitions",
+    "resource cells show icon, localized name and hover definitions",
     row("item").resource_cell.resource_icon.sprite == "item/iron-plate"
-      and row("item").resource_cell.resource_name.caption == "iron-plate"
-      and row("item").resource_cell.resource_icon.tooltip[2] == "iron-plate"
+      and row("item").resource_cell.resource_name.caption == "Iron plate"
+      and row("item").resource_cell.resource_icon.tooltip[2] == "Iron plate"
+      and row("item").resource_cell.resource_name.tooltip[2] == "Iron plate"
       and row("item").resource_cell.resource_icon.tooltip[4][1] == "jatz-network.resource-tooltip"
   )
   check(

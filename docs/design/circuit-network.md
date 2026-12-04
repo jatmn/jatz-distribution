@@ -41,6 +41,7 @@ A container or storage tank can't send signals of a script's choosing, so a hidd
 ## The enable/disable condition
 
 - Every delivery depot has one (role not `fuel`), including a Mining Drones mining depot ([compatibility](compatibility.md)). Fuel depots have none: freighters refuel there whatever its wires say.
+- `scripts/request-gui.lua` (`add_circuit`) renders the **Enable/disable** toggle, mode radios, condition editor, and (for request, buffer, and storage depots) the **Also sends** row inside the panel's **Circuit control** section (`add_section`, using `subheader_frame` / `repeated_subheader_frame`).
 - `depot_circuit.condition` normalises any condition (panel, blueprint tag, another mod); `allows` reads it as the game's own conditions do. Red and green are added with 32-bit wrap-around before anything is compared.
 - Configuration changes normalise stored conditions again, so removed mods' signals drop out.
 - Switched off, a depot sends nothing (trips out finish) and is no source.
@@ -88,12 +89,13 @@ Freighters promise what they will load at a provider ([roads and deliveries](roa
 
 - `jatz-road-monitor` is a copy of the constant combinator with our own model in the liquid depots' finish (the owner, November 5, 2026). Base graphics can't be recoloured to it (tints only multiply channels), and copies of them may not be committed. Art: [assets/depots/README.md](../../assets/depots/README.md).
 - No fast replaceable group and no `next_upgrade`, so it is never swapped for a constant combinator. It collides with road, so it is built beside it. Research: [research and recipes](research-and-recipes.md).
-- It outputs one reading (the owner's request, November 5, 2026): `supply` (default), `providers`, `requests` or `needs`. Storage inventory counts with providers in both stock readings.
+- It outputs one reading (the owner's request, November 5, 2026): `supply` (default), `providers`, `requests` or `needs`. `connect` includes `storage` depots alongside `provider`, `buffer`, and `request`, so storage inventory counts with providers in both stock readings (`supply` and `providers`).
+- `set_reading` calls `refresh(monitor)` immediately so the combinator's published signals and the open window stay in lockstep before the next once-a-second update.
 - Only enabled depots of its own force count, checked at each read. Freighters on the road are not counted.
 - A depot is on its network when its loading zone tile is on the monitor's road; that is found again only for surfaces marked changed.
 - It owns its whole output. Copy and Paste settings from a constant combinator, or a blueprint, brings that combinator's on/off switch and sections with it (probed on 2.1.24), so it resets them before writing its filters.
 - A combinator's output reaches the wire a tick later, so a monitor remembers what it counted for each depot, now and the tick before. That holds only while its signals are always what it counted, so a new monitor (a clone or blueprint too) shows its own reading at once.
-- Its own panel replaces the combinator's window, so its signals can't be edited.
+- Its own panel (`scripts/road-monitor-gui.lua`) replaces the combinator's window, so its signals can't be edited. It renders an `inside_shallow_frame` with a titlebar close button and two subheader sections: **Output reading** (radios) and **Output signals** (live road/wire status, enabled matching depot count, and up to 16 sorted signal slots with hover tooltips, mapping `virtual` filters to `virtual-signal/<name>` sprites and `prototypes.virtual_signal`). `road_monitor.inspect(entity)` builds that live snapshot only while a player has the monitor window open (on open, reading change, and `request-gui.lua`'s 30-tick refresh); `frame.tags.layout` rebuilds older open panels automatically.
 - A replaced depot's counts move with `road_monitor.replaced` ([logistic robots and replacing depots](depots-robots-and-replacing.md)).
 
 ## Tests

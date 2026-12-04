@@ -6,8 +6,8 @@
 -- depot's circuit condition to it to switch the depot on or off by what the road network has.
 -- The reading (`READINGS`, chosen in its panel, scripts/road-monitor-gui.lua; the owner's request,
 -- November 5, 2026, so a condition reads one thing at a time):
--- - "supply", the default: what provider and buffer depots hold, what freighters can fetch;
--- - "providers": what provider depots hold;
+-- - "supply", the default: what provider, storage and buffer depots hold, what freighters can fetch;
+-- - "providers": what provider and storage depots hold;
 -- - "requests": what request depots hold;
 -- - "needs": what request depots still need, their request less what they hold and what
 --   freighters are bringing, none for one marked for deconstruction (logistics.missing).
@@ -88,7 +88,7 @@ function road_monitor.get_reading(entity)
   return monitor and (monitor.reading or READINGS[1]) or nil
 end
 
--- Set a monitor's reading; its signals follow at the next update. Returns false, changing
+-- Set a monitor's reading and refresh its signals immediately. Returns false, changing
 -- nothing, for anything else or another reading.
 function road_monitor.set_reading(entity, reading)
   local monitor = monitor_of(entity)
@@ -125,10 +125,8 @@ function road_monitor.add(entity, tags, source)
     script.register_on_object_destroyed(entity)
   end
   local reading = (tags and tags[TAG]) or road_monitor.get_reading(source)
-  if type(reading) == "string" then
-    road_monitor.set_reading(entity, reading)
-  end
-  if new then
+  local refreshed = type(reading) == "string" and road_monitor.set_reading(entity, reading)
+  if new and not refreshed then
     refresh(monitor)
   end
   road_monitor.changed(entity.surface_index)
@@ -347,7 +345,7 @@ function road_monitor.inspect(entity)
       local section = behavior.get_section(index)
       if section and section.filters then
         for _, filter in ipairs(section.filters) do
-          if filter and filter.value and (filter.min or 0) > 0 then
+          if filter and filter.value and filter.value.name and (filter.min or 0) > 0 then
             filters[#filters + 1] = filter
           end
         end
@@ -358,8 +356,9 @@ function road_monitor.inspect(entity)
     if a.min ~= b.min then
       return a.min > b.min
     end
-    if a.value.type ~= b.value.type then
-      return a.value.type < b.value.type
+    local at, bt = a.value.type or "item", b.value.type or "item"
+    if at ~= bt then
+      return at < bt
     end
     if a.value.name ~= b.value.name then
       return a.value.name < b.value.name
@@ -508,10 +507,9 @@ function road_monitor.on_settings_pasted(event)
     return
   end
   local reading = road_monitor.get_reading(event.source)
-  if reading then
-    road_monitor.set_reading(event.destination, reading)
+  if not (reading and road_monitor.set_reading(event.destination, reading)) then
+    refresh(monitor)
   end
-  refresh(monitor)
 end
 
 -- Blueprints keep a monitor's reading as a tag when it isn't the default (logistics.setup_blueprint

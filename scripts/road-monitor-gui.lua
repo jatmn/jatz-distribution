@@ -30,9 +30,31 @@ local function close(player)
   end
 end
 
+-- Each signal type, and where `prototypes` lists that type's prototypes (matching scripts/depot-circuit.lua).
+local PROTO_GROUPS = {
+  item = "item",
+  fluid = "fluid",
+  virtual = "virtual_signal",
+  entity = "entity",
+  recipe = "recipe",
+  ["space-location"] = "space_location",
+  ["asteroid-chunk"] = "asteroid_chunk",
+  quality = "quality",
+}
+
+local function signal_key(value)
+  return (value.type or "item") .. "/" .. value.name .. "/" .. (value.quality or "normal")
+end
+
+local function sprite_path(value)
+  local kind = value.type or "item"
+  return (kind == "virtual" and "virtual-signal" or kind) .. "/" .. value.name
+end
+
 local function signal_tooltip(value, count)
-  local kind, name, grade = value.type, value.name, value.quality
-  local list = prototypes[kind]
+  local kind, name, grade = value.type or "item", value.name, value.quality
+  local group = PROTO_GROUPS[kind]
+  local list = group and prototypes[group]
   local proto = list and list[name]
   local label = proto and proto.localised_name or name
   if grade and grade ~= "normal" then
@@ -93,9 +115,7 @@ local function show_output(inner, entity)
   local slots = grid.children
   local same = #slots == shown
   for index = 1, shown do
-    local v = signals[index].value
-    local key = v.type .. "/" .. v.name .. "/" .. (v.quality or "normal")
-    same = same and slots[index].name == key
+    same = same and slots[index].name == signal_key(signals[index].value)
   end
   if same then
     for index = 1, shown do
@@ -110,9 +130,9 @@ local function show_output(inner, entity)
       local v = filter.value
       grid.add({
         type = "sprite-button",
-        name = v.type .. "/" .. v.name .. "/" .. (v.quality or "normal"),
+        name = signal_key(v),
         style = "transparent_slot",
-        sprite = v.type .. "/" .. v.name,
+        sprite = sprite_path(v),
         number = filter.min,
         tooltip = signal_tooltip(v, filter.min),
       })
