@@ -1,0 +1,2 @@
+  Bugfixes:
+    - Full loads only disables the minimum-load slider and text field on item request and buffer depots.

@@ -2560,6 +2560,8 @@ do -- The priority slider: provider depots get a panel with it and their circuit
   check("the request panel has minimum-load controls", minimum_row ~= nil)
   local minimum_slider = minimum_row.jatz_request_minimum_load_slider
   local minimum = minimum_row.jatz_request_minimum_load_count
+  full_loads.state = false
+  fire("on_gui_checked_state_changed", { player_index = 11, element = full_loads })
   check("the minimum starts off", minimum.text == "0" and minimum_slider.slider_value == 0 and full_loads.enabled)
   minimum_slider.slider_value = 15
   fire("on_gui_value_changed", { player_index = 11, element = minimum_slider })
@@ -2573,12 +2575,16 @@ do -- The priority slider: provider depots get a panel with it and their circuit
     "the input drops leading zeros immediately and moves the slider",
     minimum.text == "25" and minimum_slider.slider_value == 25 and logistics.get_minimum_load(request) == 25
   )
+  assert(logistics.set_full_loads(request, true))
+  nth[30]()
   minimum.text = "0000"
   fire("on_gui_text_changed", { player_index = 11, element = minimum, text = minimum.text })
   check(
     "typing zero restores the prior Full loads only choice",
     minimum.text == "0" and minimum_slider.slider_value == 0 and full_loads.enabled and full_loads.state
   )
+  full_loads.state = false
+  fire("on_gui_checked_state_changed", { player_index = 11, element = full_loads })
   minimum.text = ""
   fire("on_gui_text_changed", { player_index = 11, element = minimum, text = minimum.text })
   nth[30]()
@@ -2603,6 +2609,7 @@ do -- The priority slider: provider depots get a panel with it and their circuit
   nth[30]()
   check("and back off", from_buffers.state == false)
   -- A panel left open across the update that added the checkbox: rebuilt with it.
+  assert(logistics.set_full_loads(request, true))
   full_loads.destroy()
   nth[30]()
   inner = relative.jatz_request_frame.children[1]
@@ -2610,6 +2617,79 @@ do -- The priority slider: provider depots get a panel with it and their circuit
     "a panel from before the checkbox is rebuilt with it, ticked as the depot is",
     inner.jatz_request_full_loads and inner.jatz_request_full_loads.state == true
   )
+end
+
+do -- Both item depot panels keep the two load rules mutually exclusive.
+  local logistics = require("scripts.logistics")
+  local relative = element()
+  local player = { index = 11, valid = true, gui = { relative = relative } }
+  game.get_player = function()
+    return player
+  end
+  player.get_main_inventory = function() end
+  storage.request_gui = {}
+  for index, role in ipairs({ "request", "buffer" }) do
+    local entity = depot(230 + index * 10)
+    entity.name = "jatz-" .. role .. "-depot"
+    fire("on_built_entity", { entity = entity })
+    assert(logistics.set_full_loads(entity, true))
+    fire("on_gui_opened", { player_index = 11, entity = entity })
+    local panel = relative.jatz_request_frame.children[1]
+    local rules = panel.section_rules or panel
+    local full = rules.jatz_request_full_loads
+    local row = rules.minimum_load_row
+    local slider, field = row.jatz_request_minimum_load_slider, row.jatz_request_minimum_load_count
+    check(
+      role .. " opens with the minimum disabled when Full loads only is active",
+      slider.enabled == false and field.enabled == false
+    )
+    nth[30]()
+    check(
+      role .. " keeps both minimum inputs disabled after refresh",
+      slider.enabled == false and field.enabled == false
+    )
+
+    full.state = false
+    fire("on_gui_checked_state_changed", { player_index = 11, element = full })
+    check(
+      role .. " unticking Full loads only immediately enables both minimum inputs",
+      slider.enabled and field.enabled
+    )
+    assert(logistics.set_full_loads(entity, true))
+    -- The panel still shows the old state until refresh. Neither handler may trust it.
+    slider.slider_value = 12
+    fire("on_gui_value_changed", { player_index = 11, element = slider })
+    check(role .. " ignores a stale slider event", logistics.get_minimum_load(entity) == 0)
+    field.text = "24"
+    fire("on_gui_text_changed", { player_index = 11, element = field, text = field.text })
+    check(role .. " ignores a stale text event", logistics.get_minimum_load(entity) == 0)
+    nth[30]()
+    check(
+      role .. " refreshes the minimum inputs from the depot setting",
+      full.state and slider.enabled == false and field.enabled == false
+    )
+
+    full.state = false
+    fire("on_gui_checked_state_changed", { player_index = 11, element = full })
+    slider.slider_value = 12
+    fire("on_gui_value_changed", { player_index = 11, element = slider })
+    check(role .. " setting a minimum disables Full loads only", not full.enabled and field.text == "12")
+    full.state = true
+    fire("on_gui_checked_state_changed", { player_index = 11, element = full })
+    check(role .. " refuses Full loads only while the minimum is positive", not logistics.get_full_loads(entity))
+    assert(logistics.set_full_loads(entity, true))
+    nth[30]()
+    check(
+      role .. " can still edit a saved minimum that overrides the full-load preference",
+      slider.enabled and field.enabled
+    )
+    field.text = "0"
+    fire("on_gui_text_changed", { player_index = 11, element = field, text = field.text })
+    check(
+      role .. " clearing the minimum restores the saved full-load preference and disables both inputs",
+      full.enabled and full.state and slider.enabled == false and field.enabled == false
+    )
+  end
 end
 
 do -- Priority in blueprints: kept for provider and buffer depots, and restored when built.

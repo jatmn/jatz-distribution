@@ -136,7 +136,7 @@ Factorio records a removal from the entity alone, so undo would bring back a bar
 - `FluidPrototypeFilter` has no `is-parameter`; parameter fluids are left out by their `parameters` subgroup.
 - A pipe window doesn't show the character inventory, so a liquid depot's panel adds the player's main inventory.
 - The amount field keeps the text while the player types. On Enter or after typing stops, it removes leading zeros and shows any capacity limit. An empty field stays empty when it asks for zero.
-- The minimum-load slider and field stay in sync, and the minimum field strips leading zeros immediately.
+- The minimum-load slider and field stay in sync, and the minimum field strips leading zeros immediately. A positive minimum keeps both inputs editable and disables the full-load checkbox. An active full-load rule disables both minimum inputs. The panel preserves the saved full-load preference when a minimum overrides it.
 - Every `logistics.status` needs an entry in `request_gui.lights` (`tests/lua/control-events.lua` checks).
 
 ## Debugging and tests

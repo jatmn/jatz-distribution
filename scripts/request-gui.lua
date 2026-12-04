@@ -278,6 +278,11 @@ local function show_request_count(field, entity, now)
   field.tags = {}
 end
 
+-- A saved minimum takes precedence over the full-load preference, including on pasted depots.
+local function minimum_load_enabled(count, full_loads)
+  return count > 0 or not full_loads
+end
+
 -- The slider covers one load of the selected item and still represents any higher typed amount.
 -- Leave a cleared field blank while the player edits it; a slider move or Enter writes zero.
 local function show_minimum_load(inner, entity, normalize_empty)
@@ -287,6 +292,13 @@ local function show_minimum_load(inner, entity, normalize_empty)
   end
   local count = logistics.get_minimum_load(entity)
   local slider, field = row[MINIMUM_LOAD_SLIDER], row[MINIMUM_LOAD_COUNT]
+  local full = row.parent[FULL_LOADS]
+  local full_loads = logistics.get_full_loads(entity)
+  if full.state ~= full_loads then
+    full.state = full_loads
+  end
+  local enabled = minimum_load_enabled(count, full_loads)
+  slider.enabled, field.enabled = enabled, enabled
   local maximum = math.max(1, logistics.item_load_capacity(entity), count)
   if slider.get_slider_maximum() ~= maximum then
     slider.set_slider_minimum_maximum(0, maximum)
@@ -305,6 +317,7 @@ end
 
 local function add_minimum_load(inner, entity)
   local count = logistics.get_minimum_load(entity)
+  local enabled = minimum_load_enabled(count, logistics.get_full_loads(entity))
   local row = inner.add({ type = "flow", name = "minimum_load_row", direction = "horizontal" })
   row.style.vertical_align = "center"
   local tooltip = { "jatz-gui.request-minimum-load-tooltip" }
@@ -312,6 +325,7 @@ local function add_minimum_load(inner, entity)
   row.add({
     type = "slider",
     name = MINIMUM_LOAD_SLIDER,
+    enabled = enabled,
     minimum_value = 0,
     maximum_value = math.max(1, logistics.item_load_capacity(entity), count),
     value = count,
@@ -322,6 +336,7 @@ local function add_minimum_load(inner, entity)
   local field = row.add({
     type = "textfield",
     name = MINIMUM_LOAD_COUNT,
+    enabled = enabled,
     text = tostring(count),
     numeric = true,
     allow_decimal = false,
@@ -915,7 +930,11 @@ end
 local function on_gui_text_changed(event)
   if event.element.name == MINIMUM_LOAD_COUNT then
     local entity = opened_depot(game.get_player(event.player_index), true)
-    if entity and logistics.set_minimum_load(entity, tonumber(event.text) or 0) then
+    if
+      entity
+      and minimum_load_enabled(logistics.get_minimum_load(entity), logistics.get_full_loads(entity))
+      and logistics.set_minimum_load(entity, tonumber(event.text) or 0)
+    then
       show_minimum_load(event.element.parent.parent, entity)
     end
     return
@@ -1122,6 +1141,9 @@ local function on_gui_checked_state_changed(event)
     local entity = opened_depot(game.get_player(event.player_index))
     if entity and logistics.get_minimum_load(entity) == 0 then
       logistics.set_full_loads(entity, event.element.state)
+      if event.element.parent then
+        show_minimum_load(event.element.parent, entity)
+      end
     end
     return
   end
@@ -1165,7 +1187,11 @@ end
 local function on_gui_value_changed(event)
   if event.element.name == MINIMUM_LOAD_SLIDER then
     local entity = opened_depot(game.get_player(event.player_index), true)
-    if entity and logistics.set_minimum_load(entity, event.element.slider_value) then
+    if
+      entity
+      and minimum_load_enabled(logistics.get_minimum_load(entity), logistics.get_full_loads(entity))
+      and logistics.set_minimum_load(entity, event.element.slider_value)
+    then
       show_minimum_load(event.element.parent.parent, entity, true)
     end
     return

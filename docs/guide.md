@@ -73,7 +73,7 @@ Tick **Full loads only** on a request or buffer depot (item or liquid) to keep f
 
 Use the slider or type a whole number on an item request or buffer depot. The freighter sets off when a source has that many items available, the freighter can carry them, and the depot needs and has room for them. It can bring more when stock, capacity and demand allow. If it takes 45 items on a request for 60 with a minimum of 30, the remaining 15 wait until the depot needs 30 again.
 
-The slider covers one load of the selected item. You can type a higher amount to wait for a larger freighter or higher capacity. A positive minimum greys out **Full loads only**. Set the minimum to 0 to turn it off and restore the checkbox's previous setting.
+The slider covers one load of the selected item. You can type a higher amount to wait for a larger freighter or higher capacity. Untick **Full loads only** to edit the minimum. A positive minimum greys out the checkbox. Set the minimum to 0 to restore the checkbox's previous setting.
 
 ### Trash unrequested
 
