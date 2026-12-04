@@ -39,8 +39,9 @@ Issue #139 on `queue/depot-139`. Factorio 2.1.25 (build 88022) headless on Linux
 Issue #146 on `fix/storage-depot-yellow`, based on `f2d1b50`. Factorio 2.1.25 (build 88022) headless on Linux.
 
 - The data-stage check rejected the original red paint. The packaged mod passed with the base game and Space Age, including checks for matching yellow paint on all four building directions and the wreck, and the Storage icon on the item, building and wreck. The placement fixture still checks the facing of each spawned Storage wreck.
-- The regenerated icon matched its committed pixels at all four mipmap levels. The graphical-client check remains pending.
+- The regenerated icon matched its committed pixels at all four mipmap levels.
 - The standalone artwork fixture's sprite references resolve against the sheets staged by its runner. Its headless placement, rotation, pipe and save reload checks passed.
+- **Graphical check passed (owner-confirmed).** The Storage depot's yellow building, icon and wreck were verified in game.
 
 ## Storage depots (December 4, 2026)
 
