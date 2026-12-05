@@ -28,7 +28,7 @@ All three Mining Drones mods name their depot `mining-depot`, an `assembling-mac
 
 ## Asphalt Roads Patched
 
-The optional dependency loads Asphalt Roads Patched's tile definitions before the road collision pass. The base asphalt and the markings that merge into it keep their own collision masks. The runtime reads the drivable tile prototypes, so markings disabled at startup never enter the road network. See [roads and deliveries](roads-and-deliveries.md#road-tiles-and-collision-layers).
+The optional dependency loads Asphalt Roads Patched's tile definitions before the road collision pass. The base asphalt and the markings that merge into it keep their own collision masks. The runtime reads the drivable tile prototypes, so markings disabled at startup never enter the road network. Freighters also collide with the structures that block Jat'z roads. Building and removing those structures on asphalt updates deliveries through the existing route logic. See [roads and deliveries](roads-and-deliveries.md#road-tiles-and-collision-layers).
 
 ## Tests
 

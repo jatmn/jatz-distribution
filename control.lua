@@ -18,6 +18,8 @@ local legacy_depots = require("scripts.legacy-depots")
 local depot_upgrades = require("scripts.depot-upgrades")
 local depot_swap = require("scripts.depot-swap")
 local network_gui = require("scripts.network-gui")
+local road_tiles = require("scripts.road-tiles")
+local asphalt_obstacles = require("scripts.asphalt-obstacles")
 
 -- Road laid (`added`) or removed or covered (`removed`) on a surface: deliveries re-plan, and road
 -- network monitors there work out their networks again. `tiles`: the tiles that changed (each with
@@ -133,7 +135,7 @@ for _, event in ipairs({
   defines.events.script_raised_revive,
   defines.events.on_space_platform_built_entity,
 }) do
-  script.on_event(event, on_built, built_filters)
+  script.on_event(event, asphalt_obstacles.handle(on_built, built_filters, logistics.on_roads_changed, true))
 end
 -- Freighters, request and buffer depots' truck chests and depots' circuit output combinators cloned
 -- along with an area are removed: they belong to the original's trips and depots, and a cloned
@@ -154,7 +156,7 @@ end
 -- Another mod cloning a depot (or a whole area): the clone is a new depot with the original's
 -- request, and a cloned Fuel depot keeps the original's liquid fuel. A cloned freighter has no
 -- trip, and a cloned truck chest no depot, so they are removed (logistics.on_cloned).
-script.on_event(defines.events.on_entity_cloned, function(event)
+local function on_cloned(event)
   local entity = event.destination
   if entity.valid and entity.name == tunnels.name then
     -- A cloned portal is a portal like any built one.
@@ -171,7 +173,11 @@ script.on_event(defines.events.on_entity_cloned, function(event)
       depot_changed(entity)
     end
   end
-end, clone_filters)
+end
+script.on_event(
+  defines.events.on_entity_cloned,
+  asphalt_obstacles.handle(on_cloned, clone_filters, logistics.on_roads_changed, true)
+)
 -- Request and buffer depots: the depots that hold freighters.
 local requesting_filters = {}
 for name in pairs(logistics.fleet) do
@@ -186,17 +192,18 @@ for _, event in ipairs({
   defines.events.on_robot_mined_entity,
   defines.events.on_space_platform_mined_entity,
 }) do
-  script.on_event(event, function(mined)
+  local function on_mined(mined)
     if not depot_upgrades.mined(mined.entity) and not depot_swap.replacing(mined.entity) then
       logistics.on_depot_mined(mined)
     end
-  end, filters)
+  end
+  script.on_event(event, asphalt_obstacles.handle(on_mined, filters, logistics.on_roads_changed, false))
 end
 -- Mined by a player: also the removal undo.player_removing's settings were read for (below). A
 -- player replacing a depot by itself at another quality removes it too: the game puts that
 -- removal on their undo stack, so its settings go on it like any other's, though its freighters
 -- stay with the new one.
-script.on_event(defines.events.on_player_mined_entity, function(event)
+local function on_player_mined(event)
   undo.player_removed(event.entity, event.player_index)
   if
     depot_upgrades.mined(event.entity, event.player_index) or depot_swap.replacing(event.entity, event.player_index)
@@ -204,7 +211,11 @@ script.on_event(defines.events.on_player_mined_entity, function(event)
     return
   end
   logistics.on_depot_mined(event)
-end, filters)
+end
+script.on_event(
+  defines.events.on_player_mined_entity,
+  asphalt_obstacles.handle(on_player_mined, filters, logistics.on_roads_changed, false)
+)
 -- A player's builds, for telling a depot placed over itself at another quality, or over the other
 -- of a request and buffer depot, from one mined.
 script.on_event(defines.events.on_pre_build, function(event)
@@ -249,12 +260,19 @@ end)
 -- upgrade, then script_raised_built for the new one, in one tick): the new one keeps them
 -- (scripts/depot-swap.lua), as when robots carry out the upgrade. One destroyed outright while so
 -- marked leaves them when it is gone (depot_swap.gone, below).
-script.on_event(defines.events.on_entity_died, logistics.on_depot_destroyed, requesting_filters)
-script.on_event(defines.events.script_raised_destroy, function(event)
+script.on_event(
+  defines.events.on_entity_died,
+  asphalt_obstacles.handle(logistics.on_depot_destroyed, requesting_filters, logistics.on_roads_changed, false)
+)
+local function on_script_destroyed(event)
   if not depot_swap.destroying(event.entity) then
     logistics.on_depot_destroyed(event)
   end
-end, requesting_filters)
+end
+script.on_event(
+  defines.events.script_raised_destroy,
+  asphalt_obstacles.handle(on_script_destroyed, requesting_filters, logistics.on_roads_changed, false)
+)
 script.on_event(defines.events.on_player_rotated_entity, on_turned)
 script.on_event(defines.events.on_player_flipped_entity, on_turned)
 script.on_event(defines.events.on_entity_settings_pasted, function(event)
@@ -290,7 +308,7 @@ end)
 -- Road laid or removed, by anyone: freighters re-plan, and waiting requests try again at once.
 -- A tile placed over a depot's road makes that spot the player's; a depot's road mined by hand
 -- puts back the ground it covered.
-local ROADS = require("scripts.road-tiles").by_name
+local ROADS = road_tiles.by_name
 local function on_tiles_built(event)
   local removed = false
   for _, tile in pairs(event.tiles) do

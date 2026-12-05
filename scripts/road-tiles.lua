@@ -4,7 +4,7 @@ local constants = require("prototypes.constants")
 
 local names = { constants.road, constants.depot_road }
 local by_name = { [constants.road] = true, [constants.depot_road] = true }
-local road_tiles = { names = names, by_name = by_name }
+local road_tiles = { names = names, by_name = by_name, asphalt = {} }
 
 if script.active_mods.AsphaltRoadsPatched then
   -- Use the same collision layer as the engine's pathfinder. The optional mod's startup
@@ -15,10 +15,12 @@ if script.active_mods.AsphaltRoadsPatched then
   for name in pairs(drivable) do
     if not by_name[name] then
       names[#names + 1] = name
+      road_tiles.asphalt[#road_tiles.asphalt + 1] = name
       by_name[name] = true
     end
   end
   table.sort(names)
+  table.sort(road_tiles.asphalt)
 end
 
 return road_tiles

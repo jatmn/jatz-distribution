@@ -13,6 +13,9 @@ local constants = require("prototypes.constants")
 
 local roads = { [constants.road] = true, [constants.depot_road] = true }
 local asphalt = mods.AsphaltRoadsPatched and "Arci-asphalt"
+if asphalt then
+  data:extend({ { type = "collision-layer", name = constants.road_obstacle_layer } })
+end
 for name, tile in pairs(data.raw.tile) do
   -- Markings (including rotations) merge into the base asphalt. Keep their native placement
   -- rules by leaving their ground collision masks alone.
@@ -97,6 +100,11 @@ for entity_type in pairs(defines.prototypes.entity) do
           -- A mask that collides with nothing is meant to overlap anything; leave it so.
           if next(mask.layers) then
             mask.layers[constants.road_layer] = true
+            -- Asphalt can already be under these structures. Give freighters a way to
+            -- see the obstruction without applying Jat'z placement rules to asphalt.
+            if asphalt then
+              mask.layers[constants.road_obstacle_layer] = true
+            end
             entity[field[1]] = mask
           end
         end

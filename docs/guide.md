@@ -45,7 +45,7 @@ Freighters drive **only on road**. Road is a floor tile you craft and place like
 - Road can't be laid through cliffs: use [road tunnels](#road-tunnels).
 - On the map and minimap, road shows light green and freighters violet.
 
-With [Asphalt Roads Patched](https://mods.factorio.com/mod/AsphaltRoadsPatched) installed, freighters can drive on plain and marked asphalt. These tiles connect to Jat'z roads and work at loading zones, tunnel mouths, and beside road network monitors. Asphalt keeps its own building placement rules.
+With [Asphalt Roads Patched](https://mods.factorio.com/mod/AsphaltRoadsPatched) installed, freighters can drive on plain and marked asphalt. These tiles connect to Jat'z roads and work at loading zones, tunnel mouths, and beside road network monitors. Asphalt keeps its own building placement rules. A wall across an asphalt lane blocks freighter traffic until the lane is clear or another route is available.
 
 ## Road tunnels
 

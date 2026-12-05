@@ -547,6 +547,38 @@ local function depot(surface, role, x, y, trucks, force)
   return entity
 end
 
+-- An asphalt lane may have buildings. Give a request depot only one route through a real wall.
+local function setup_asphalt_obstacle()
+  if not script.active_mods.AsphaltRoadsPatched then
+    return
+  end
+  local area = game.create_surface("jatz-asphalt-obstacle", { width = 32, height = 32 })
+  area.request_to_generate_chunks({ 0, 0 }, 1)
+  area.force_generate_chunk_requests()
+  for _, entity in pairs(area.find_entities()) do
+    entity.destroy()
+  end
+  local tiles = {}
+  for x = -7, 7 do
+    tiles[#tiles + 1] = { name = ASPHALT, position = { x, 2 } }
+  end
+  area.set_tiles(tiles)
+  local wall_spec = { name = "stone-wall", position = { 0.5, 2.5 }, force = "player", raise_built = true }
+  assert(area.can_place_entity(wall_spec), "asphalt: its native placement must still allow a wall")
+  local wall = assert(area.create_entity(wall_spec), "asphalt: cannot create wall")
+  local position = { 0, 2 }
+  area.set_tiles({ { name = "concrete", position = position } }, true, "abort_on_collision")
+  assert(area.get_tile(position).name == "concrete", "asphalt: cannot replace the pavement under the wall")
+  local marking = marked_asphalt()
+  area.set_tiles({ { name = marking, position = position } }, true, "abort_on_collision")
+  assert(area.get_tile(position).name == marking and wall.valid, "asphalt: cannot pave under an existing wall")
+  local provider = depot(area, "provider", -6.5, 0.5)
+  local request = depot(area, "request", 7.5, 0.5, 1)
+  assert(provider.insert({ name = "iron-plate", count = 10 }) == 10)
+  assert(remote.call("jatz-distribution", "set_request", request, "iron-plate", 10))
+  storage.asphalt_obstacle = { surface = area, request = request, wall = wall }
+end
+
 local function setup_storage_delivery()
   local area = game.create_surface("jatz-storage-delivery", { width = 96, height = 96 })
   area.request_to_generate_chunks({ 0, 0 }, 2)
@@ -894,7 +926,8 @@ local function setup_deliveries(surface, result)
   -- The request depot is filled some other way (here by script) while its freighter is on its way
   -- out: it lets its promise go and the freighter turns home, never reaching the provider 48 tiles
   -- away, which keeps its stock.
-  deliveries.handfilled = pair(60, -40, 48, "stone-furnace", 20, 10)
+  -- Keep this lane clear of the liquid fuel delivery's depot footprints to the south.
+  deliveries.handfilled = pair(60, -41, 48, "stone-furnace", 20, 10)
   -- The request depot is marked for deconstruction while its freighter is on its way out: it
   -- fetches nothing more, so the freighter turns home, never reaching the provider 48 tiles away,
   -- and no other is sent (freighters refilled what robots emptied: the owner's report, November
@@ -2716,6 +2749,28 @@ local function status(entity)
   return remote.call("jatz-distribution", "get_status", entity)
 end
 
+local function watch_asphalt_obstacle(tick)
+  local lane = storage.asphalt_obstacle
+  if not lane or lane.done then
+    return
+  end
+  if not lane.cleared then
+    assert(lane.surface.count_entities_filtered({ name = DRONES }) == 0, "asphalt: dispatched through a wall")
+    assert(tick < 300, "asphalt: occupied lane never reported itself unreachable")
+    if status(lane.request) == "unreachable" then
+      lane.wall.destroy({ raise_destroy = true })
+      lane.cleared = tick
+    end
+  else
+    lane.sent = lane.sent or lane.surface.count_entities_filtered({ name = DRONES }) > 0
+    assert(
+      lane.sent or tick - lane.cleared < 180,
+      "asphalt: wall removal did not restore dispatch (" .. tostring(status(lane.request)) .. ")"
+    )
+    lane.done = count(lane.request, "iron-plate") == 10
+  end
+end
+
 -- What a road network monitor puts on its red wire: stone walls, water and small lamps.
 -- What each of the reading monitors shows, by reading: "name=count" for each of its signals (from
 -- its sections), sorted and comma-separated ("" for none).
@@ -3029,7 +3084,7 @@ local function interfere(surface)
     handfilled.done = true
   end
   if handfilled.done and not handfilled.reached then
-    -- Anywhere near the provider's loading zone (x 60, y -38).
+    -- Anywhere near the provider's loading zone (x 60, y -39).
     local near = surface.count_entities_filtered({ name = DRONES, area = { { 57, -41 }, { 66, -35 } } })
     handfilled.reached = near > 0 or nil
   end
@@ -3118,6 +3173,7 @@ local function deliveries_finished(surface, tick, result)
   end
   -- A depot's status updates at its next dispatch, up to a second after the last unload.
   local done = upward
+    and (not storage.asphalt_obstacle or storage.asphalt_obstacle.done)
     and result.storage_delivery ~= nil
     and result.storage_stack_fit ~= nil
     and result.storage_promises ~= nil
@@ -3658,6 +3714,7 @@ script.on_init(function()
   check_trash_unrequested(surface)
   setup_deliveries(surface, result)
   setup_storage_delivery()
+  setup_asphalt_obstacle()
   setup_storage_charged()
   setup_storage_promises()
   setup_mining(surface)
@@ -3700,6 +3757,7 @@ script.on_event(defines.events.on_tick, function(event)
     check_freighters_on_road(surface)
   end
   watch_researched(surface)
+  watch_asphalt_obstacle(event.tick)
   watch_storage_delivery(result)
   watch_circuit_outputs(result)
   interfere(surface)

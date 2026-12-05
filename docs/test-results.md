@@ -8,6 +8,7 @@ Factorio 2.1.25 headless on Linux. The check mod reproduced the off-road collisi
 
 - The checks cover plain and marked asphalt collision masks, loading-zone tiles left in place by depots, deliveries along mixed roads and through asphalt tunnel mouths, and road monitor readings across asphalt.
 - The road cut and repair fixtures use marked asphalt when available. Freighters returned cargo after the cut and resumed service after the repair.
+- The obstacle fixture placed a wall on asphalt, then repaved under it. Freighters waited while the lane was blocked and completed the delivery after the wall was removed.
 - The Lua 5.2 setup suite, emulator tests, release and portal tests, package verification, and static checks passed.
 
 ## Depot settings sections and road network monitor (December 4, 2026)
