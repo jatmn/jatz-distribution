@@ -146,13 +146,35 @@ function ghost.set_circuit(entity, enabled, condition, mode)
   write_tag(entity, CIRCUIT_TAG, circuit)
 end
 
+function ghost.get_freighters(entity)
+  local count = (entity.tags or {})[FREIGHTERS_TAG]
+  local name = entity.ghost_name
+  if type(count) ~= "number" or count ~= count then
+    count = 0
+    -- Construction moves old item request and buffer depots' freighter plans into the fleet.
+    if logistics.requesting[name] and not LIQUID[name] then
+      for _, plan in pairs(entity.insert_plan) do
+        if item_name(plan.id.name) == FREIGHTER then
+          for _, position in pairs(plan.items.in_inventory or {}) do
+            count = count + (position.count or 1)
+          end
+        end
+      end
+    end
+  end
+  return math.min(logistics.freighter_capacity, math.max(0, math.floor(count)))
+end
+
 function blueprints.install(owner, shared)
   logistics = owner
   request_depot, fleet_depot, supplying_depot = shared.request_depot, shared.fleet_depot, shared.supplying_depot
   PRIORITY_DEFAULT, FREIGHTER, LIQUID = shared.priority_default, shared.freighter, shared.liquid
   local priority = logistics.priority
   ghost.get_priority, ghost.set_priority = number_option(PRIORITY_TAG, priority.min, priority.max, priority.default)
-  ghost.get_freighters, ghost.set_freighters = number_option(FREIGHTERS_TAG, 0, logistics.freighter_capacity, 0)
+end
+
+function ghost.set_freighters(entity, count)
+  write_tag(entity, FREIGHTERS_TAG, math.min(logistics.freighter_capacity, math.max(0, math.floor(count))))
 end
 
 -- A delivery depot's circuit settings as a blueprint tag, or nil if it has none.

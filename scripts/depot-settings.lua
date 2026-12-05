@@ -183,6 +183,44 @@ function depot_settings.take(entity)
   return settings.request, settings.freighters
 end
 
+local function apply_to_ghost(entity, settings)
+  local tags = entity.tags or {}
+  if settings.request ~= nil then
+    tags[logistics.request_tag] = settings.request or nil
+  end
+  if settings.freighters then
+    tags[logistics.freighters_tag] = settings.freighters
+  end
+  if settings.trash ~= nil then
+    tags[TRASH_TAG] = settings.trash
+  end
+  if settings.full_loads ~= nil then
+    tags[FULL_LOADS_TAG] = settings.full_loads
+  end
+  if settings.minimum_load ~= nil then
+    tags[MINIMUM_LOAD_TAG] = settings.minimum_load
+  end
+  entity.tags = tags
+end
+
+-- A script can place a blueprint without build events. Resolve its settings before the player
+-- edits the depot ghost, just as the normal build event does when the blueprint is placed.
+function depot_settings.prepare_ghost(entity)
+  local position = entity.position
+  for _, found in
+    pairs(entity.surface.find_entities_filtered({ position = position, ghost_name = NAME, force = entity.force }))
+  do
+    if key(found.position) == key(position) then
+      local settings = settings_of(found, found.tags)
+      if settings and settings.depot == entity.ghost_name then
+        apply_to_ghost(entity, settings)
+        found.destroy()
+        return
+      end
+    end
+  end
+end
+
 -- Request settings built from a blueprint (their ghost, or themselves if built at once, as in the
 -- editor; `tags`, the build event's, or the ghost's own): the request and freighters go to the
 -- ghost of the depot they were made from, of their force, at their position, as its tags, or to
@@ -201,23 +239,7 @@ function depot_settings.built(entity, tags)
   for _, found in pairs(surface.find_entities_filtered({ position = position, force = force })) do
     if key(found.position) == here then
       if found.type == "entity-ghost" and found.ghost_name == settings.depot then
-        local ghost_tags = found.tags or {}
-        if request ~= nil then
-          ghost_tags[logistics.request_tag] = request or nil
-        end
-        if freighters then
-          ghost_tags[logistics.freighters_tag] = freighters
-        end
-        if settings.trash ~= nil then
-          ghost_tags[TRASH_TAG] = settings.trash
-        end
-        if settings.full_loads ~= nil then
-          ghost_tags[FULL_LOADS_TAG] = settings.full_loads
-        end
-        if settings.minimum_load ~= nil then
-          ghost_tags[MINIMUM_LOAD_TAG] = settings.minimum_load
-        end
-        found.tags = ghost_tags
+        apply_to_ghost(found, settings)
         return
       elseif found.name == settings.depot then
         if request then

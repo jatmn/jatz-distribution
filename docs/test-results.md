@@ -8,6 +8,7 @@ Branch `fix/configure-depot-ghosts` based on `c442d7e`. Factorio 2.1.26 headless
 
 - The remote-view regression fails on the base and passes in the packaged mod. The engine opens the request and liquid buffer ghost GUIs. The fixture edits their actual fields through the registered handlers and reopens the item panel to verify persistence.
 - Building the item depot by hand keeps its request, minimum load and buffer preference, and queues three freighters. A construction robot builds the liquid buffer with its fluid request, priority, freighter storage and circuit condition. Both scenarios passed with the base game and Space Age.
+- The review regression checks that script-placed blueprint settings populate the ghost before editing, that a legacy freighter insert plan supplies the displayed count until edited, and that a stale circuit editor preserves a signal when editing the constant.
 - Mod setup, release, portal and static checks passed. Graphical layout and physical mouse input remain unverified.
 
 ## Depot settings sections and road network monitor (December 4, 2026)

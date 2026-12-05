@@ -161,13 +161,49 @@ local function check_ghost_panels(player, surface)
       text = property == "text" and value or nil,
     })
   end
-  local request = ghost("jatz-request-depot", { -4.5, -8.5 }, {
-    jatz_request = { item = "copper-plate", count = 10 },
-    fixture_tag = true,
-  })
+  local inventory = game.create_inventory(1)
+  local blueprint = inventory[1]
+  blueprint.set_stack({ name = "blueprint" })
+  local function place(entries, position)
+    blueprint.set_blueprint_entities(entries)
+    local depot, overlay
+    for _, planned in pairs(blueprint.build_blueprint({ surface = surface, force = player.force, position = position })) do
+      if planned.ghost_name == "jatz-request-depot" then
+        depot = planned
+      elseif planned.ghost_name == "jatz-depot-settings" then
+        overlay = planned
+      end
+    end
+    return assert(depot), overlay
+  end
+  local request, overlay = place({
+    {
+      entity_number = 1,
+      name = "jatz-request-depot",
+      position = { 0.5, 0.5 },
+      tags = { jatz_request = { item = "copper-plate", count = 10 }, fixture_tag = true },
+    },
+    {
+      entity_number = 2,
+      name = "jatz-depot-settings",
+      position = { 0.5, 0.5 },
+      tags = { jatz_settings_of = "jatz-request-depot" },
+      control_behavior = {
+        decider_conditions = {
+          conditions = {
+            { first_signal = { type = "item", name = "copper-plate" }, comparator = "=", constant = 20 },
+            { comparator = "=", constant = 6 },
+          },
+          outputs = {},
+        },
+      },
+    },
+  }, { -4, -8 })
+  assert(overlay and overlay.valid, "script placement did not leave a settings ghost")
   local inner = open(request)
   local row = inner.section_request.request_row
-  assert(row.jatz_request_item.elem_value == "copper-plate" and row.jatz_request_count.text == "10")
+  assert(row.jatz_request_item.elem_value == "copper-plate" and row.jatz_request_count.text == "20")
+  assert(inner.section_freighters.freighter_row.jatz_ghost_freighters.text == "6" and not overlay.valid)
   edit(row.jatz_request_item, "on_gui_elem_changed", "elem_value", "iron-plate")
   edit(row.jatz_request_count, "on_gui_text_changed", "text", "37")
   edit(inner.section_request.jatz_request_from_buffers, "on_gui_checked_state_changed", "state", true)
@@ -179,6 +215,24 @@ local function check_ghost_panels(player, surface)
   player.opened = nil
   row = open(request).section_request.request_row
   assert(row.jatz_request_item.elem_value == "iron-plate" and row.jatz_request_count.text == "37")
+
+  local legacy = place({
+    {
+      entity_number = 1,
+      name = "jatz-request-depot",
+      position = { 0.5, 0.5 },
+      items = {
+        {
+          id = { name = FREIGHTER, quality = "normal" },
+          items = { in_inventory = { { inventory = defines.inventory.chest, stack = 0, count = 5 } } },
+        },
+      },
+    },
+  }, { -11, -8 })
+  local fleet = open(legacy).section_freighters.freighter_row.jatz_ghost_freighters
+  assert(fleet.text == "5", "legacy blueprint's fleet count was lost from the panel")
+  edit(fleet, "on_gui_text_changed", "text", "2")
+  inventory.destroy()
 
   local tank = ghost("jatz-liquid-buffer-depot", { 5.5, -8.5 })
   inner = open(tank)
@@ -194,19 +248,26 @@ local function check_ghost_panels(player, surface)
     "elem_value",
     { type = "fluid", name = "water" }
   )
+  -- Simulate the controls of a second player whose panel still has the old signal.
+  circuit.condition_row.jatz_circuit_first.elem_value = nil
+  edit(circuit.condition_row.jatz_circuit_constant, "on_gui_text_changed", "text", "6")
   edit(circuit.circuit_mode_row.jatz_circuit_mode_contents, "on_gui_checked_state_changed", "state", true)
   edit(circuit.circuit_row.jatz_circuit_enabled, "on_gui_checked_state_changed", "state", true)
   player.opened = nil
   player.set_controller({ type = defines.controllers.character, character = character })
 
-  local name, position = request.ghost_name, request.position
-  player.cursor_stack.set_stack({ name = name })
-  player.build_from_cursor({ position = position, direction = request.direction })
-  local built = assert(surface.find_entity(name, position), "player did not build the depot ghost")
+  local function build(entity)
+    local name, position = entity.ghost_name, entity.position
+    player.cursor_stack.set_stack({ name = name })
+    player.build_from_cursor({ position = position, direction = entity.direction })
+    return assert(surface.find_entity(name, position), "player did not build the depot ghost")
+  end
+  local built = build(request)
   local configured = remote.call(REMOTE, "get_request", built)
   assert(configured.item == "iron-plate" and configured.count == 37)
   assert(remote.call(REMOTE, "get_from_buffers", built) and remote.call(REMOTE, "requested_freighters", built) == 3)
   assert(remote.call(REMOTE, "get_minimum_load", built) == 5 and not remote.call(REMOTE, "get_full_loads", built))
+  assert(remote.call(REMOTE, "requested_freighters", build(legacy)) == 2, "edited fleet lost to legacy requests")
 
   local port = assert(surface.create_entity({ name = "roboport", position = { 10, -12 }, force = player.force }))
   port.get_inventory(defines.inventory.roboport_robot).insert({ name = "construction-robot", count = 1 })
@@ -316,7 +377,14 @@ script.on_event(defines.events.on_tick, function(event)
     assert(request.item == "water" and request.count == 42, "robot-built depot lost its fluid request")
     assert(remote.call(REMOTE, "get_priority", built) == 7 and remote.call(REMOTE, "get_freighter_storage", built))
     local circuit = remote.call(REMOTE, "get_circuit", built)
-    assert(circuit.enabled and circuit.mode == "contents" and circuit.condition.first_signal.name == "water")
+    assert(
+      circuit.enabled
+        and circuit.mode == "contents"
+        and circuit.condition.first_signal
+        and circuit.condition.first_signal.name == "water"
+        and circuit.condition.constant == 6,
+      "a stale panel overwrote the saved circuit signal"
+    )
     for index, output in pairs(storage.outputs) do
       local expected = index == 1 and 1 or 0 -- The request depot's cargo, never its internal fleet.
       assert(output.get_inventory(defines.inventory.chest).get_item_count(FREIGHTER) == expected)

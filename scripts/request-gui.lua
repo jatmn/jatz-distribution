@@ -35,6 +35,7 @@
 local logistics = require("scripts.logistics")
 local depot_circuit = require("scripts.depot-circuit")
 local ghost_settings = require("scripts.blueprints").ghost
+local blueprint_settings = require("scripts.depot-settings")
 local robot_access = require("scripts.robot-access")
 local quality = require("scripts.quality")
 -- The road network monitor's panel gets the GUI events first (scripts/road-monitor-gui.lua).
@@ -80,6 +81,12 @@ local CIRCUIT_FIRST = "jatz_circuit_first"
 local CIRCUIT_COMPARATOR = "jatz_circuit_comparator"
 local CIRCUIT_SECOND = "jatz_circuit_second"
 local CIRCUIT_CONSTANT = "jatz_circuit_constant"
+local CIRCUIT_FIELDS = {
+  [CIRCUIT_FIRST] = "first_signal",
+  [CIRCUIT_COMPARATOR] = "comparator",
+  [CIRCUIT_SECOND] = "second_signal",
+  [CIRCUIT_CONSTANT] = "constant",
+}
 -- One radio button per mode: "jatz_circuit_mode_network" and "jatz_circuit_mode_contents".
 local CIRCUIT_MODE = "jatz_circuit_mode_"
 local COMPARATORS = depot_circuit.comparators
@@ -641,22 +648,32 @@ local function add_circuit(section, entity)
   end
 end
 
--- Store what the condition editor shows, then show it as stored.
-local function apply_condition(inner, entity)
-  local section = section_of(inner, SECTION_CIRCUIT)
-  local row = section and section.condition_row
+-- Save just the changed field on a ghost so independent edits from other players survive.
+local function apply_condition(entity, element, text)
+  local row = element.parent
   local depot_settings = editor(entity)
-  local circuit = row and depot_settings.get_circuit(entity)
+  local circuit = depot_settings.get_circuit(entity)
   if not circuit then
     return
   end
-  depot_settings.set_circuit(entity, circuit.enabled, {
+  local typing = element.name == CIRCUIT_CONSTANT
+  local condition = {
     first_signal = row[CIRCUIT_FIRST].elem_value,
     comparator = COMPARATORS[row[CIRCUIT_COMPARATOR].selected_index],
     second_signal = row[CIRCUIT_SECOND].elem_value,
-    constant = tonumber(row[CIRCUIT_CONSTANT].text) or 0,
-  })
-  show_condition(section, entity)
+    constant = tonumber(typing and text or row[CIRCUIT_CONSTANT].text) or 0,
+  }
+  if entity.type == "entity-ghost" then
+    local field = CIRCUIT_FIELDS[element.name]
+    circuit.condition[field] = condition[field]
+    condition = circuit.condition
+  end
+  depot_settings.set_circuit(entity, circuit.enabled, condition)
+  if typing then
+    show_circuit_status(row.parent, entity)
+  else
+    show_condition(row.parent, entity)
+  end
 end
 
 -- A liquid depot is a storage tank, so its window does not show the character inventory the way
@@ -935,6 +952,9 @@ local function open(player, entity)
     return add_fuel(add_section(inner, SECTION_FUEL, { "jatz-gui.section-fuel" }), entity)
   end
   if REQUESTING[name] then
+    if ghost then
+      blueprint_settings.prepare_ghost(entity)
+    end
     add_request_section(inner, entity)
     add_rules_section(inner, entity)
   end
@@ -1068,7 +1088,7 @@ local function on_gui_elem_changed(event)
   if name == CIRCUIT_FIRST or name == CIRCUIT_SECOND then
     local entity = edited_depot(game.get_player(event.player_index))
     if entity then
-      apply_condition(event.element.parent.parent, entity)
+      apply_condition(entity, event.element)
     end
     return
   end
@@ -1146,17 +1166,9 @@ local function on_gui_text_changed(event)
   end
   if event.element.name == CIRCUIT_CONSTANT then
     local entity = edited_depot(game.get_player(event.player_index))
-    local row = event.element.parent
     if entity then
       -- Not written back while typing ("-" alone is on its way to a number).
-      local circuit = editor(entity).get_circuit(entity)
-      editor(entity).set_circuit(entity, circuit.enabled, {
-        first_signal = row[CIRCUIT_FIRST].elem_value,
-        comparator = COMPARATORS[row[CIRCUIT_COMPARATOR].selected_index],
-        second_signal = row[CIRCUIT_SECOND].elem_value,
-        constant = tonumber(event.text) or 0,
-      })
-      show_circuit_status(row.parent, entity)
+      apply_condition(entity, event.element, event.text)
     end
     return
   end
@@ -1456,7 +1468,7 @@ local function on_gui_selection_state_changed(event)
   end
   local entity = edited_depot(game.get_player(event.player_index))
   if entity then
-    apply_condition(event.element.parent.parent, entity)
+    apply_condition(entity, event.element)
   end
 end
 
