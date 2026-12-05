@@ -273,6 +273,7 @@ With [Milestones](https://mods.factorio.com/mod/Milestones) installed, its list 
 
 ## Copy, paste and blueprints
 
+- Open a delivery depot ghost in remote view to configure it before construction. It keeps its settings when you or a construction robot builds it. If it has a fleet, set **Freighters to request** to have construction robots bring them after the depot is built.
 - Copy and Paste settings, copy and paste and blueprints carry a depot's request (with its quality), **Request from buffer depots**, **Full loads only**, **Minimum items per load**, **Trash unrequested**, **Use freighter storage**, priority, circuit condition and **Logistic robots can use it**, and the number of freighters on request, buffer and storage depots. The new depot asks robots for the freighters, or you bring them by hand. A road network monitor keeps its reading.
 - Clones keep a depot's request, priority and circuit condition.
 - Undoing the removal of a depot or road network monitor brings back its settings, and depots with a fleet ask robots for their freighters again.

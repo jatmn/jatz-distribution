@@ -108,6 +108,7 @@ local FREIGHTER = "jatz-quinityn-freighter"
 -- A request depot holds up to this many freighters (in its slot and out on trips together). The
 -- freighter item stacks to 10, so the slot is that many stacks, shown as one slot in the panel.
 local FREIGHTER_CAPACITY = 100
+logistics.freighter_capacity = FREIGHTER_CAPACITY
 -- Liquid depots work like the item depots of the same role, for fluids: a liquid request depot
 -- keeps a fluid in stock, fetched from liquid provider depots and liquid buffer depots (buffers
 -- first if set to, last otherwise); a liquid buffer depot fetches from liquid providers, and with
