@@ -130,6 +130,7 @@ Fuel depots also send the liquid fuel in their tank, and liquid depots send thei
 
 ## Compatibility
 
+- Freighters can use plain and marked asphalt as part of the road network when the optional Asphalt Roads Patched mod is installed. [Asphalt Roads Patched](https://mods.factorio.com/mod/AsphaltRoadsPatched)
 - **Space Age:** optional. Adds the carbon freighter recipe. Depots don't lay road on space platforms.
 - **Quality:** optional. Requests can name a quality, compare qualities or take any quality, whatever the quality of the depots and freighters carrying them. Better freighters carry more, drive faster and hold more fuel; better depots hold more. Changing a depot's quality keeps its settings and freighters; its request stays within what the new depot holds.
 - **[Mining Drones](https://mods.factorio.com/mod/Mining_Drones)**, **[Mining Drones 2 Remastered](https://mods.factorio.com/mod/Mining_Drones_Remastered)** and **[Mining Drones Mod](https://mods.factorio.com/mod/Mining_Drones_Mod)**: every mining depot becomes a provider depot for whatever its drones mine.

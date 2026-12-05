@@ -160,7 +160,7 @@ end
 for _, item in pairs(prototypes.item) do
   item.get_spoil_ticks = never_spoils
 end
-script = { register_on_object_destroyed = function() end }
+script = { active_mods = {}, register_on_object_destroyed = function() end }
 
 -- A depot's chest as far as deliveries read it: `contents` by key (key_of: normal items by name).
 local function inventory(contents)

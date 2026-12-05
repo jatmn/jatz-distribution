@@ -16,6 +16,12 @@ local HEADINGS = { defines.direction.north, defines.direction.east, defines.dire
 local VECTORS = { [0] = { 0, -1 }, [4] = { 1, 0 }, [8] = { 0, 1 }, [12] = { -1, 0 } }
 local DRIVE_TICKS = 120
 local ROAD = "jatz-road"
+local ASPHALT = "Arci-asphalt"
+local function marked_asphalt()
+  -- Basic and line markings can be disabled in Asphalt Roads Patched's startup settings.
+  return prototypes.tile["Arci-marking-white-straight-horizontal"] and "Arci-marking-white-straight-horizontal"
+    or ASPHALT
+end
 -- The delivering freighter, empty; loaded ones are its painted twins (scripts/freighter-paint.lua),
 -- so finding freighters looks for every one of them.
 local DRONE = "jatz-freighter-drone"
@@ -391,6 +397,14 @@ local function check_road(result)
   result.road_stack_size = item.stack_size
   result.road_rocket_capacity = prototypes.utility_constants.default_rocket_lift_weight / item.weight
   assert(not prototypes.tile[ROAD].collision_mask.layers.jatz_off_road, "road: must not be off-road")
+  if script.active_mods.AsphaltRoadsPatched then
+    assert(prototypes.tile[ASPHALT], "asphalt: base tile missing")
+    for name, tile in pairs(prototypes.tile) do
+      if name:match("^Arci%-") then
+        assert(not tile.collision_mask.layers.jatz_off_road, "asphalt: freighters collide with " .. name)
+      end
+    end
+  end
   assert(prototypes.tile.concrete.collision_mask.layers.jatz_off_road, "concrete: must be off-road")
   -- Players run on both road tiles as fast as on Transport Drones' road.
   for _, tile in ipairs({ ROAD, "jatz-depot-road" }) do
@@ -892,6 +906,9 @@ local function setup_deliveries(surface, result)
   deliveries.sticky.road = { { -10, 3 }, { 14, 6 } }
   -- The road is cut behind a loaded freighter: it brings the cargo back to the provider, at once.
   deliveries.cut = pair(20, 20, 24, "iron-gear-wheel", 30, 20)
+  if script.active_mods.AsphaltRoadsPatched then
+    surface.set_tiles({ { name = marked_asphalt(), position = { 32, 22 } } })
+  end
   -- A road with a gap: the first trip fails; mending the road sends a freighter at once, without
   -- waiting for the retry cooldown.
   deliveries.mended = pair(-66, 20, 12, "pipe", 20, 20)
@@ -935,6 +952,12 @@ local function setup_deliveries(surface, result)
   }
   lay_road(surface, -71, -49, -63, -49)
   lay_road(surface, -54, -49, -45, -49)
+  if script.active_mods.AsphaltRoadsPatched then
+    surface.set_tiles({
+      { name = ASPHALT, position = { -63, -49 } },
+      { name = marked_asphalt(), position = { -54, -49 } },
+    })
+  end
   for x = -60, -57 do
     for y = -51, -47 do
       surface.create_entity({ name = "stone-wall", position = { x + 0.5, y + 0.5 }, force = "player" })
@@ -1362,6 +1385,13 @@ local function setup_deliveries(surface, result)
     lamp_provider = depot(surface, "provider", 40.5, 37.5),
   }
   lay_road(surface, 0, 39, 20, 39)
+  if script.active_mods.AsphaltRoadsPatched then
+    surface.set_tiles({
+      { name = ASPHALT, position = { 0, 39 } },
+      { name = ASPHALT, position = { 5, 39 } },
+      { name = marked_asphalt(), position = { 8, 39 } },
+    })
+  end
   lay_road(surface, 30, 39, 40, 39)
   assert(circuit.gated.insert({ name = "stone-wall", count = 20 }) == 20, "walls: cannot stock")
   assert(circuit.water.insert_fluid({ name = "water", amount = 1000 }) == 1000, "water: cannot stock")
@@ -2237,7 +2267,7 @@ local function check_freighters_on_road(surface)
     }) do
       local tile = surface.get_tile(math.floor(corner[1]), math.floor(corner[2]))
       assert(
-        tile.name == ROAD or tile.name == "jatz-depot-road",
+        tile.name == ROAD or tile.name == "jatz-depot-road" or tile.name:match("^Arci%-"),
         string.format("freighter off road on %s at (%.2f, %.2f)", tile.name, drone.position.x, drone.position.y)
       )
     end
@@ -3024,7 +3054,8 @@ local function interfere(surface)
   end
   local mended = deliveries.mended
   if not mended.done and status(mended.request) == "unreachable" then
-    surface.set_tiles({ { name = ROAD, position = { -60, 22 } } }, true, false, true, true)
+    local pavement = script.active_mods.AsphaltRoadsPatched and marked_asphalt() or ROAD
+    surface.set_tiles({ { name = pavement, position = { -60, 22 } } }, true, false, true, true)
     mended.done = game.tick
   end
   if mended.done and not mended.delivered and count(mended.request, mended.item) == 20 then
@@ -3613,6 +3644,16 @@ script.on_init(function()
     result.status_lights = result.status_lights + 1
   end
   setup_depot_roads(surface, result)
+  if script.active_mods.AsphaltRoadsPatched then
+    local position = { -35, 11 }
+    local marking = marked_asphalt()
+    surface.set_tiles({ { name = marking, position = position } })
+    local entity = depot(surface, "provider", -34.5, 9.5)
+    assert(surface.get_tile(position).name == marking, "asphalt: depot paved over its loading zone")
+    entity.destroy()
+    assert(surface.get_tile(position).name == marking, "asphalt: removing the depot replaced the asphalt")
+    surface.set_tiles({ { name = ROAD, position = position } })
+  end
   check_menu_placement(result)
   check_trash_unrequested(surface)
   setup_deliveries(surface, result)

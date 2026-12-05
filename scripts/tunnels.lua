@@ -11,14 +11,15 @@
 --
 -- The engine's pathfinder knows nothing of tunnels, so routing through them is worked out here:
 -- which road network a point is on (`net_of`: flooded with LuaSurface.get_connected_tiles over
--- both road tiles, remembered only for the points the routes start, end or tunnel from), and the
+-- road tiles, remembered only for the points the routes start, end or tunnel from), and the
 -- shortest way by road, through any number of tunnels or none (`plan`), weighing every road leg by
 -- the length the pathfinder measured for it. Freighters still drive every leg on road with the
 -- pathfinder.
 local tunnels = {}
 
 tunnels.name = "jatz-road-tunnel"
-local ROADS = { "jatz-road", "jatz-depot-road" }
+local road_tiles = require("scripts.road-tiles")
+local ROADS, ROAD_TILES = road_tiles.names, road_tiles.by_name
 -- Road laid comes in bursts (robots laying road a tile at a time). Where the tiles laid aren't
 -- known (`changed`), what is known of a surface's networks is forgotten at most once a second for
 -- it, and the routes in between are worked out from what it was; road removed is then forgotten at
@@ -101,7 +102,6 @@ end
 
 -- More tiles changed at once than this are not gone through one by one: what is known is forgotten.
 local TILES_AT_ONCE = 1000
-local ROAD_TILES = { [ROADS[1]] = true, [ROADS[2]] = true }
 
 -- The flood a tile is on (its place in `floods`), if any.
 local function flood_at(floods, at)

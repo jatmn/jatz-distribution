@@ -27,7 +27,7 @@ The engine's pathfinder knows nothing of tunnels. The mod works out which road n
 
 ## Road networks
 
-`net_of` floods a network once with `LuaSurface.get_connected_tiles` over `jatz-road` and `jatz-depot-road`, and notes every portal entry and loading zone it reaches. Floods live in storage so every game agrees. Freighters share one flood a network: a 14,000-tile flood takes 20 ms and more (a player's report, November 15, 2026).
+`net_of` floods a network once with `LuaSurface.get_connected_tiles` over the drivable tiles from `scripts/road-tiles.lua`, and notes every portal entry and loading zone it reaches. Floods live in storage so every game agrees. Freighters share one flood a network: a 14,000-tile flood takes 20 ms and more (a player's report, November 15, 2026).
 
 - A network keeps its number while known; networks that new road joins merge under the lowest number.
 - Tiles laid or removed are applied to the known floods, not flooded again (`tunnels.changed`). Each tile is read from the surface as it is now. A removal whose road neighbours may no longer reach each other forgets that flood.

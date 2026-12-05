@@ -12,8 +12,9 @@ Trip, search, undo and road states: [runtime state](../runtime-state.md). Relate
 
 ## Road tiles and collision layers
 
-- `jatz-road` and the hidden `jatz-depot-road` carry `jatz_road`; `prototypes/off-road.lua`, after every mod, gives every other tile `jatz_off_road`.
-- It adds `jatz_road` to every buildable entity, so nothing else, depots included, can be built on road. Exceptions: belts, pipes, rails, vehicles, and masks that collide with nothing.
+- `jatz-road` and the hidden `jatz-depot-road` carry `jatz_road`. Asphalt Roads Patched's plain and marked tiles also count as road when installed, and keep their native collision masks. `prototypes/off-road.lua` gives every remaining tile `jatz_off_road`.
+- `scripts/road-tiles.lua` derives the runtime road set from the pathfinder's collision layer when Asphalt Roads Patched is enabled. Loading zones, tile events, tunnels and monitors share it.
+- It adds `jatz_road` to every buildable entity, so nothing else, depots included, can be built on Jat'z road. Exceptions: belts, pipes, rails, vehicles, and masks that collide with nothing.
 - Cliffs get `jatz_road` too, so road can't cross one; a tunnel goes under (the owner's report, November 14, 2026).
 - The layer goes in every ground mask, including a gate's `opened_collision_mask`. Add any ground-level alternate mask a future type has.
 

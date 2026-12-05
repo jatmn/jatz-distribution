@@ -290,7 +290,7 @@ end)
 -- Road laid or removed, by anyone: freighters re-plan, and waiting requests try again at once.
 -- A tile placed over a depot's road makes that spot the player's; a depot's road mined by hand
 -- puts back the ground it covered.
-local ROADS = { ["jatz-road"] = true, [depot_road.name] = true }
+local ROADS = require("scripts.road-tiles").by_name
 local function on_tiles_built(event)
   local removed = false
   for _, tile in pairs(event.tiles) do

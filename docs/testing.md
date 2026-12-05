@@ -61,6 +61,8 @@ With `--mod path/to/Mining_Drones_2.1.1.zip` (or Mining Drones 2 Remastered's or
 
 With `--mod path/to/Milestones_1.5.2.zip`, Milestones must log that it loaded our preset addon. Milestones only tracks forces with players, so whether the milestones are reached needs the graphical client: start a new game with Milestones, craft a freighter, and check that the "first freighter" milestone is announced and listed under Progress. Every run also checks that each item in the addon is a real item.
 
+With `--mod path/to/AsphaltRoadsPatched_1.6.0.zip`, the same suite verifies asphalt collision masks, depot loading zones, mixed-road deliveries through tunnel mouths, a road cut and repair, and a road network monitor connected across asphalt.
+
 The option can be repeated for other mods, which then only have to load.
 
 ### In the graphical client

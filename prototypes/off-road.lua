@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LGPL-3.0-only
 -- Road collision layers. Runs in data-final-fixes, after every mod has added its tiles and
 -- entities.
--- * Every tile except roads (the player's and the depots' own) is off-road, so freighter drones
+-- * Every tile except roads is off-road, so freighter drones
 --   can't path over it.
 -- * Every buildable entity except belts, pipes, train tracks and vehicles collides with road
 --   (the "jatz_road" layer on both road tiles, prototypes/roads.lua) in every mask it uses on the
@@ -12,8 +12,11 @@ local collision_mask_util = require("collision-mask-util")
 local constants = require("prototypes.constants")
 
 local roads = { [constants.road] = true, [constants.depot_road] = true }
+local asphalt = mods.AsphaltRoadsPatched and "Arci-asphalt"
 for name, tile in pairs(data.raw.tile) do
-  if not roads[name] then
+  -- Markings (including rotations) merge into the base asphalt. Keep their native placement
+  -- rules by leaving their ground collision masks alone.
+  if not (roads[name] or (asphalt and (name == asphalt or tile.transition_merges_with_tile == asphalt))) then
     -- A tile without a mask collides with nothing, so start from an empty one.
     tile.collision_mask = tile.collision_mask or { layers = {} }
     tile.collision_mask.layers = tile.collision_mask.layers or {}

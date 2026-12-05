@@ -15,7 +15,8 @@ local loading_zone = require("scripts.loading-zone")
 
 local depot_road = {}
 
-local ROAD, DEPOT_ROAD = "jatz-road", "jatz-depot-road"
+local ROAD = require("scripts.road-tiles").by_name
+local DEPOT_ROAD = "jatz-depot-road"
 depot_road.name = DEPOT_ROAD
 
 -- storage.depot_roads[unit_number] = { phase = "owned", surface = index, x, y, tile, hidden, double }: the tile
@@ -111,7 +112,12 @@ function depot_road.lay(entity)
   end
   local x, y = tile_position(entity)
   local tile = surface.get_tile(x, y)
-  if not tile.valid or tile.name == ROAD or tile.name == "out-of-map" or tile.collides_with("water_tile") then
+  if
+    not tile.valid
+    or (tile.name ~= DEPOT_ROAD and ROAD[tile.name])
+    or tile.name == "out-of-map"
+    or tile.collides_with("water_tile")
+  then
     return nil, removed, nil, lifted
   end
   script.register_on_object_destroyed(entity)
