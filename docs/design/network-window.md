@@ -11,7 +11,8 @@ The `jatz-network` shortcut opens a window (the owner's request, November 15, 20
 
 ## Numbers
 
-- Offering is `ledger.available`; "Still needed" is `logistics.missing`, which doesn't subtract supply elsewhere.
+- Offering uses `ledger.available`. "Still needed" uses `logistics.missing` for the selected request and buffer types.
+- Storage has its own stock and depot count on the Items tab. Mining Drones stock contributes to Providers when its own filter is selected.
 - Seven rows a page (`PAGE_SIZE`) fit without scrolling at the default UI scale.
 
 ## Snapshots and budget
@@ -20,9 +21,9 @@ An open window must never scan the whole network in one tick.
 
 - `refresh` returns at once with no open window, and clears every snapshot with no connected viewer.
 - A snapshot lists every depot ID, sorted, and visits at most `PER_TICK` IDs a tick, counting only viewed forces. A new one starts `INTERVAL` ticks after the last. Viewers of a force share its snapshot.
-- Collection state is in `storage`, so it survives saves and joins and stays deterministic.
+- Collection state is in `storage`, so it survives saves and joins and stays deterministic. A snapshot and its scan carry the layout version to invalidate counts produced by older builds.
 - At most one viewer is updated a tick, rotating from `storage.network_viewer`.
-- Clicks, filters, tabs and paging redraw from the cached snapshot (`show_cached`) without scanning.
+- Clicks, filters, tabs and paging redraw from the cached snapshot (`show_cached`) without scanning. Depot type selections are per viewer and apply to visible columns, row membership, tab badges and demand. The summary counts describe the selected surface.
 
 ## Opening, pinning and surfaces
 
@@ -33,7 +34,7 @@ An open window must never scan the whole network in one tick.
 
 ## Layout and force changes
 
-- The window (`LAYOUT = 10`) uses a flush `inside_shallow_frame` containing: a top `subheader_frame` toolbar (surface selector, filter drop-down, and item/fluid resource picker synced immediately on tab changes by `sync_picker`), a compact summary strip with `inside_deep_frame` chips for total/active freighters and every depot type (item depots with Storage, Fuel, liquid depots, and optional Mining Drones), tabbed Items/Fluids tables with a dark `inside_deep_frame` column header bar and named resource cells (icon + localized name), and a `repeated_subheader_frame` paging and snapshot-age footer.
+- The window (`LAYOUT = 11`) uses a flush `inside_shallow_frame` containing: a top `subheader_frame` toolbar (surface selector, filter drop-down, and item/fluid resource picker synced immediately on tab changes by `sync_picker`), a compact summary strip with total/active freighters, depot filter buttons, and the Fuel count, tabbed Items/Fluids tables with a dark `inside_deep_frame` column header bar and named resource cells (icon + localized name) in horizontal flows so hidden columns collapse, and a `repeated_subheader_frame` paging and snapshot-age footer.
 - The frame carries `tags.layout`, set to `LAYOUT`. Bump `LAYOUT` on any change to the window's element tree.
 - `rebuilt(player, frame)` reopens a window whose `tags.layout` differs. Both `show`, `on_gui_selected_tab_changed` (before syncing the picker), and the age refresh call it before writing to elements, so a window saved by an earlier build is rebuilt instead of erroring.
 - A force change reopens the window at once, so no data of the previous force stays. A mod change discards every snapshot and reopens every window.

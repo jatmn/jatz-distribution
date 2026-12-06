@@ -5271,6 +5271,7 @@ do -- Network command center: real GUI events and production snapshots, fake eng
     entity.get_inventory = function()
       return inv
     end
+    entity.get_output_inventory = entity.get_inventory
     entity.get_fluid_contents = function()
       reads = reads + 1
       return contents or {}
@@ -5393,17 +5394,17 @@ do -- Network command center: real GUI events and production snapshots, fake eng
     "jatz-liquid-buffer-depot",
     "mining-depot",
   }) do
-    local slot = depot_grid[name]
+    local slot = depot_grid["jatz_network_depot_" .. name]
+    local total = storage.network_data[30].all.depots[name] or 0
+    local fuel = name == "jatz-fuel-depot"
     check(
       "depot chip retains the exact count and name: " .. name,
       slot
-        and slot.type == "frame"
-        and slot.style.name == "inside_deep_frame"
-        and slot.icon.type == "sprite"
-        and slot.icon.sprite == "entity/" .. name
-        and slot.count.caption == tostring(storage.network_data[30].all.depots[name] or 0)
-        and slot.tooltip[1] == "jatz-network.depot-tooltip"
-        and slot.tooltip[3] == (storage.network_data[30].all.depots[name] or 0)
+        and slot.type == (fuel and "label" or "button")
+        and (fuel or slot.toggled)
+        and slot.caption == "[entity=" .. name .. "] " .. total
+        and slot.tooltip[1] == (fuel and "jatz-network.depot-tooltip" or "jatz-network.depot-filter-tooltip")
+        and slot.tooltip[3] == total
     )
   end
   check(
@@ -5521,8 +5522,8 @@ do -- Network command center: real GUI events and production snapshots, fake eng
     "surface changes do not scan and show only that surface",
     reads == before
       and row("fluid").provider_stock.caption == "–"
-      and depot_grid["jatz-provider-depot"].count.caption == "0"
-      and depot_grid["jatz-buffer-depot"].count.caption == "1"
+      and depot_grid["jatz_network_depot_jatz-provider-depot"].tooltip[3] == 0
+      and depot_grid["jatz_network_depot_jatz-buffer-depot"].tooltip[3] == 1
   )
   tabs.selected_tab_index = 1
   fire("on_gui_selected_tab_changed", { player_index = 30, element = tabs })
@@ -5825,6 +5826,40 @@ do -- Network command center: real GUI events and production snapshots, fake eng
   check("explicit All surfaces cancels the initial surface choice", all.selected_index == 1)
   press()
   second.connected = false
+  -- The optional mining depot contributes to Providers only while its own filter is selected.
+  placed("mining-depot", 4, { { name = "wood", quality = "normal", count = 21 } })
+  press()
+  sample()
+  local mining_frame = screen.jatz_network_frame
+  local buttons = mining_frame.inner.overview.depot_summary.depots
+  local regular = buttons["jatz_network_depot_jatz-provider-depot"]
+  local mining = buttons["jatz_network_depot_mining-depot"]
+  before = reads
+  check("provider column includes both selected provider types", row("item").provider_stock.caption == "38")
+  fire("on_gui_click", { player_index = 30, element = regular })
+  check(
+    "mining stock can be shown independently without rescanning",
+    not regular.toggled and mining.toggled and row("item").provider_stock.caption == "21" and reads == before
+  )
+  fire("on_gui_click", { player_index = 30, element = regular })
+  fire("on_gui_click", { player_index = 30, element = mining })
+  check(
+    "ordinary provider stock excludes deselected mining depots",
+    regular.toggled and not mining.toggled and row("item").provider_stock.caption == "17" and reads == before
+  )
+  local old_snapshot = storage.network_data[force.index]
+  old_snapshot.layout = nil
+  storage.network_scan = { ids = {}, at = 1, counts = {} }
+  local old_frame = screen.jatz_network_frame
+  old_frame.tags = { layout = 10 }
+  fire("on_gui_selected_tab_changed", { player_index = 30, element = old_frame.inner.jatz_network_tabs })
+  check("old unpartitioned data is skipped during rebuild", not row("item").parent.visible and reads == before)
+  sample()
+  check(
+    "old partial scan is replaced and filter choice survives the new snapshot",
+    reads > before and storage.network_data[force.index] ~= old_snapshot and row("item").provider_stock.caption == "17"
+  )
+  press()
   -- More viewers than ticks between age-label changes must all receive a snapshot.
   for i = 1, 61 do
     local viewer = {

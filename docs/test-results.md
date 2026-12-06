@@ -48,13 +48,13 @@ Issue #138 on `queue/depot-138`, based on `fa6e8ec`. Factorio 2.1.25 (build 8802
 - The control event harness reproduced leading zeros on Enter and after a pause before the fix. Both checks now pass. The harness also verifies that the field preserves text during typing, keeps an empty zero-quantity field blank, and displays capacity limits.
 - The packaged mod passed `tools/test_mod.py` with the base game and Space Age. The `drop-freighters` scenario supplies GUI input to the production handlers and confirms `0000` becomes `0` in the real numeric textfield on both item depot panels. The scenario failed when the original request GUI was substituted.
 
-## Freighter network window: automated checks passed (December 4, 2026)
+## Freighter network window (December 5, 2026)
 
-PR #150 on `feat/depot-settings-sections`, based on `342a4aa` (`LAYOUT = 10`). Lua 5.2.4 harness on Linux (`tools/test_mod_setup.py`, `tools/test_emulate_ups.py`); Factorio 2.1.26 headless suite (base game and Space Age, including `scenarios/network`) verified via Pullfrog on PR #150 (`412ddba`).
+Branch `fix/network-depot-filters` based on `45dd7c8`. Factorio 2.1.26 headless on Linux and Lua 5.2.4.
 
-- `tests/lua/control-events.lua` verifies the Concept C flush `inside_shallow_frame`, top `subheader_frame` toolbar (with item/fluid resource picker synced immediately on tab changes before the first snapshot), compact fleet and depot count chip strip (including Storage, Fuel, liquid, and optional Mining Drones chips), dark column header bar, localized resource names distinct from internal item names, `repeated_subheader_frame` footer, layout/age/force rebuilds, pin lifecycle, and strict Factorio 2.1 `LuaStyle` frame-spacing rejection (catching the `horizontal_spacing` on `frame` crash reported during owner testing).
-- Pullfrog ran `tools/test_mod.py` on Factorio 2.1.26 headless in both the base game and Space Age, passing the updated `scenarios/network` checks.
-- **Still needed:** graphical-client confirmation of the refreshed toolbar, compact depot chip strip, named resource column alignment, pin states, seven-row fit with no scrollbar, and live multiplayer. Headless checks do not establish visual layout.
+- The network scenario reproduced Storage stock appearing under Providers on the base branch. The packaged changes passed in the base game and Space Age. The scenario checks separate Storage stock and depot counts, initial selections, provider-only and storage-only rows, request and buffer shortages, an empty selection, and liquid filters that leave the Items tab alone.
+- The Lua control-event harness verifies filtering without rescanning, independent Mining Drones selection, and rebuilding a saved window with a snapshot from before the Storage split. Repository-wide static checks passed.
+- The graphical client check is pending for the button states, column alignment and seven-row fit.
 
 ## Z-key freighter drops: passed (November 16, 2026)
 
