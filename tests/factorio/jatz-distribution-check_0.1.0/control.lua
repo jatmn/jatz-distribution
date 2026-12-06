@@ -844,6 +844,77 @@ local function setup_depot_roads(surface, result)
   roads.shared_a.destroy()
 end
 
+-- Pasting over a matching depot raises the settings ghost's event, without rebuilding the depot.
+local function check_blueprint_overlay()
+  local surface = game.create_surface("jatz-blueprint-overlay", { width = 32, height = 32 })
+  surface.request_to_generate_chunks({ 0, 0 }, 1)
+  surface.force_generate_chunk_requests()
+  for _, entity in pairs(surface.find_entities()) do
+    entity.destroy()
+  end
+  local tiles = {}
+  for x = -13, 13 do
+    for y = -3, 3 do
+      tiles[#tiles + 1] = { name = "concrete", position = { x, y } }
+    end
+  end
+  surface.set_tiles(tiles)
+
+  local function mod(method, ...)
+    return remote.call("jatz-distribution", method, ...)
+  end
+
+  local holder = game.create_inventory(1)
+  holder.insert({ name = "blueprint" })
+  local blueprint = holder[1]
+  local function paste(source, standing)
+    local x, y = source.position.x, source.position.y
+    local mapping = blueprint.create_blueprint({
+      surface = surface,
+      force = "player",
+      area = { { x - 1.5, y - 1.5 }, { x + 1.5, y + 1.5 } },
+    })
+    assert(mod("setup_blueprint", blueprint, mapping) == 1, "overlay blueprint did not capture its depot")
+    for _, ghost in
+      pairs(blueprint.build_blueprint({
+        surface = surface,
+        force = "player",
+        position = standing.position,
+        raise_built = true,
+      }))
+    do
+      assert(not ghost.valid, "a blueprint overlay left a ghost")
+    end
+  end
+
+  free(surface, -10.5, 0.5)
+  free(surface, -3.5, 0.5)
+  local source = depot(surface, "buffer", -10.5, 0.5, 0)
+  local standing = depot(surface, "buffer", -3.5, 0.5, 0)
+  assert(mod("set_priority", standing, 10))
+  assert(mod("set_robot_access", standing, true))
+  assert(mod("set_circuit", standing, true, { first_signal = { name = "wood" } }, "contents"))
+  paste(source, standing)
+  assert(mod("get_priority", standing) == mod("get_priority", source), "overlay kept a non-default priority")
+  assert(mod("get_robot_access", standing) == false, "overlay left robot access on")
+  local circuit = mod("get_circuit", standing)
+  assert(
+    not circuit.enabled and not circuit.condition.first_signal and circuit.mode == "network",
+    "overlay kept the circuit"
+  )
+
+  free(surface, 3.5, 0.5)
+  free(surface, 10.5, 0.5)
+  source = depot(surface, "liquid-request", 3.5, 0.5)
+  standing = depot(surface, "liquid-request", 10.5, 0.5)
+  assert(mod("set_freighter_storage", source, true))
+  assert(mod("set_from_buffers", standing, true))
+  paste(source, standing)
+  assert(mod("get_freighter_storage", standing), "overlay lost liquid freighter storage")
+  assert(not mod("get_from_buffers", standing), "overlay left request from buffers on")
+  holder.destroy()
+end
+
 -- Requests built as a player would, south and north-west of the other checks. Each uses its own
 -- item, so no request can be served by another check's provider.
 -- * connected: provider and request depots 20 tiles apart, joined by a U-shaped road that
@@ -2020,6 +2091,7 @@ local function setup_deliveries(surface, result)
   end
   limits.destroy()
   remote.call("jatz-distribution", "set_request", source, "wood", 7)
+  check_blueprint_overlay()
   result.settings_left = #surface.find_entities_filtered({ name = "jatz-depot-settings" })
     + #surface.find_entities_filtered({ ghost_name = "jatz-depot-settings" })
   -- Then filled by hand: the ghost's request for them goes away.

@@ -113,7 +113,7 @@ Each requesting depot's once-a-second `dispatch` absorbs freighters into the slo
 ## Blueprints and parametrisation
 
 - Blueprints keep the request as `jatz_request` and freighters as `jatz_freighters`, never as an insert plan: parametrisation would offer that item to swap, and robots would bring it as cargo.
-- Item request and buffer depots carry `jatz_minimum_load` (zero records off) along with the saved Full loads only preference. Copy and Paste settings carries both. The hidden settings entity also applies both load settings when a blueprint is placed over a standing depot of the same type.
+- Item request and buffer depots carry `jatz_minimum_load` (zero records off) along with the saved Full loads only preference. Copy and Paste settings carries both. Pasting over a standing request or buffer depot does not rebuild it. The hidden settings entity carries the depot’s saved settings to `blueprints.apply_tag_table` and keeps its own identity and parametrisation fields. New blueprints record off and default values for applicable settings. An absent ordinary tag on an older blueprint leaves that setting alone.
 - 2.1.24 has no API for blueprint parameters, so `setup_blueprint` also puts each requesting depot's request and freighters in `jatz-depot-settings`, a hidden decider combinator that exists only in blueprints (the game refuses entities no item places, hence a hidden item). Reported by the owner, November 7, 2026.
 - The freighters are a condition with only a constant (the owner's choice, November 7, 2026): a constant combinator slot needs a signal, so it offered an item to swap.
 - A constant is an int32: a larger request is held in a `jatz_request` tag.

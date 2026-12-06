@@ -4187,6 +4187,7 @@ logistics.set_storage_filters = collection.set_filters
 logistics.setup_blueprint = blueprints.setup_blueprint
 logistics.on_player_setup_blueprint = blueprints.on_player_setup_blueprint
 logistics.apply_tags = blueprints.apply_tags
+logistics.apply_tag_table = blueprints.apply_tag_table
 logistics.on_entity_settings_pasted = blueprints.on_entity_settings_pasted
 
 function logistics.cancel_freighter_removal(entity)
