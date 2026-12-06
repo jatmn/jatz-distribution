@@ -1,0 +1,2 @@
+  Bugfixes:
+    - Delivery depot ghosts can be configured in remote view before construction, including how many freighters robots should bring.

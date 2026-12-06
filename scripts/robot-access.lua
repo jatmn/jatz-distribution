@@ -11,16 +11,13 @@ local robot_access = {}
 
 robot_access.tag = "jatz_robot_access"
 
+function robot_access.supports(name)
+  return name == "jatz-provider-depot" or name == "jatz-buffer-depot" or name == "jatz-storage-depot"
+end
+
 -- The entity's logistic points, if it is a depot robots can be let into, else nil.
 local function points(entity)
-  if not (entity and entity.valid and entity.type == "logistic-container") then
-    return nil
-  end
-  if
-    entity.name ~= "jatz-provider-depot"
-    and entity.name ~= "jatz-buffer-depot"
-    and entity.name ~= "jatz-storage-depot"
-  then
+  if not (entity and entity.valid and entity.type == "logistic-container" and robot_access.supports(entity.name)) then
     return nil
   end
   return entity.get_logistic_point()

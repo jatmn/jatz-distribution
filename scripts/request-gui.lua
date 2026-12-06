@@ -34,6 +34,8 @@
 -- saying whether the depot is enabled now.
 local logistics = require("scripts.logistics")
 local depot_circuit = require("scripts.depot-circuit")
+local ghost_settings = require("scripts.blueprints").ghost
+local blueprint_settings = require("scripts.depot-settings")
 local robot_access = require("scripts.robot-access")
 local quality = require("scripts.quality")
 -- The road network monitor's panel gets the GUI events first (scripts/road-monitor-gui.lua).
@@ -60,6 +62,7 @@ local QUALITY_LEVEL = "jatz_request_quality"
 local STATUS = "jatz_request_status"
 local SLOT = "jatz_request_freighters"
 local SLOT_LABEL = "jatz_request_freighters_label"
+local GHOST_FREIGHTERS = "jatz_ghost_freighters"
 local FROM_BUFFERS = "jatz_request_from_buffers"
 local FULL_LOADS = "jatz_request_full_loads"
 local MINIMUM_LOAD_SLIDER = "jatz_request_minimum_load_slider"
@@ -78,6 +81,12 @@ local CIRCUIT_FIRST = "jatz_circuit_first"
 local CIRCUIT_COMPARATOR = "jatz_circuit_comparator"
 local CIRCUIT_SECOND = "jatz_circuit_second"
 local CIRCUIT_CONSTANT = "jatz_circuit_constant"
+local CIRCUIT_FIELDS = {
+  [CIRCUIT_FIRST] = "first_signal",
+  [CIRCUIT_COMPARATOR] = "comparator",
+  [CIRCUIT_SECOND] = "second_signal",
+  [CIRCUIT_CONSTANT] = "constant",
+}
 -- One radio button per mode: "jatz_circuit_mode_network" and "jatz_circuit_mode_contents".
 local CIRCUIT_MODE = "jatz_circuit_mode_"
 local COMPARATORS = depot_circuit.comparators
@@ -104,6 +113,14 @@ local FLUID_FILTERS = {
 
 local function frame_of(player)
   return player.gui.relative[FRAME]
+end
+
+local function depot_name(entity)
+  return entity.type == "entity-ghost" and entity.ghost_name or entity.name
+end
+
+local function editor(entity)
+  return entity.type == "entity-ghost" and ghost_settings or logistics
 end
 
 local function section_of(inner, name)
@@ -276,8 +293,8 @@ end
 local function show_freighter_stored(inner, entity)
   local section = section_of(inner, SECTION_RULES)
   local label = section and section.freighter_stored
-  local stored = logistics.freighter_stored(entity)
-  if not (label and stored) then
+  local stored = label and logistics.freighter_stored(entity)
+  if not stored then
     return
   end
   label.visible = logistics.get_freighter_storage(entity) or stored.amount > 0
@@ -297,7 +314,7 @@ local TYPING_TICKS = 120
 -- typing (`tags.typed_at`, the tick of the last key; `now` shows it at once): rewriting the field
 -- under their cursor would make the next key add to the shown amount, not to what they typed.
 local function show_request_count(field, entity, now)
-  local request = logistics.get_request(entity)
+  local request = editor(entity).get_request(entity)
   local typed_at = field.tags and field.tags.typed_at
   if not request or (not now and typed_at and game.tick - typed_at < TYPING_TICKS) then
     return
@@ -322,16 +339,17 @@ local function show_minimum_load(inner, entity, normalize_empty)
   if not row then
     return
   end
-  local count = logistics.get_minimum_load(entity)
+  local depot_settings = editor(entity)
+  local count = depot_settings.get_minimum_load(entity)
   local slider, field = row[MINIMUM_LOAD_SLIDER], row[MINIMUM_LOAD_COUNT]
   local full = row.parent[FULL_LOADS]
-  local full_loads = logistics.get_full_loads(entity)
+  local full_loads = depot_settings.get_full_loads(entity)
   if full.state ~= full_loads then
     full.state = full_loads
   end
   local enabled = minimum_load_enabled(count, full_loads)
   slider.enabled, field.enabled = enabled, enabled
-  local maximum = math.max(1, logistics.item_load_capacity(entity), count)
+  local maximum = math.max(1, depot_settings.item_load_capacity(entity), count)
   if slider.get_slider_maximum() ~= maximum then
     slider.set_slider_minimum_maximum(0, maximum)
   end
@@ -353,8 +371,9 @@ local function show_minimum_load(inner, entity, normalize_empty)
 end
 
 local function add_minimum_load(inner, entity)
-  local count = logistics.get_minimum_load(entity)
-  local enabled = minimum_load_enabled(count, logistics.get_full_loads(entity))
+  local depot_settings = editor(entity)
+  local count = depot_settings.get_minimum_load(entity)
+  local enabled = minimum_load_enabled(count, depot_settings.get_full_loads(entity))
   local row = inner.add({ type = "flow", name = "minimum_load_row", direction = "horizontal" })
   row.style.vertical_align = "center"
   local tooltip = { "jatz-gui.request-minimum-load-tooltip" }
@@ -364,7 +383,7 @@ local function add_minimum_load(inner, entity)
     name = MINIMUM_LOAD_SLIDER,
     enabled = enabled,
     minimum_value = 0,
-    maximum_value = math.max(1, logistics.item_load_capacity(entity), count),
+    maximum_value = math.max(1, depot_settings.item_load_capacity(entity), count),
     value = count,
     value_step = 1,
     discrete_values = true,
@@ -388,7 +407,7 @@ end
 local function show_priority(inner, entity)
   local section = section_of(inner, SECTION_NETWORK)
   local row = section and section.priority_row
-  local priority = row and logistics.get_priority(entity)
+  local priority = row and editor(entity).get_priority(entity)
   if priority then
     row[PRIORITY].slider_value = priority
     row[PRIORITY_VALUE].caption = tostring(priority)
@@ -398,11 +417,16 @@ end
 -- The robot access checkbox of item provider and buffer depots: their setting, or, greyed out,
 -- what their own circuit condition (the game's, in their circuit settings) makes it.
 local function show_robot_access(checkbox, entity)
-  local controlled = robot_access.circuit_controlled(entity)
-  checkbox.state = robot_access.get(entity) or false
+  local ghost = entity.type == "entity-ghost"
+  local controlled = not ghost and robot_access.circuit_controlled(entity)
+  if ghost then
+    checkbox.state = ghost_settings.get_robot_access(entity)
+  else
+    checkbox.state = robot_access.get(entity) or false
+  end
   checkbox.enabled = not controlled
   checkbox.tooltip = controlled and { "jatz-gui.robot-access-circuit-tooltip" }
-    or { "jatz-gui.robot-access-tooltip-" .. ROLES[entity.name] }
+    or { "jatz-gui.robot-access-tooltip-" .. ROLES[depot_name(entity)] }
 end
 
 -- The priority slider of provider and buffer depots: 1 to 10, higher first.
@@ -410,14 +434,14 @@ local function add_priority(inner, entity)
   local range = logistics.priority
   local row = inner.add({ type = "flow", name = "priority_row", direction = "horizontal" })
   row.style.vertical_align = "center"
-  local tooltip = { "jatz-gui.priority-tooltip-" .. logistics.depots[entity.name] }
+  local tooltip = { "jatz-gui.priority-tooltip-" .. ROLES[depot_name(entity)] }
   row.add({ type = "label", caption = { "jatz-gui.priority" }, tooltip = tooltip })
   row.add({
     type = "slider",
     name = PRIORITY,
     minimum_value = range.min,
     maximum_value = range.max,
-    value = logistics.get_priority(entity) or range.default,
+    value = editor(entity).get_priority(entity) or range.default,
     value_step = 1,
     discrete_values = true,
     tooltip = tooltip,
@@ -465,7 +489,8 @@ end
 local function show_circuit_status(inner, entity)
   local section = section_of(inner, SECTION_CIRCUIT)
   local row = section and section.circuit_row
-  local circuit = row and logistics.get_circuit(entity)
+  local light = row and row[CIRCUIT_STATUS]
+  local circuit = light and logistics.get_circuit(entity)
   if not circuit then
     return
   end
@@ -473,7 +498,6 @@ local function show_circuit_status(inner, entity)
     or not (circuit.connected or circuit.mode == depot_circuit.contents) and "not-connected"
     or circuit.fulfilled and "enabled"
     or "disabled"
-  local light = row[CIRCUIT_STATUS]
   light.sprite = state == "enabled" and "utility/status_working"
     or state == "disabled" and "utility/status_not_working"
     or "utility/status_inactive"
@@ -484,7 +508,8 @@ end
 local function show_condition(inner, entity)
   local section = section_of(inner, SECTION_CIRCUIT)
   local row = section and section.condition_row
-  local circuit = row and logistics.get_circuit(entity)
+  local depot_settings = editor(entity)
+  local circuit = row and depot_settings.get_circuit(entity)
   if not circuit then
     return
   end
@@ -568,7 +593,10 @@ local function add_circuit(section, entity)
     caption = { "jatz-gui.circuit-enabled" },
     tooltip = { "jatz-gui.circuit-enabled-tooltip" },
   })
-  row.add({ type = "sprite", name = CIRCUIT_STATUS, style = "status_image" })
+  local built = entity.type ~= "entity-ghost"
+  if built then
+    row.add({ type = "sprite", name = CIRCUIT_STATUS, style = "status_image" })
+  end
   local modes = section.add({ type = "flow", name = "circuit_mode_row", direction = "horizontal" })
   for _, mode in ipairs(depot_circuit.modes) do
     modes.add({
@@ -613,28 +641,44 @@ local function add_circuit(section, entity)
   })
   constant.style.width = 80
   show_condition(section, entity)
-  if sends_more(entity) then
+  if built and sends_more(entity) then
     local outputs = section.add({ type = "flow", name = "outputs_row", direction = "horizontal" })
     outputs.style.vertical_align = "center"
     show_outputs(section, entity)
   end
 end
 
--- Store what the condition editor shows, then show it as stored.
-local function apply_condition(inner, entity)
-  local section = section_of(inner, SECTION_CIRCUIT)
-  local row = section and section.condition_row
-  local circuit = row and logistics.get_circuit(entity)
+-- Save just the changed field on a ghost so independent edits from other players survive.
+local function apply_condition(entity, element, text)
+  local row = element.parent
+  local depot_settings = editor(entity)
+  local circuit = depot_settings.get_circuit(entity)
   if not circuit then
     return
   end
-  logistics.set_circuit(entity, circuit.enabled, {
+  local typing = element.name == CIRCUIT_CONSTANT
+  local constant = tonumber(typing and text or row[CIRCUIT_CONSTANT].text)
+  local ghost = entity.type == "entity-ghost"
+  if ghost and typing and constant == nil then
+    return
+  end
+  local condition = {
     first_signal = row[CIRCUIT_FIRST].elem_value,
     comparator = COMPARATORS[row[CIRCUIT_COMPARATOR].selected_index],
     second_signal = row[CIRCUIT_SECOND].elem_value,
-    constant = tonumber(row[CIRCUIT_CONSTANT].text) or 0,
-  })
-  show_condition(section, entity)
+    constant = constant or 0,
+  }
+  if ghost then
+    local field = CIRCUIT_FIELDS[element.name]
+    circuit.condition[field] = condition[field]
+    condition = circuit.condition
+  end
+  depot_settings.set_circuit(entity, circuit.enabled, condition)
+  if typing then
+    show_circuit_status(row.parent, entity)
+  else
+    show_condition(row.parent, entity)
+  end
 end
 
 -- A liquid depot is a storage tank, so its window does not show the character inventory the way
@@ -747,17 +791,19 @@ end
 
 local function add_request_section(inner, entity)
   local section = add_section(inner, SECTION_REQUEST, { "jatz-gui.section-request" })
-  local request = logistics.get_request(entity) or {}
+  local prototype = depot_name(entity)
+  local liquid = LIQUID[prototype]
+  local request = editor(entity).get_request(entity) or {}
   local row = section.add({ type = "flow", name = "request_row", direction = "horizontal" })
   row.style.vertical_align = "center"
   row.add({
     type = "choose-elem-button",
     name = ITEM,
-    elem_type = LIQUID[entity.name] and "fluid" or "item",
-    item = not LIQUID[entity.name] and request.item or nil,
-    fluid = LIQUID[entity.name] and request.item or nil,
-    elem_filters = LIQUID[entity.name] and FLUID_FILTERS or ITEM_FILTERS,
-    tooltip = { LIQUID[entity.name] and "jatz-gui.request-fluid-tooltip" or "jatz-gui.request-item-tooltip" },
+    elem_type = liquid and "fluid" or "item",
+    item = not liquid and request.item or nil,
+    fluid = liquid and request.item or nil,
+    elem_filters = liquid and FLUID_FILTERS or ITEM_FILTERS,
+    tooltip = { liquid and "jatz-gui.request-fluid-tooltip" or "jatz-gui.request-item-tooltip" },
   })
   local count = row.add({
     type = "textfield",
@@ -767,13 +813,15 @@ local function add_request_section(inner, entity)
     allow_decimal = false,
     allow_negative = false,
     lose_focus_on_confirm = true,
-    tooltip = { LIQUID[entity.name] and "jatz-gui.request-amount-tooltip" or "jatz-gui.request-count-tooltip" },
+    tooltip = { liquid and "jatz-gui.request-amount-tooltip" or "jatz-gui.request-count-tooltip" },
   })
   count.style.width = 80
-  show_status(row.add({ type = "sprite", name = STATUS, style = "status_image" }), entity)
+  if entity.type ~= "entity-ghost" then
+    show_status(row.add({ type = "sprite", name = STATUS, style = "status_image" }), entity)
+  end
   -- With qualities to choose from (scripts/quality.lua), an item request's quality, on its own row:
   -- "Quality", how qualities compare, and the quality compared with (none for any quality).
-  if not LIQUID[entity.name] and quality.available() then
+  if not liquid and quality.available() then
     local graded = section.add({ type = "flow", name = "quality_row", direction = "horizontal" })
     graded.style.vertical_align = "center"
     graded.add({
@@ -803,12 +851,12 @@ local function add_request_section(inner, entity)
     })
     show_quality(graded, request)
   end
-  if ROLES[entity.name] == "request" then
+  if ROLES[prototype] == "request" then
     -- Like a requester chest's "request from buffer chests".
     section.add({
       type = "checkbox",
       name = FROM_BUFFERS,
-      state = logistics.get_from_buffers(entity),
+      state = editor(entity).get_from_buffers(entity),
       caption = { "jatz-gui.request-from-buffers" },
       tooltip = { "jatz-gui.request-from-buffers-tooltip" },
     })
@@ -817,38 +865,60 @@ end
 
 local function add_rules_section(inner, entity)
   local section = add_section(inner, SECTION_RULES, { "jatz-gui.section-rules" })
-  if not LIQUID[entity.name] then
+  local liquid = LIQUID[depot_name(entity)]
+  local depot_settings = editor(entity)
+  if not liquid then
     add_minimum_load(section, entity)
   end
   section.add({
     type = "checkbox",
     name = FULL_LOADS,
-    state = logistics.get_full_loads(entity),
-    enabled = logistics.get_minimum_load(entity) == 0,
+    state = depot_settings.get_full_loads(entity),
+    enabled = depot_settings.get_minimum_load(entity) == 0,
     caption = { "jatz-gui.request-full-loads" },
     tooltip = {
-      LIQUID[entity.name] and "jatz-gui.request-full-loads-fluid-tooltip" or "jatz-gui.request-full-loads-tooltip",
+      liquid and "jatz-gui.request-full-loads-fluid-tooltip" or "jatz-gui.request-full-loads-tooltip",
     },
   })
-  if LIQUID[entity.name] then
+  if liquid then
     section.add({
       type = "checkbox",
       name = FREIGHTER_STORAGE,
-      state = logistics.get_freighter_storage(entity),
+      state = depot_settings.get_freighter_storage(entity),
       caption = { "jatz-gui.request-freighter-storage" },
       tooltip = { "jatz-gui.request-freighter-storage-tooltip" },
     })
-    section.add({ type = "label", name = "freighter_stored" })
-    show_freighter_stored(section, entity)
+    if entity.type ~= "entity-ghost" then
+      section.add({ type = "label", name = "freighter_stored" })
+      show_freighter_stored(section, entity)
+    end
   else
     section.add({
       type = "checkbox",
       name = TRASH_UNREQUESTED,
-      state = logistics.get_trash_unrequested(entity),
+      state = depot_settings.get_trash_unrequested(entity),
       caption = { "jatz-gui.trash-unrequested" },
       tooltip = { "jatz-gui.trash-unrequested-tooltip" },
     })
   end
+end
+
+local function add_ghost_freighters(section, entity)
+  local row = section.add({ type = "flow", name = "freighter_row", direction = "horizontal" })
+  row.style.vertical_align = "center"
+  local tooltip = { "jatz-gui.ghost-freighters-tooltip", logistics.freighter_capacity }
+  row.add({ type = "label", caption = { "jatz-gui.ghost-freighters" }, tooltip = tooltip })
+  local field = row.add({
+    type = "textfield",
+    name = GHOST_FREIGHTERS,
+    text = tostring(ghost_settings.get_freighters(entity)),
+    numeric = true,
+    allow_decimal = false,
+    allow_negative = false,
+    lose_focus_on_confirm = true,
+    tooltip = tooltip,
+  })
+  field.style.width = 80
 end
 
 local function open(player, entity)
@@ -856,22 +926,28 @@ local function open(player, entity)
   if old then
     old.destroy()
   end
-  show_player_inventory(player, LIQUID[entity.name])
-  local role = ROLES[entity.name]
+  local ghost = entity.type == "entity-ghost"
+  local name = depot_name(entity)
+  local liquid = LIQUID[name]
+  local entity_type = ghost and entity.ghost_type or entity.type
+  show_player_inventory(player, not ghost and liquid)
+  local role = ROLES[name]
+  local title = { "jatz-gui." .. (liquid and "liquid-" or "") .. role .. "-title" }
   local frame = player.gui.relative.add({
     type = "frame",
     name = FRAME,
-    caption = { "jatz-gui." .. (LIQUID[entity.name] and "liquid-" or "") .. role .. "-title" },
+    caption = ghost and { "jatz-gui.ghost-title", title } or title,
     direction = "vertical",
     tags = { layout = LAYOUT },
     anchor = {
       -- Factorio 2.1 dropped storage_tank_gui: storage tanks open the pipe window. A mining
       -- depot (Mining Drones) is an assembling machine.
-      gui = LIQUID[entity.name] and defines.relative_gui_type.pipe_gui
-        or entity.type == "assembling-machine" and defines.relative_gui_type.assembling_machine_gui
+      gui = liquid and defines.relative_gui_type.pipe_gui
+        or entity_type == "assembling-machine" and defines.relative_gui_type.assembling_machine_gui
         or defines.relative_gui_type.container_gui,
       position = defines.relative_gui_position.right,
       names = PANELLED_NAMES,
+      ghost_mode = ghost and "only_ghosts" or nil,
     },
   })
   local inner = frame.add({ type = "frame", style = "inside_shallow_frame", direction = "vertical" })
@@ -880,11 +956,19 @@ local function open(player, entity)
   if role == "fuel" then
     return add_fuel(add_section(inner, SECTION_FUEL, { "jatz-gui.section-fuel" }), entity)
   end
-  if REQUESTING[entity.name] then
+  if REQUESTING[name] then
+    if ghost then
+      blueprint_settings.prepare_ghost(entity)
+    end
     add_request_section(inner, entity)
     add_rules_section(inner, entity)
   end
-  local access = robot_access.get(entity)
+  local access
+  if ghost then
+    access = ghost_settings.get_robot_access(entity)
+  else
+    access = robot_access.get(entity)
+  end
   if role ~= "request" or access ~= nil then
     local network = add_section(inner, SECTION_NETWORK, { "jatz-gui.section-network" })
     if role ~= "request" then
@@ -897,16 +981,25 @@ local function open(player, entity)
       )
     end
   end
-  if FLEET[entity.name] then
-    add_freighter_slot(add_section(inner, SECTION_FREIGHTERS, { "jatz-gui.section-freighters" }), entity)
+  if FLEET[name] then
+    if ghost then
+      add_ghost_freighters(add_section(inner, SECTION_FREIGHTERS, { "jatz-gui.section-ghost-freighters" }), entity)
+    else
+      add_freighter_slot(add_section(inner, SECTION_FREIGHTERS, { "jatz-gui.section-freighters" }), entity)
+    end
   end
   add_circuit(add_section(inner, SECTION_CIRCUIT, { "jatz-gui.section-circuit" }), entity)
 end
 
--- The depot whose panel a player has open: any, or (`requesting`) only a request or buffer depot.
-local function opened_depot(player, requesting)
+-- Settings can be edited on either form. Inventory actions require a built depot.
+local function edited_depot(player, requesting)
   local entity = storage.request_gui and storage.request_gui[player.index]
-  return entity and entity.valid and (not requesting or REQUESTING[entity.name]) and entity or nil
+  return entity and entity.valid and (not requesting or REQUESTING[depot_name(entity)]) and entity or nil
+end
+
+local function opened_depot(player, requesting)
+  local entity = edited_depot(player, requesting)
+  return entity and entity.type ~= "entity-ghost" and entity or nil
 end
 
 -- Freighters a player carries: in their inventory and in their cursor. Moving them between the
@@ -948,9 +1041,17 @@ local function on_gui_opened(event)
     return
   end
   local entity = event.entity
-  if entity and entity.valid and (ROLES[entity.name] == "provider" or ROLES[entity.name] == "fuel") then
+  if not (entity and entity.valid) then
+    return
+  end
+  local role = ROLES[depot_name(entity)]
+  if entity.type == "entity-ghost" then
+    if role and role ~= "fuel" then
+      open(game.get_player(event.player_index), entity)
+    end
+  elseif role == "provider" or role == "fuel" then
     open(game.get_player(event.player_index), entity)
-  elseif entity and entity.valid and FLEET[entity.name] then
+  elseif FLEET[entity.name] then
     local player = game.get_player(event.player_index)
     -- Before the player can put any freighters in by hand: note what the depot's freighter
     -- requests are for, so a request Factorio drops when partly filled is asked again.
@@ -990,9 +1091,9 @@ local function on_gui_elem_changed(event)
   end
   local name = event.element.name
   if name == CIRCUIT_FIRST or name == CIRCUIT_SECOND then
-    local entity = opened_depot(game.get_player(event.player_index))
+    local entity = edited_depot(game.get_player(event.player_index))
     if entity then
-      apply_condition(event.element.parent.parent, entity)
+      apply_condition(entity, event.element)
     end
     return
   end
@@ -1000,7 +1101,7 @@ local function on_gui_elem_changed(event)
     return
   end
   local player = game.get_player(event.player_index)
-  local entity = opened_depot(player)
+  local entity = edited_depot(player)
   if not entity then
     return
   end
@@ -1008,7 +1109,8 @@ local function on_gui_elem_changed(event)
   -- The quality stays what the request has, which another player, Copy and Paste settings or a mod
   -- may have changed since the row last showed it; with no request (the item was cleared), what
   -- its row shows, where qualities can be chosen, waits for the next item.
-  local current = logistics.get_request(entity)
+  local depot_settings = editor(entity)
+  local current = depot_settings.get_request(entity)
   local section = event.element.parent.parent
   local grade, comparator
   if current then
@@ -1017,32 +1119,48 @@ local function on_gui_elem_changed(event)
     grade, comparator = chosen_quality(section)
   end
   local field = event.element.parent[COUNT]
-  local amount = tonumber(field.text) or 0
-  -- A liquid depot's field shows its request as far as the depot can hold now (show_request_count):
-  -- the amount set, kept above that (logistics.fit_request), stays the amount for another fluid.
-  if LIQUID[entity.name] and current and current.asked and amount == current.count then
-    amount = current.asked
+  local ghost = entity.type == "entity-ghost"
+  local liquid = LIQUID[depot_name(entity)]
+  local amount
+  if ghost then
+    -- Another panel may have changed the amount since this one opened.
+    amount = current and current.count or 0
+  else
+    amount = tonumber(field.text) or 0
+    -- A liquid depot's field shows its request as far as the depot can hold now (show_request_count):
+    -- the amount set, kept above that (logistics.fit_request), stays the amount for another fluid.
+    if liquid and current and current.asked and amount == current.count then
+      amount = current.asked
+    end
   end
   -- A newly chosen item starts at the default request (startup settings, settings.lua: stacks of
   -- an item, an amount of a fluid; one stack and 1,000 unless changed), so the request does
   -- something straight away.
-  if item and amount == 0 then
-    amount = LIQUID[entity.name] and settings.startup["jatz-default-fluid-request"].value
+  if item and amount == 0 and (not ghost or not current) then
+    amount = liquid and settings.startup["jatz-default-fluid-request"].value
       or settings.startup["jatz-default-item-request"].value * prototypes.item[item].stack_size
     field.text = tostring(amount)
   end
-  logistics.set_request(entity, item, amount, grade, comparator)
+  depot_settings.set_request(entity, item, amount, grade, comparator)
   show_request_count(field, entity, true)
   show_minimum_load(section.parent or section, entity)
 end
 
 local function on_gui_text_changed(event)
+  if event.element.name == GHOST_FREIGHTERS then
+    local entity = edited_depot(game.get_player(event.player_index))
+    if entity and entity.type == "entity-ghost" then
+      ghost_settings.set_freighters(entity, tonumber(event.text) or 0)
+    end
+    return
+  end
   if event.element.name == MINIMUM_LOAD_COUNT then
-    local entity = opened_depot(game.get_player(event.player_index), true)
+    local entity = edited_depot(game.get_player(event.player_index), true)
     if entity then
       local field = event.element
-      local count = logistics.get_minimum_load(entity)
-      local full_loads = logistics.get_full_loads(entity)
+      local depot_settings = editor(entity)
+      local count = depot_settings.get_minimum_load(entity)
+      local full_loads = depot_settings.get_full_loads(entity)
       local enabled = minimum_load_enabled(count, full_loads)
       if enabled then
         if event.text == "" and full_loads then
@@ -1051,7 +1169,7 @@ local function on_gui_text_changed(event)
             field.tags = { minimum_before_clear = count }
           end
         else
-          logistics.set_minimum_load(entity, tonumber(event.text) or 0)
+          depot_settings.set_minimum_load(entity, tonumber(event.text) or 0)
         end
       end
       show_minimum_load(field.parent.parent, entity, not enabled)
@@ -1059,18 +1177,10 @@ local function on_gui_text_changed(event)
     return
   end
   if event.element.name == CIRCUIT_CONSTANT then
-    local entity = opened_depot(game.get_player(event.player_index))
-    local row = event.element.parent
+    local entity = edited_depot(game.get_player(event.player_index))
     if entity then
       -- Not written back while typing ("-" alone is on its way to a number).
-      local circuit = logistics.get_circuit(entity)
-      logistics.set_circuit(entity, circuit.enabled, {
-        first_signal = row[CIRCUIT_FIRST].elem_value,
-        comparator = COMPARATORS[row[CIRCUIT_COMPARATOR].selected_index],
-        second_signal = row[CIRCUIT_SECOND].elem_value,
-        constant = tonumber(event.text) or 0,
-      })
-      show_circuit_status(row.parent, entity)
+      apply_condition(entity, event.element, event.text)
     end
     return
   end
@@ -1078,10 +1188,10 @@ local function on_gui_text_changed(event)
     return
   end
   local player = game.get_player(event.player_index)
-  local entity = opened_depot(player)
-  local request = entity and logistics.get_request(entity)
+  local entity = edited_depot(player)
+  local request = entity and editor(entity).get_request(entity)
   if request then
-    logistics.set_request(entity, request.item, tonumber(event.text) or 0, request.quality, request.comparator)
+    editor(entity).set_request(entity, request.item, tonumber(event.text) or 0, request.quality, request.comparator)
     -- Shown as the depot asks for it when confirmed, or once typing stops (show_request_count).
     event.element.tags = { typed_at = game.tick }
   end
@@ -1090,10 +1200,22 @@ end
 -- Enter in a quantity field shows the depot's current setting.
 local function on_gui_confirmed(event)
   local name = event.element.name
+  if name == GHOST_FREIGHTERS or name == CIRCUIT_CONSTANT then
+    local entity = edited_depot(game.get_player(event.player_index))
+    if entity and entity.type == "entity-ghost" then
+      if name == CIRCUIT_CONSTANT then
+        local condition = ghost_settings.get_circuit(entity).condition
+        event.element.text = tostring(condition.constant or 0)
+      else
+        event.element.text = tostring(ghost_settings.get_freighters(entity))
+      end
+    end
+    return
+  end
   if name ~= COUNT and name ~= MINIMUM_LOAD_COUNT then
     return
   end
-  local entity = opened_depot(game.get_player(event.player_index), true)
+  local entity = edited_depot(game.get_player(event.player_index), true)
   if entity then
     if name == COUNT then
       show_request_count(event.element, entity, true)
@@ -1102,10 +1224,10 @@ local function on_gui_confirmed(event)
       local pending_clear = field.tags and field.tags.minimum_before_clear
       if
         field.text == ""
-        and pending_clear == logistics.get_minimum_load(entity)
-        and logistics.get_full_loads(entity)
+        and pending_clear == editor(entity).get_minimum_load(entity)
+        and editor(entity).get_full_loads(entity)
       then
-        logistics.set_minimum_load(entity, 0)
+        editor(entity).set_minimum_load(entity, 0)
       end
       show_minimum_load(field.parent.parent, entity, true)
     end
@@ -1249,27 +1371,27 @@ local function on_gui_checked_state_changed(event)
   end
   local mode = event.element.name:match("^" .. CIRCUIT_MODE .. "(%a+)$")
   if mode then
-    local entity = opened_depot(game.get_player(event.player_index))
-    local circuit = entity and logistics.get_circuit(entity)
+    local entity = edited_depot(game.get_player(event.player_index))
+    local circuit = entity and editor(entity).get_circuit(entity)
     if circuit then
-      logistics.set_circuit(entity, circuit.enabled, nil, mode)
+      editor(entity).set_circuit(entity, circuit.enabled, nil, mode)
       show_condition(event.element.parent.parent, entity)
     end
     return
   end
   if event.element.name == CIRCUIT_ENABLED then
-    local entity = opened_depot(game.get_player(event.player_index))
+    local entity = edited_depot(game.get_player(event.player_index))
     if entity then
-      logistics.set_circuit(entity, event.element.state, nil)
+      editor(entity).set_circuit(entity, event.element.state, nil)
       show_circuit_status(event.element.parent.parent, entity)
     end
     return
   end
   if event.element.name == FULL_LOADS then
-    local entity = opened_depot(game.get_player(event.player_index))
+    local entity = edited_depot(game.get_player(event.player_index))
     if entity then
-      if logistics.get_minimum_load(entity) == 0 then
-        logistics.set_full_loads(entity, event.element.state)
+      if editor(entity).get_minimum_load(entity) == 0 then
+        editor(entity).set_full_loads(entity, event.element.state)
       end
       if event.element.parent then
         show_minimum_load(event.element.parent, entity)
@@ -1278,9 +1400,9 @@ local function on_gui_checked_state_changed(event)
     return
   end
   if event.element.name == FREIGHTER_STORAGE then
-    local entity = opened_depot(game.get_player(event.player_index))
+    local entity = edited_depot(game.get_player(event.player_index))
     if entity then
-      logistics.set_freighter_storage(entity, event.element.state)
+      editor(entity).set_freighter_storage(entity, event.element.state)
       local section = event.element.parent
       local inner = section and section.parent or section
       if inner then
@@ -1294,34 +1416,38 @@ local function on_gui_checked_state_changed(event)
     return
   end
   if event.element.name == ROBOT_ACCESS then
-    local entity = opened_depot(game.get_player(event.player_index))
+    local entity = edited_depot(game.get_player(event.player_index))
     if entity then
-      robot_access.set(entity, event.element.state)
+      if entity.type == "entity-ghost" then
+        ghost_settings.set_robot_access(entity, event.element.state)
+      else
+        robot_access.set(entity, event.element.state)
+      end
     end
     return
   end
   if event.element.name == TRASH_UNREQUESTED then
-    local entity = opened_depot(game.get_player(event.player_index))
+    local entity = edited_depot(game.get_player(event.player_index))
     if entity then
-      logistics.set_trash_unrequested(entity, event.element.state)
+      editor(entity).set_trash_unrequested(entity, event.element.state)
     end
     return
   end
   if event.element.name ~= FROM_BUFFERS then
     return
   end
-  local entity = opened_depot(game.get_player(event.player_index))
+  local entity = edited_depot(game.get_player(event.player_index))
   if entity then
-    logistics.set_from_buffers(entity, event.element.state)
+    editor(entity).set_from_buffers(entity, event.element.state)
   end
 end
 
 local function on_gui_value_changed(event)
   if event.element.name == MINIMUM_LOAD_SLIDER then
-    local entity = opened_depot(game.get_player(event.player_index), true)
+    local entity = edited_depot(game.get_player(event.player_index), true)
     if entity then
-      if minimum_load_enabled(logistics.get_minimum_load(entity), logistics.get_full_loads(entity)) then
-        logistics.set_minimum_load(entity, event.element.slider_value)
+      if minimum_load_enabled(editor(entity).get_minimum_load(entity), editor(entity).get_full_loads(entity)) then
+        editor(entity).set_minimum_load(entity, event.element.slider_value)
       end
       show_minimum_load(event.element.parent.parent, entity, true)
     end
@@ -1330,9 +1456,9 @@ local function on_gui_value_changed(event)
   if event.element.name ~= PRIORITY then
     return
   end
-  local entity = opened_depot(game.get_player(event.player_index))
+  local entity = edited_depot(game.get_player(event.player_index))
   if entity then
-    logistics.set_priority(entity, event.element.slider_value)
+    editor(entity).set_priority(entity, event.element.slider_value)
     show_priority(event.element.parent.parent, entity)
   end
 end
@@ -1346,20 +1472,20 @@ local function on_gui_selection_state_changed(event)
     -- (scripts/quality.lua). Any quality compares with none, so that one is hidden.
     local row = event.element.parent
     row[QUALITY_LEVEL].visible = quality.comparators[row[QUALITY_COMPARATOR].selected_index] ~= quality.any
-    local entity = opened_depot(game.get_player(event.player_index), true)
-    local request = entity and logistics.get_request(entity)
+    local entity = edited_depot(game.get_player(event.player_index), true)
+    local request = entity and editor(entity).get_request(entity)
     if request then
       local grade, comparator = chosen_quality(row.parent)
-      logistics.set_request(entity, request.item, request.count, grade, comparator)
+      editor(entity).set_request(entity, request.item, request.count, grade, comparator)
     end
     return
   end
   if event.element.name ~= CIRCUIT_COMPARATOR then
     return
   end
-  local entity = opened_depot(game.get_player(event.player_index))
+  local entity = edited_depot(game.get_player(event.player_index))
   if entity then
-    apply_condition(event.element.parent.parent, entity)
+    apply_condition(entity, event.element)
   end
 end
 
@@ -1432,7 +1558,9 @@ local function refresh()
   for index, entity in pairs(storage.request_gui) do
     local player = game.get_player(index)
     local frame = player and player.valid and frame_of(player)
-    if frame and entity.valid then
+    if not (frame and entity.valid) then
+      storage.request_gui[index] = nil
+    elseif entity.type ~= "entity-ghost" then
       local inner = frame.children[1]
       if not (inner and panel_valid(frame, inner, entity)) then
         -- A panel opened before an update that changed its layout: build it again.
@@ -1481,8 +1609,6 @@ local function refresh()
         show_circuit_status(inner, entity)
         show_outputs(inner, entity)
       end
-    else
-      storage.request_gui[index] = nil
     end
   end
 end
