@@ -2706,6 +2706,7 @@ function logistics.on_tick_share(tick)
   if not storage.depots then
     return
   end
+  robot_access.refresh_storage_access()
   -- The trips whose phase this is; those no longer out leave the list.
   local list = trip_phases()[tick % DISPATCH_INTERVAL + 1]
   local pending, kept = {}, 0
@@ -3759,7 +3760,7 @@ function logistics.on_depot_mined(event)
   local depot = fleet_depot(event.entity)
   if depot then
     refund(depot, event.buffer, freighter_chest(event.entity))
-    if depot.robot_intakes then
+    if depot.role == "storage" then
       robot_access.remove_storage(depot, event.buffer)
     end
   end
@@ -3786,7 +3787,7 @@ function logistics.on_object_destroyed(event)
     if depot.tank and depot.tank.valid then
       depot.tank.destroy()
     end
-    if depot.robot_intakes then
+    if depot.role == "storage" then
       robot_access.remove_storage(depot)
     end
     switching.remove_output(depot)
@@ -3956,6 +3957,8 @@ function logistics.forget_lost_qualities(depot, trip)
   if depot then
     if depot.storage_filters then
       collection.set_filters(depot.entity, depot.storage_filters)
+    elseif depot.role == "storage" then
+      robot_access.sync_storage(depot)
     end
     local request = depot.request
     if request and lost(request.quality) then

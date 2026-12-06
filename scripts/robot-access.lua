@@ -13,6 +13,10 @@ local constants = require("prototypes.constants")
 
 local robot_access = {}
 local UNFILTERED = ""
+local CHEST = defines.inventory.chest
+local NO_INTAKES = {}
+local wanted = {}
+local staging = setmetatable({}, { __mode = "k" })
 
 robot_access.tag = "jatz_robot_access"
 
@@ -34,12 +38,13 @@ end
 -- Whether the depot's own circuit condition (the game's logistic container "Enable/disable", in its
 -- circuit settings) is switching it: then that decides, every update, overriding the setting
 -- (probed on 2.1.24), and the panel's checkbox only shows it.
-function robot_access.circuit_controlled(entity)
-  if not points(entity) then
-    return false
-  end
+local function circuit_controlled(entity)
   local behavior = entity.get_control_behavior()
   return behavior and behavior.circuit_condition_enabled or false
+end
+
+function robot_access.circuit_controlled(entity)
+  return points(entity) and circuit_controlled(entity) or false
 end
 
 -- Whether robots may use the depot, or nil for anything else.
@@ -61,14 +66,13 @@ end
 
 -- The real depot provides stock. Invisible storage chests accept bot deliveries at the same
 -- position. Factorio gives each intake one filter and the depot absorbs its staging stack.
-local function sync_storage(depot, enabled)
-  local intakes = depot.robot_intakes
-  if not (enabled or intakes) then
-    return
-  end
+local function reconcile_intakes(depot, enabled)
   local entity = depot.entity
-  local destination = entity.get_inventory(defines.inventory.chest)
-  local wanted = {}
+  local destination = depot.stock_inventory
+  if not (destination and destination.valid) then
+    destination = entity.get_inventory(CHEST)
+    depot.stock_inventory = destination
+  end
   if enabled and not entity.to_be_deconstructed() then
     if depot.storage_filters then
       for _, filter in pairs(depot.storage_filters) do
@@ -84,25 +88,29 @@ local function sync_storage(depot, enabled)
       end
     end
   end
-  intakes = intakes or {}
-  for key, intake in pairs(intakes) do
+  local intakes = depot.robot_intakes
+  for key, intake in pairs(intakes or NO_INTAKES) do
     if not intake.valid then
       intakes[key] = nil
     else
-      local staged = intake.get_inventory(defines.inventory.chest)
+      if intake.force_index ~= entity.force_index then
+        intake.force = entity.force
+      end
+      local staged = staging[intake]
+      if not (staged and staged.valid) then
+        staged = intake.get_inventory(CHEST)
+        staging[intake] = staged
+      end
       cargo.unload(staged, destination)
       if not wanted[key] and staged.is_empty() then
         intake.destroy()
         intakes[key] = nil
       else
-        if intake.force_index ~= entity.force_index then
-          intake.force = entity.force
-        end
-        local point = intake.get_logistic_point(defines.logistic_member_index.logistic_container)
+        local intake_point = intake.get_logistic_point(defines.logistic_member_index.logistic_container)
         local filter = wanted[key]
         local next_enabled = filter ~= nil and staged.is_empty() and has_room(destination, filter)
-        if point.enabled ~= next_enabled then
-          point.enabled = next_enabled
+        if intake_point.enabled ~= next_enabled then
+          intake_point.enabled = next_enabled
         end
         wanted[key] = nil
       end
@@ -121,21 +129,78 @@ local function sync_storage(depot, enabled)
         if key ~= UNFILTERED then
           intake.storage_filter = filter
         end
+        intakes = intakes or {}
         intakes[key] = intake
       end
     end
+    wanted[key] = nil
   end
-  depot.robot_intakes = next(intakes) and intakes or nil
+  depot.robot_intakes = intakes and next(intakes) and intakes or nil
 end
 
 function robot_access.sync_storage(depot)
-  sync_storage(depot, robot_access.get(depot.entity))
+  local entity = depot.entity
+  local watches = storage.storage_robot_access
+  local watch = watches and watches[depot]
+  local point = watch and watch.point
+  if not (point and point.valid and watch.entity == entity) then
+    point = entity.type == "logistic-container"
+        and entity.get_logistic_point(defines.logistic_member_index.logistic_container)
+      or nil
+  end
+  local enabled = point and point.enabled
+  if enabled or depot.robot_intakes then
+    reconcile_intakes(depot, enabled)
+  elseif not watch then
+    return
+  end
+  if point and (enabled or depot.robot_intakes or circuit_controlled(entity)) then
+    storage.storage_robot_access = watches or {}
+    watch = watch or {}
+    watch.entity, watch.point = entity, point
+    watch.enabled, watch.force_index = enabled, entity.force_index
+    storage.storage_robot_access[depot] = watch
+  elseif watch then
+    watches[depot] = nil
+  end
+end
+
+-- Factorio updates the depot's native point and allows scripts to change its force without a
+-- notification. Observe those changes before the next simulation update. Capacity and cargo
+-- still use the spread depot pass when access and force are unchanged.
+function robot_access.refresh_storage_access()
+  local watches = storage.storage_robot_access
+  if not watches then
+    return
+  end
+  for depot, watch in pairs(watches) do
+    local entity = depot.entity
+    if
+      entity.valid
+      and (
+        entity ~= watch.entity
+        or not watch.point.valid
+        or watch.point.enabled ~= watch.enabled
+        or entity.force_index ~= watch.force_index
+      )
+    then
+      robot_access.sync_storage(depot)
+    end
+  end
 end
 
 function robot_access.remove_storage(depot, buffer)
-  for _, intake in pairs(depot.robot_intakes or {}) do
+  local watches = storage.storage_robot_access
+  if watches then
+    watches[depot] = nil
+  end
+  local intakes = depot.robot_intakes
+  if not intakes then
+    return
+  end
+  for _, intake in pairs(intakes) do
     if intake.valid then
-      local staged = intake.get_inventory(defines.inventory.chest)
+      local staged = intake.get_inventory(CHEST)
       if buffer then
         cargo.unload(staged, buffer)
       end
@@ -152,14 +217,19 @@ function robot_access.set(entity, enabled)
   if not list or type(enabled) ~= "boolean" then
     return false
   end
-  -- A buffer depot has two: its requests and what it provides.
-  for _, point in pairs(list) do
-    point.enabled = enabled
+  local storage_depot = entity.name == "jatz-storage-depot"
+  -- The native condition owns the storage depot's robot access while it is in effect. Preserve
+  -- its current decision when a blueprint tag, settings paste or remote call tries to enable it.
+  if not (storage_depot and enabled and circuit_controlled(entity)) then
+    -- A buffer depot has two: its requests and what it provides.
+    for _, point in pairs(list) do
+      point.enabled = enabled
+    end
   end
-  if entity.name == "jatz-storage-depot" then
+  if storage_depot then
     local depot = storage.depots and storage.depots[entity.unit_number]
     if depot then
-      sync_storage(depot, enabled)
+      robot_access.sync_storage(depot)
     end
   end
   return true

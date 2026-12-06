@@ -2629,8 +2629,83 @@ local function record_robot_access(result)
   }
 end
 
+local function check_storage_robot_transitions(tick, robots)
+  local surface = robots.storage.surface
+  local function intake_at(entity)
+    return surface.find_entities_filtered({
+      name = "jatz-storage-depot-intake",
+      position = entity.position,
+      radius = 0.1,
+    })[1]
+  end
+  if tick == 1 then
+    local receiver = depot(surface, "storage", 34.5, 34.5, 0, nil, {
+      jatz_robot_access = true,
+      jatz_storage_filters = { [4] = { name = "stone" } },
+      jatz_circuit = {
+        enabled = true,
+        condition = { first_signal = { type = "item", name = "stone" }, comparator = ">", constant = 0 },
+        mode = "contents",
+      },
+    })
+    assert(not remote.call("jatz-distribution", "get_circuit", receiver).fulfilled)
+    assert(intake_at(receiver), "the road circuit should leave robot access alone")
+    local clone = assert(receiver.clone({ position = { 34.5, 28.5 } }))
+    local filters = remote.call("jatz-distribution", "get_storage_filters", clone)
+    assert(filters[4].name == "stone" and intake_at(clone).storage_filter.name.name == "stone")
+    clone.destroy()
+    robots.transition = receiver
+    receiver.force = "neutral"
+  elseif tick == 2 or tick == 3 then
+    local receiver = robots.transition
+    local intake = assert(intake_at(receiver))
+    assert(intake.force == receiver.force, "storage intake remained with the old force on the next tick")
+    receiver.force = tick == 2 and "player" or "neutral"
+  elseif tick == 4 then
+    local receiver = robots.transition
+    assert(intake_at(receiver).force == receiver.force, "storage intake missed another force change")
+    local source = surface.create_entity({
+      name = "constant-combinator",
+      position = { 37.5, 34.5 },
+      force = receiver.force,
+    })
+    local wire = defines.wire_connector_id.circuit_red
+    assert(source.get_wire_connector(wire, true).connect_to(receiver.get_wire_connector(wire, true), false))
+    robots.transition_signal = source.get_or_create_control_behavior().add_section()
+    local behavior = receiver.get_or_create_control_behavior()
+    behavior.circuit_condition = {
+      first_signal = { type = "virtual", name = "signal-A" },
+      comparator = ">",
+      constant = 0,
+    }
+    behavior.circuit_condition_enabled = true
+  elseif tick == 7 then
+    local receiver = robots.transition
+    local intake = intake_at(receiver)
+    local member = defines.logistic_member_index.logistic_container
+    assert(not receiver.get_logistic_point(member).enabled, "the native circuit did not switch the depot off")
+    assert(not intake or not intake.get_logistic_point(member).enabled, "the native circuit left the intake enabled")
+    assert(remote.call("jatz-distribution", "set_robot_access", receiver, true))
+    intake = intake_at(receiver)
+    assert(not intake or not intake.get_logistic_point(member).enabled, "a manual setting bypassed the native circuit")
+    robots.transition_signal.set_slot(
+      1,
+      { value = { type = "virtual", name = "signal-A", quality = "normal" }, min = 1 }
+    )
+  elseif tick == 10 then
+    local receiver = robots.transition
+    local intake = assert(intake_at(receiver), "the intake did not reopen when the native circuit enabled it")
+    assert(intake.get_logistic_point(defines.logistic_member_index.logistic_container).enabled)
+    receiver.destroy()
+    robots.transition, robots.transition_signal = nil, nil
+  end
+end
+
 local function watch_storage_robot_access(result)
   local robots = storage.robots
+  if game.tick <= 10 then
+    check_storage_robot_transitions(game.tick, robots)
+  end
   if game.tick == 2500 then
     assert(result.storage_robot_filters, "robots did not deliver all four matching items")
     assert(result.storage_robot_unfiltered, "robots did not begin general storage after clearing the filters")

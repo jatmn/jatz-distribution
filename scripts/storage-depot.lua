@@ -26,9 +26,14 @@ end
 
 function collection.get_filters(entity)
   local depot = entity and entity.valid and storage.depots and storage.depots[entity.unit_number]
-  if depot and depot.role == "storage" then
-    return depot.storage_filters
+  if not (depot and depot.role == "storage" and depot.storage_filters) then
+    return nil
   end
+  local snapshot = {}
+  for slot, filter in pairs(depot.storage_filters) do
+    snapshot[slot] = { name = filter.name, quality = filter.quality }
+  end
+  return snapshot
 end
 
 -- Blueprint tags may be sparse or refer to items and qualities absent from this save.

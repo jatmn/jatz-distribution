@@ -1035,10 +1035,7 @@ local function on_gui_elem_changed(event)
   if slot and slot >= 1 and slot <= collection.filter_slots then
     local entity = opened_depot(game.get_player(event.player_index))
     if entity and ROLES[entity.name] == "storage" then
-      local filters = {}
-      for index, filter in pairs(collection.get_filters(entity) or {}) do
-        filters[index] = filter
-      end
+      local filters = collection.get_filters(entity) or {}
       filters[slot] = event.element.elem_value
       collection.set_filters(entity, filters)
     end

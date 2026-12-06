@@ -733,6 +733,7 @@ local function reset()
   package.loaded["scripts.promises"] = nil
   package.loaded["scripts.quality"] = nil
   package.loaded["scripts.trash"] = nil
+  package.loaded["scripts.robot-access"] = nil
   package.loaded["scripts.storage-depot"] = nil
   package.loaded["scripts.logistics"] = nil
   package.loaded["scripts.impact"] = nil
