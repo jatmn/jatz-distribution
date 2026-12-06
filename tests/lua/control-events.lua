@@ -2287,6 +2287,8 @@ do -- "Request from buffer depots" survives a blueprint even with no item reques
   check("and restored on the depot built from it", logistics.get_from_buffers(built))
 end
 
+require("tests.lua.blueprint-overlay")({ depot = depot, fire = fire, check = check, surface = surface })
+
 do -- The "full loads only" checkbox, on buffer and request depots alike, carried by Copy and Paste
   -- settings and blueprints.
   local logistics = require("scripts.logistics")
