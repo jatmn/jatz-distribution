@@ -2,6 +2,17 @@
 
 The latest test result for each area of the mod. When you test an area again, replace its entry rather than adding another; superseded rounds stay in git history. Screenshots and reports from before November 3, 2026 are kept in the private `jatz-distribution-archive` repository.
 
+## Depot ghost configuration (December 5, 2026)
+
+Branch `fix/configure-depot-ghosts` based on `c442d7e`. Factorio 2.1.26 headless on Linux and Lua 5.2.4.
+
+- The remote-view regression fails on the base and passes in the packaged mod. The engine opens the request and liquid buffer ghost GUIs. The fixture edits their actual fields through the registered handlers and reopens the item panel to verify persistence.
+- Building the item depot by hand keeps its request, minimum load and buffer preference, and queues three freighters. A construction robot builds the liquid buffer with its fluid request, priority, freighter storage and circuit condition. Both scenarios passed with the base game and Space Age.
+- The review regression checks that script-placed blueprint settings populate the ghost before editing, that a legacy freighter insert plan supplies the displayed count until edited, and that a stale circuit editor preserves a signal when editing the constant.
+- The follow-up regression also checks that a stale item or fluid chooser preserves the saved amount (including zero), that a ghost request fits the chest it builds at normal and rare quality, and that an incomplete circuit constant leaves the saved condition intact. Changing Full loads only to true survives construction, and a blueprint overlay's explicit zero replaces an earlier fleet target. The packaged suite passed with the base game and Space Age.
+- Pressing Enter during an incomplete ghost circuit edit restores the saved constant in the field. The new assertion failed on `c2282dc` and passes with the confirmation handler.
+- Mod setup, release, portal and static checks passed. Graphical layout and physical mouse input remain unverified.
+
 ## Depot settings sections and road network monitor (December 4, 2026)
 
 Issue #148 on `feat/depot-settings-sections` (PR #150), based on `342a4aa`. Lua 5.2.4 harness on Linux (`tools/test_mod_setup.py`, `tools/test_emulate_ups.py`, `tools/test_releases.py`, `tools/test_portal_page.py`, `luacheck`, `stylua`, `ruff`); Factorio 2.1.26 headless suite verified via Pullfrog on PR #150 (`412ddba`) in both the base game and Space Age.
@@ -74,9 +85,9 @@ Storage filters on `feat/storage-depot-logistic-filters`, based on `c442d7e`. Fa
 
 - The packaged base game and Space Age checks passed. Storage freighters left nonmatching trash and actively requested stock at the source. The Lua quality fixture changed a filter's quality after dispatch and verified that the freighter left the excluded cargo at pickup.
 - Real logistic robots delivered all four filtered items to the opted-in depot, including a matching quality with Space Age. They placed items outside the filter in ordinary storage, accepted an additional item after the filters were cleared, and left the depot with robot access off alone. The same fixture failed on `c442d7e`. The follow-up case failed on `b347b28` and passed with the repair in both modes. With the only usable slot partly filled, robots could add matching plastic while a battery waited in the intake. When another slot opened, the battery moved into the depot.
-- The headless depot panel created four Factorio item-and-quality pickers. The scenario supplied the GUI change payload directly to the registered handler, checked blueprint tags and settings paste, and verified that mining returned staged stock. Graphical-client layout has yet to be checked.
+- The headless depot panel created four Factorio item-and-quality pickers. The scenario supplied the GUI change payload directly to the registered handler, captured a sparse fourth-slot filter in a real blueprint, and verified that it survived applying the tags. A storage ghost could clear its first slot and select the fourth, and building it kept the edited filter. Settings paste and recovery of staged stock when mined also passed. Graphical-client layout has yet to be checked.
 - Base game and Space Age also passed the storage intake transition checks. The real clone event kept the selected filter and installed its intake. A road circuit condition left robot access alone. Force changes moved the intake on the next mod tick, and the native chest circuit closed and reopened it as its signal changed. A Lua regression confirmed that edits to a filter snapshot leave the depot and captured settings alone until the validated setter is called.
-- Standard engine UPS comparison against `origin/main` measured 1.308 to 1.325 ms per update (+1.3%), with the same freight throughput. This preset uses provider and request depots.
+- The initial standard engine UPS comparison against `c442d7e` measured 1.308 to 1.325 ms per update (+1.3%), with the same freight throughput. This preset uses provider and request depots.
 
 Issue #147 against `main` at `a278f6d`. Factorio 2.1.25 (build 88022) headless on Linux x86-64 and Lua 5.2.4.
 

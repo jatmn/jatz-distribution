@@ -37,14 +37,14 @@ function collection.get_filters(entity)
 end
 
 -- Blueprint tags may be sparse or refer to items and qualities absent from this save.
-function collection.set_filters(entity, filters)
-  local depot = entity and entity.valid and storage.depots and storage.depots[entity.unit_number]
-  if not (depot and depot.role == "storage") or (filters ~= nil and type(filters) ~= "table") then
-    return false
+-- Factorio reads back sparse numeric tag keys as strings.
+function collection.normalize_filters(filters)
+  if type(filters) ~= "table" then
+    return nil
   end
   local selected = {}
   for slot = 1, collection.filter_slots do
-    local filter = filters and filters[slot]
+    local filter = filters[slot] or filters[tostring(slot)]
     if type(filter) == "table" and type(filter.name) == "string" and prototypes.item[filter.name] then
       local grade = filter.quality or quality.normal
       if type(grade) == "string" and prototypes.quality[grade] then
@@ -52,7 +52,15 @@ function collection.set_filters(entity, filters)
       end
     end
   end
-  depot.storage_filters = next(selected) and selected or nil
+  return next(selected) and selected or nil
+end
+
+function collection.set_filters(entity, filters)
+  local depot = entity and entity.valid and storage.depots and storage.depots[entity.unit_number]
+  if not (depot and depot.role == "storage") or (filters ~= nil and type(filters) ~= "table") then
+    return false
+  end
+  depot.storage_filters = collection.normalize_filters(filters)
   depot.cooldowns = {}
   depot.retry_at = 0
   lifecycle.cancel_search(depot)

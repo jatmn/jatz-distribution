@@ -5,6 +5,7 @@
 local gui = require("__jatz-distribution__/scripts/request-gui")
 local logistics = require("__jatz-distribution__/scripts/logistics")
 local FREIGHTER = logistics.freighter
+local REMOTE = "jatz-distribution"
 gui.register()
 script.on_event(defines.events.on_player_cursor_stack_changed, gui.on_player_cursor_stack_changed)
 
@@ -130,7 +131,19 @@ local function check_storage_panel(player, surface)
   local tags = logistics.settings_tags(collector)
   assert(tags.jatz_priority == 8 and tags.jatz_robot_access and tags.jatz_freighters == 2, "storage settings tags")
   assert(tags.jatz_storage_filters[4].name == "stone", "storage filter chooser did not update settings")
-  logistics.apply_tags(built, tags)
+  local holder = game.create_inventory(1)
+  holder.insert({ name = "blueprint" })
+  local blueprint = holder[1]
+  local mapping = blueprint.create_blueprint({
+    surface = surface,
+    force = player.force,
+    area = collector.selection_box,
+  })
+  logistics.setup_blueprint(blueprint, mapping)
+  local captured = blueprint.get_blueprint_entities()[1].tags
+  assert(captured.jatz_storage_filters["4"].name == "stone", "blueprint did not capture the sparse filter")
+  logistics.apply_tags(built, captured)
+  holder.destroy()
   assert(logistics.settings_tags(built).jatz_storage_filters[4].name == "stone", "storage filter was not restored")
   assert(logistics.get_priority(built) == 8 and logistics.requested_freighters(built) == 2)
   assert(built.get_logistic_point()[1].enabled, "storage robot access was not restored")
@@ -155,6 +168,203 @@ local function check_storage_panel(player, surface)
   frame.destroy()
 end
 
+local function check_ghost_panels(player, surface)
+  local character = player.character
+  assert(player.teleport({ -4, -12 }, surface))
+  player.set_controller({ type = defines.controllers.remote, surface = surface, position = { 0, -12 } })
+  local function ghost(name, position, tags)
+    return assert(surface.create_entity({
+      name = "entity-ghost",
+      inner_name = name,
+      position = position,
+      force = player.force,
+      tags = tags,
+    }))
+  end
+  local function open(entity)
+    player.opened = entity -- The engine raises on_gui_opened for the ghost.
+    local frame = player.gui.relative.jatz_request_frame
+    assert(frame and frame.anchor.ghost_mode == "only_ghosts", "depot ghost did not open its settings panel")
+    return frame.children[1]
+  end
+  local function edit(element, event, property, value)
+    element[property] = value
+    script.get_event_handler(defines.events[event])({
+      player_index = player.index,
+      element = element,
+      text = property == "text" and value or nil,
+    })
+  end
+  local inventory = game.create_inventory(1)
+  local blueprint = inventory[1]
+  blueprint.set_stack({ name = "blueprint" })
+  local function place(entries, position)
+    blueprint.set_blueprint_entities(entries)
+    local depot, overlay
+    for _, planned in pairs(blueprint.build_blueprint({ surface = surface, force = player.force, position = position })) do
+      if planned.ghost_name == "jatz-request-depot" then
+        depot = planned
+      elseif planned.ghost_name == "jatz-depot-settings" then
+        overlay = planned
+      end
+    end
+    return assert(depot), overlay
+  end
+  local request, overlay = place({
+    {
+      entity_number = 1,
+      name = "jatz-request-depot",
+      position = { 0.5, 0.5 },
+      tags = { jatz_request = { item = "copper-plate", count = 10 }, jatz_freighters = 6, fixture_tag = true },
+    },
+    {
+      entity_number = 2,
+      name = "jatz-depot-settings",
+      position = { 0.5, 0.5 },
+      tags = { jatz_settings_of = "jatz-request-depot" },
+      control_behavior = {
+        decider_conditions = {
+          conditions = {
+            { first_signal = { type = "item", name = "copper-plate" }, comparator = "=", constant = 20 },
+            { comparator = "=", constant = 0 },
+          },
+          outputs = {},
+        },
+      },
+    },
+  }, { -4, -8 })
+  assert(overlay and overlay.valid, "script placement did not leave a settings ghost")
+  local inner = open(request)
+  local row = inner.section_request.request_row
+  assert(row.jatz_request_item.elem_value == "copper-plate" and row.jatz_request_count.text == "20")
+  assert(
+    inner.section_freighters.freighter_row.jatz_ghost_freighters.text == "0"
+      and request.tags.jatz_freighters == 0
+      and not overlay.valid,
+    "an explicit zero in the overlay did not replace the previous fleet target"
+  )
+  edit(row.jatz_request_count, "on_gui_text_changed", "text", "37")
+  -- Another player's panel may still show the amount from before this edit.
+  row.jatz_request_count.text = "20"
+  edit(row.jatz_request_item, "on_gui_elem_changed", "elem_value", "iron-plate")
+  assert(row.jatz_request_count.text == "37", "changing the item overwrote the latest request amount")
+  edit(inner.section_request.jatz_request_from_buffers, "on_gui_checked_state_changed", "state", true)
+  local rules = inner.section_rules
+  edit(rules.jatz_request_full_loads, "on_gui_checked_state_changed", "state", false)
+  edit(rules.minimum_load_row.jatz_request_minimum_load_count, "on_gui_text_changed", "text", "5")
+  edit(inner.section_freighters.freighter_row.jatz_ghost_freighters, "on_gui_text_changed", "text", "3")
+  assert(request.tags.fixture_tag and not surface.find_entity(request.ghost_name, request.position))
+  player.opened = nil
+  row = open(request).section_request.request_row
+  assert(row.jatz_request_item.elem_value == "iron-plate" and row.jatz_request_count.text == "37")
+
+  local legacy_quality = script.active_mods.quality and "rare" or "normal"
+  local legacy = place({
+    {
+      entity_number = 1,
+      name = "jatz-request-depot",
+      position = { 0.5, 0.5 },
+      quality = legacy_quality,
+      items = {
+        {
+          id = { name = FREIGHTER, quality = "normal" },
+          items = { in_inventory = { { inventory = defines.inventory.chest, stack = 0, count = 5 } } },
+        },
+      },
+    },
+  }, { -11, -8 })
+  assert(legacy.quality.name == legacy_quality, "blueprint did not place the intended depot quality")
+  inner = open(legacy)
+  local fleet = inner.section_freighters.freighter_row.jatz_ghost_freighters
+  assert(fleet.text == "5", "legacy blueprint's fleet count was lost from the panel")
+  edit(fleet, "on_gui_text_changed", "text", "2")
+  row = inner.section_request.request_row
+  edit(row.jatz_request_item, "on_gui_elem_changed", "elem_value", "iron-plate")
+  edit(row.jatz_request_count, "on_gui_text_changed", "text", "1000000")
+  script.get_event_handler(defines.events.on_gui_confirmed)({
+    player_index = player.index,
+    element = row.jatz_request_count,
+  })
+  local planned_count = tonumber(row.jatz_request_count.text)
+  assert(planned_count < 1000000 and legacy.tags.jatz_request.count == planned_count, "ghost request exceeded capacity")
+  edit(inner.section_rules.jatz_request_full_loads, "on_gui_checked_state_changed", "state", true)
+  inventory.destroy()
+
+  local tank = ghost("jatz-liquid-buffer-depot", { 5.5, -8.5 })
+  inner = open(tank)
+  row = inner.section_request.request_row
+  edit(row.jatz_request_item, "on_gui_elem_changed", "elem_value", "water")
+  edit(row.jatz_request_count, "on_gui_text_changed", "text", "0")
+  row.jatz_request_count.text = "42"
+  edit(row.jatz_request_item, "on_gui_elem_changed", "elem_value", "light-oil")
+  assert(row.jatz_request_count.text == "0", "changing the fluid overwrote a saved zero amount")
+  edit(row.jatz_request_item, "on_gui_elem_changed", "elem_value", "water")
+  edit(row.jatz_request_count, "on_gui_text_changed", "text", "42")
+  edit(inner.section_network.priority_row.jatz_depot_priority, "on_gui_value_changed", "slider_value", 7)
+  edit(inner.section_rules.jatz_request_freighter_storage, "on_gui_checked_state_changed", "state", true)
+  local circuit = inner.section_circuit
+  edit(
+    circuit.condition_row.jatz_circuit_first,
+    "on_gui_elem_changed",
+    "elem_value",
+    { type = "fluid", name = "water" }
+  )
+  -- Simulate the controls of a second player whose panel still has the old signal.
+  circuit.condition_row.jatz_circuit_first.elem_value = nil
+  local constant = circuit.condition_row.jatz_circuit_constant
+  edit(constant, "on_gui_text_changed", "text", "6")
+  edit(constant, "on_gui_text_changed", "text", "-")
+  assert(constant.text == "-", "an unfinished constant should remain visible while typing")
+  script.get_event_handler(defines.events.on_gui_confirmed)({ player_index = player.index, element = constant })
+  assert(constant.text == "6", "confirming an unfinished constant did not restore the saved value")
+  edit(circuit.circuit_mode_row.jatz_circuit_mode_contents, "on_gui_checked_state_changed", "state", true)
+  edit(circuit.circuit_row.jatz_circuit_enabled, "on_gui_checked_state_changed", "state", true)
+
+  local collector = ghost("jatz-storage-depot", { -7.5, -15.5 }, {
+    jatz_storage_filters = { { name = "copper-plate" } },
+  })
+  local filters = open(collector).section_network.storage_filter_row
+  assert(filters.jatz_storage_filter_1.elem_value.name == "copper-plate", "storage ghost lost its filter tag")
+  edit(filters.jatz_storage_filter_1, "on_gui_elem_changed", "elem_value", nil)
+  edit(filters.jatz_storage_filter_4, "on_gui_elem_changed", "elem_value", { name = "stone" })
+  assert(collector.tags.jatz_storage_filters["4"].name == "stone" and not collector.tags.jatz_storage_filters["1"])
+
+  player.opened = nil
+  player.set_controller({ type = defines.controllers.character, character = character })
+
+  local function build(entity)
+    local depot = { name = entity.ghost_name, quality = entity.quality.name }
+    local position = entity.position
+    player.cursor_stack.set_stack(depot)
+    player.build_from_cursor({ position = position, direction = entity.direction })
+    return assert(surface.find_entity(depot, position), "player did not build the depot ghost")
+  end
+  local built = build(request)
+  local configured = remote.call(REMOTE, "get_request", built)
+  assert(configured.item == "iron-plate" and configured.count == 37)
+  assert(remote.call(REMOTE, "get_from_buffers", built) and remote.call(REMOTE, "requested_freighters", built) == 3)
+  assert(remote.call(REMOTE, "get_minimum_load", built) == 5 and not remote.call(REMOTE, "get_full_loads", built))
+  local legacy_built = build(legacy)
+  local built_filters = remote.call(REMOTE, "get_storage_filters", build(collector))
+  assert(built_filters[4].name == "stone" and not built_filters[1], "storage ghost edit did not survive construction")
+  assert(remote.call(REMOTE, "requested_freighters", legacy_built) == 2, "edited fleet lost to legacy requests")
+  assert(remote.call(REMOTE, "get_full_loads", legacy_built), "ghost full-loads edit did not survive construction")
+  local capacity = #legacy_built.get_inventory(defines.inventory.chest) * prototypes.item["iron-plate"].stack_size
+  assert(
+    planned_count == capacity and remote.call(REMOTE, "get_request", legacy_built).count == planned_count,
+    "ghost and built inventory limits differ"
+  )
+
+  local port = assert(surface.create_entity({ name = "roboport", position = { 10, -12 }, force = player.force }))
+  port.get_inventory(defines.inventory.roboport_robot).insert({ name = "construction-robot", count = 1 })
+  surface.create_entity({ name = "electric-energy-interface", position = { 14, -12 }, force = player.force })
+  surface.create_entity({ name = "medium-electric-pole", position = { 12.5, -9.5 }, force = player.force })
+  local chest =
+    assert(surface.create_entity({ name = "storage-chest", position = { 8.5, -15.5 }, force = player.force }))
+  chest.insert({ name = tank.ghost_name, count = 1 })
+  storage.ghost_depot_position = tank.position
+end
+
 script.on_event(defines.events.on_tick, function(event)
   local player = game.get_player(1)
   if not player then
@@ -162,9 +372,11 @@ script.on_event(defines.events.on_tick, function(event)
   end
   if event.tick == 1 then
     local surface = game.create_surface("drop-check", { width = 64, height = 64 })
+    surface.generate_with_lab_tiles = true
     surface.request_to_generate_chunks({ 0, 0 }, 2)
     surface.force_generate_chunk_requests()
     check_storage_panel(player, surface)
+    check_ghost_panels(player, surface)
     local pockets, cursor = player.get_main_inventory(), player.cursor_stack
     pockets.clear()
     cursor.set_stack({ name = FREIGHTER, count = 5 })
@@ -242,7 +454,23 @@ script.on_event(defines.events.on_tick, function(event)
         assert(chest.get_item_count(FREIGHTER) == 1 and logistics.freighter_counts(target) == 100)
       end
     end
-  elseif event.tick == 180 then
+  elseif event.tick >= 180 then
+    local built = player.surface.find_entity("jatz-liquid-buffer-depot", storage.ghost_depot_position)
+    if not built then
+      return
+    end
+    local request = remote.call(REMOTE, "get_request", built)
+    assert(request.item == "water" and request.count == 42, "robot-built depot lost its fluid request")
+    assert(remote.call(REMOTE, "get_priority", built) == 7 and remote.call(REMOTE, "get_freighter_storage", built))
+    local circuit = remote.call(REMOTE, "get_circuit", built)
+    assert(
+      circuit.enabled
+        and circuit.mode == "contents"
+        and circuit.condition.first_signal
+        and circuit.condition.first_signal.name == "water"
+        and circuit.condition.constant == 6,
+      "a stale panel overwrote the saved circuit signal"
+    )
     for index, output in pairs(storage.outputs) do
       local expected = index == 1 and 1 or 0 -- The request depot's cargo, never its internal fleet.
       assert(output.get_inventory(defines.inventory.chest).get_item_count(FREIGHTER) == expected)

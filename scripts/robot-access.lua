@@ -20,16 +20,13 @@ local staging = setmetatable({}, { __mode = "k" })
 
 robot_access.tag = "jatz_robot_access"
 
+function robot_access.supports(name)
+  return name == "jatz-provider-depot" or name == "jatz-buffer-depot" or name == "jatz-storage-depot"
+end
+
 -- The entity's logistic points, if it is a depot robots can be let into, else nil.
 local function points(entity)
-  if not (entity and entity.valid and entity.type == "logistic-container") then
-    return nil
-  end
-  if
-    entity.name ~= "jatz-provider-depot"
-    and entity.name ~= "jatz-buffer-depot"
-    and entity.name ~= "jatz-storage-depot"
-  then
+  if not (entity and entity.valid and entity.type == "logistic-container" and robot_access.supports(entity.name)) then
     return nil
   end
   return entity.get_logistic_point()
@@ -138,7 +135,7 @@ local function reconcile_intakes(depot, enabled)
   depot.robot_intakes = intakes and next(intakes) and intakes or nil
 end
 
-function robot_access.sync_storage(depot)
+function robot_access.sync_storage(depot, watch_native)
   local entity = depot.entity
   local watches = storage.storage_robot_access
   local watch = watches and watches[depot]
@@ -151,7 +148,7 @@ function robot_access.sync_storage(depot)
   local enabled = point and point.enabled
   if enabled or depot.robot_intakes then
     reconcile_intakes(depot, enabled)
-  elseif not watch then
+  elseif not (watch or watch_native) then
     return
   end
   if point and (enabled or depot.robot_intakes or circuit_controlled(entity)) then
@@ -175,14 +172,11 @@ function robot_access.refresh_storage_access()
   end
   for depot, watch in pairs(watches) do
     local entity = depot.entity
+    local point = watch.point
+    local valid = point.valid
     if
-      entity.valid
-      and (
-        entity ~= watch.entity
-        or not watch.point.valid
-        or watch.point.enabled ~= watch.enabled
-        or entity.force_index ~= watch.force_index
-      )
+      (valid and (point.enabled ~= watch.enabled or entity.force_index ~= watch.force_index))
+      or (not valid and entity.valid)
     then
       robot_access.sync_storage(depot)
     end
@@ -229,7 +223,7 @@ function robot_access.set(entity, enabled)
   if storage_depot then
     local depot = storage.depots and storage.depots[entity.unit_number]
     if depot then
-      robot_access.sync_storage(depot)
+      robot_access.sync_storage(depot, true)
     end
   end
   return true

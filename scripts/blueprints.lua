@@ -9,6 +9,8 @@ local robot_requests = require("scripts.freighter-requests")
 local robot_access = require("scripts.robot-access")
 local collection = require("scripts.storage-depot")
 local switching = require("scripts.circuit-switch")
+local quality = require("scripts.quality")
+local research = require("scripts.research")
 
 local blueprints = {}
 
@@ -16,12 +18,6 @@ local item_name, freighter_total = robot_requests.item_name, robot_requests.frei
 
 -- scripts/logistics.lua, and its helpers, from blueprints.install.
 local logistics, request_depot, fleet_depot, supplying_depot, PRIORITY_DEFAULT, FREIGHTER, LIQUID
-
-function blueprints.install(owner, shared)
-  logistics = owner
-  request_depot, fleet_depot, supplying_depot = shared.request_depot, shared.fleet_depot, shared.supplying_depot
-  PRIORITY_DEFAULT, FREIGHTER, LIQUID = shared.priority_default, shared.freighter, shared.liquid
-end
 
 -- Blueprints (and copy and paste) of request depots keep their request and their freighters (in
 -- the slot, out and coming) as tags: the depot built from the ghost asks robots for the freighters
@@ -32,10 +28,169 @@ local REQUEST_TAG = "jatz_request"
 local FREIGHTERS_TAG = "jatz_freighters"
 local FROM_BUFFERS_TAG = "jatz_from_buffers"
 local PRIORITY_TAG = "jatz_priority"
+local FULL_LOADS_TAG = "jatz_full_loads"
+local MINIMUM_LOAD_TAG = "jatz_minimum_load"
+local STORAGE_TAG = "jatz_freighter_storage"
+local TRASH_TAG = "jatz_trash_unrequested"
 -- { enabled = true or nil, condition = CircuitCondition, mode = "contents" or nil }, when any is set.
 local CIRCUIT_TAG = "jatz_circuit"
 blueprints.request_tag = REQUEST_TAG
 blueprints.freighters_tag = FREIGHTERS_TAG
+
+-- The depot panel edits a ghost's blueprint settings directly. No live depot, inventory or
+-- freighter request is created until the normal build handler applies the tags.
+local ghost = {}
+blueprints.ghost = ghost
+
+local function write_tag(entity, key, value)
+  local tags = entity.tags or {}
+  tags[key] = value
+  entity.tags = tags
+end
+
+local function boolean_option(key, default)
+  return function(entity)
+    local value = (entity.tags or {})[key]
+    if type(value) == "boolean" then
+      return value
+    end
+    return default and default() or false
+  end, function(entity, value)
+    write_tag(entity, key, value == true)
+  end
+end
+
+local function number_option(key, minimum, maximum, default)
+  return function(entity)
+    local value = (entity.tags or {})[key]
+    if type(value) ~= "number" or value ~= value then
+      return default
+    end
+    return math.min(maximum, math.max(minimum, math.floor(value)))
+  end, function(entity, value)
+    write_tag(entity, key, math.min(maximum, math.max(minimum, math.floor(value))))
+  end
+end
+
+ghost.get_from_buffers, ghost.set_from_buffers = boolean_option(FROM_BUFFERS_TAG)
+ghost.get_full_loads, ghost.set_full_loads = boolean_option(FULL_LOADS_TAG, function()
+  return settings.startup["jatz-default-full-loads"].value
+end)
+ghost.get_minimum_load, ghost.set_minimum_load = number_option(MINIMUM_LOAD_TAG, 0, 2 ^ 32 - 1, 0)
+ghost.get_freighter_storage, ghost.set_freighter_storage = boolean_option(STORAGE_TAG)
+ghost.get_trash_unrequested, ghost.set_trash_unrequested = boolean_option(TRASH_TAG)
+local get_robot_access
+get_robot_access, ghost.set_robot_access = boolean_option(robot_access.tag)
+
+function ghost.get_robot_access(entity)
+  if robot_access.supports(entity.ghost_name) then
+    return get_robot_access(entity)
+  end
+end
+
+function ghost.get_storage_filters(entity)
+  return collection.normalize_filters((entity.tags or {})[collection.filter_tag])
+end
+
+function ghost.set_storage_filters(entity, filters)
+  write_tag(entity, collection.filter_tag, collection.normalize_filters(filters))
+end
+
+local function normalize_request(entity, item, count, grade, comparator)
+  local liquid = LIQUID[entity.ghost_name]
+  local kinds = liquid and prototypes.fluid or prototypes.item
+  local valid, normalized_grade, normalized_comparator = quality.normalize(grade, comparator)
+  if
+    not valid
+    or (liquid and (normalized_grade or normalized_comparator))
+    or type(item) ~= "string"
+    or not kinds[item]
+    or type(count) ~= "number"
+    or count ~= count
+  then
+    return nil
+  end
+  count = math.max(0, math.floor(count))
+  if not liquid then
+    count = math.min(count, logistics.item_request_limit(entity, item))
+  elseif count == math.huge then
+    count = logistics.request_fill
+  end
+  return {
+    item = item,
+    count = count,
+    quality = normalized_grade,
+    comparator = normalized_comparator,
+  }
+end
+
+function ghost.get_request(entity)
+  local request = (entity.tags or {})[REQUEST_TAG]
+  if type(request) == "table" then
+    return normalize_request(entity, request.item, request.count, request.quality, request.comparator)
+  end
+end
+
+function ghost.set_request(entity, item, count, grade, comparator)
+  local request = item and normalize_request(entity, item, count, grade, comparator)
+  if request or item == nil then
+    write_tag(entity, REQUEST_TAG, request or false)
+  end
+end
+
+function ghost.item_load_capacity(entity)
+  local request = ghost.get_request(entity)
+  return research.cargo_stacks(entity.force) * (request and prototypes.item[request.item].stack_size or 100)
+end
+
+function ghost.get_circuit(entity)
+  local circuit = (entity.tags or {})[CIRCUIT_TAG]
+  circuit = type(circuit) == "table" and circuit or {}
+  return {
+    enabled = circuit.enabled == true,
+    condition = depot_circuit.condition(circuit.condition) or depot_circuit.condition({}),
+    mode = depot_circuit.mode(circuit.mode) or depot_circuit.network,
+  }
+end
+
+function ghost.set_circuit(entity, enabled, condition, mode)
+  local circuit = ghost.get_circuit(entity)
+  circuit.enabled = enabled == true
+  circuit.condition = condition and depot_circuit.condition(condition) or circuit.condition
+  circuit.mode = mode or circuit.mode
+  write_tag(entity, CIRCUIT_TAG, circuit)
+end
+
+function ghost.get_freighters(entity)
+  local count = (entity.tags or {})[FREIGHTERS_TAG]
+  local name = entity.ghost_name
+  if type(count) ~= "number" or count ~= count then
+    count = 0
+    -- Construction moves old item request and buffer depots' freighter plans into the fleet.
+    if logistics.requesting[name] and not LIQUID[name] then
+      for _, plan in pairs(entity.insert_plan) do
+        if item_name(plan.id.name) == FREIGHTER then
+          for _, position in pairs(plan.items.in_inventory or {}) do
+            count = count + (position.count or 1)
+          end
+        end
+      end
+    end
+  end
+  return math.min(logistics.freighter_capacity, math.max(0, math.floor(count)))
+end
+
+function blueprints.install(owner, shared)
+  logistics = owner
+  request_depot, fleet_depot, supplying_depot = shared.request_depot, shared.fleet_depot, shared.supplying_depot
+  PRIORITY_DEFAULT, FREIGHTER, LIQUID = shared.priority_default, shared.freighter, shared.liquid
+  local priority = logistics.priority
+  ghost.get_priority, ghost.set_priority = number_option(PRIORITY_TAG, priority.min, priority.max, priority.default)
+end
+
+function ghost.set_freighters(entity, count)
+  write_tag(entity, FREIGHTERS_TAG, math.min(logistics.freighter_capacity, math.max(0, math.floor(count))))
+end
 
 -- A delivery depot's circuit settings as a blueprint tag, or nil if it has none.
 local function circuit_tag(depot)
@@ -108,17 +263,17 @@ local function plan_settings(planned, entity)
     planned.tags[FROM_BUFFERS_TAG] = depot.from_buffers or nil
     -- Kept off too: the depot built from it starts as the startup setting says where it is built
     -- (logistics.add), which needn't be what it was here.
-    planned.tags["jatz_full_loads"] = depot.full_loads == true
-    planned.tags["jatz_minimum_load"] = not depot.fluid and (depot.minimum_load or 0) or nil
+    planned.tags[FULL_LOADS_TAG] = depot.full_loads == true
+    planned.tags[MINIMUM_LOAD_TAG] = not depot.fluid and (depot.minimum_load or 0) or nil
     -- Liquid depots only, kept off too, as full loads are.
-    planned.tags["jatz_freighter_storage"] = nil
+    planned.tags[STORAGE_TAG] = nil
     if depot.fluid then
-      planned.tags["jatz_freighter_storage"] = depot.freighter_storage == true
+      planned.tags[STORAGE_TAG] = depot.freighter_storage == true
     end
-    planned.tags["jatz_trash_unrequested"] = nil
+    planned.tags[TRASH_TAG] = nil
     if not depot.fluid then
       -- A blueprint can replace a depot that already has this setting on.
-      planned.tags["jatz_trash_unrequested"] = depot.trash_unrequested == true
+      planned.tags[TRASH_TAG] = depot.trash_unrequested == true
     end
     local freighters = freighter_total(entity)
     planned.tags[FREIGHTERS_TAG] = freighters > 0 and freighters or nil
@@ -250,8 +405,8 @@ function blueprints.apply_tags(entity, tags)
   if type(tags[collection.filter_tag]) == "table" then
     collection.set_filters(entity, tags[collection.filter_tag])
   end
-  if tags[robot_access.tag] == true then
-    robot_access.set(entity, true)
+  if type(tags[robot_access.tag]) == "boolean" then
+    robot_access.set(entity, tags[robot_access.tag])
   end
   local circuit = tags[CIRCUIT_TAG]
   if type(circuit) == "table" and type(circuit.condition) == "table" then
@@ -282,17 +437,17 @@ function blueprints.apply_tags(entity, tags)
   if type(tags[FROM_BUFFERS_TAG]) == "boolean" then
     logistics.set_from_buffers(entity, tags[FROM_BUFFERS_TAG])
   end
-  if type(tags["jatz_full_loads"]) == "boolean" then
-    logistics.set_full_loads(entity, tags["jatz_full_loads"])
+  if type(tags[FULL_LOADS_TAG]) == "boolean" then
+    logistics.set_full_loads(entity, tags[FULL_LOADS_TAG])
   end
-  if type(tags["jatz_minimum_load"]) == "number" then
-    logistics.set_minimum_load(entity, tags["jatz_minimum_load"])
+  if type(tags[MINIMUM_LOAD_TAG]) == "number" then
+    logistics.set_minimum_load(entity, tags[MINIMUM_LOAD_TAG])
   end
-  if type(tags["jatz_freighter_storage"]) == "boolean" then
-    logistics.set_freighter_storage(entity, tags["jatz_freighter_storage"])
+  if type(tags[STORAGE_TAG]) == "boolean" then
+    logistics.set_freighter_storage(entity, tags[STORAGE_TAG])
   end
-  if type(tags["jatz_trash_unrequested"]) == "boolean" then
-    logistics.set_trash_unrequested(entity, tags["jatz_trash_unrequested"])
+  if type(tags[TRASH_TAG]) == "boolean" then
+    logistics.set_trash_unrequested(entity, tags[TRASH_TAG])
   end
   restore_freighters(entity, freighters or tags[FREIGHTERS_TAG])
 end
