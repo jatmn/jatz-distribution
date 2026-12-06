@@ -5268,10 +5268,20 @@ do -- Network command center: real GUI events and production snapshots, fake eng
     function inv.get_insertable_count()
       return 1000
     end
-    entity.get_inventory = function()
-      return inv
+    if name == "mining-depot" then
+      -- An assembling machine has an output inventory and no chest.
+      entity.type = "assembling-machine"
+      function entity.get_inventory()
+        return nil
+      end
+      function entity.get_output_inventory()
+        return inv
+      end
+    else
+      function entity.get_inventory()
+        return inv
+      end
     end
-    entity.get_output_inventory = entity.get_inventory
     entity.get_fluid_contents = function()
       reads = reads + 1
       return contents or {}
