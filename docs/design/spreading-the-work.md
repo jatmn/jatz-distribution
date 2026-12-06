@@ -1,6 +1,6 @@
 # Spreading the work
 
-Every depot and freighter out is checked once a second (`DISPATCH_INTERVAL`, 60 ticks), but not all in the same tick. This page covers how the checks are spread, how searches stay cheap, remembered road lengths, and garbage. Deliveries are in [Roads and deliveries](roads-and-deliveries.md); trip states in [Runtime state](../runtime-state.md).
+Regular depot and freighter checks run once a second (`DISPATCH_INTERVAL`, 60 ticks), spread over the ticks. Liquid storage fleets can continue dispatching between regular checks. Deliveries are in [Roads and deliveries](roads-and-deliveries.md), and trip states are in [Runtime state](../runtime-state.md).
 
 ## Code
 
@@ -25,6 +25,8 @@ A large group is spread over up to `logistics.group_ticks` (15) ticks, at most `
 
 Kept looks: a group's later ticks look only at the depots its first tick found (`storage.passes.looks`), admitting each again. A check that changes unpromised stock or which depots there are must call `logistics.look_afresh`. The owner's choice, November 15, 2026.
 
+A liquid storage fleet starts with its group's regular check. A request for a different fluid waits for its new group. Once its first search resolves, it can look for another load after each departure or when another depot claimed the load it was about to fetch. Follow-up route answers use the existing pathfinder and remembered-answer budget. A busy pathfinder ends the search until the next regular depot check.
+
 ## Looking cheaply
 
 - Depots checked in one tick share one look (`suppliers_cache`), kept as lists in step; other candidates wait in a heap (`search.rest`).
@@ -37,6 +39,8 @@ Kept looks: a group's later ticks look only at the depots its first tick found (
 Each pathfinder answer builds the whole route in the mod's Lua state, a table per tile: the largest source of garbage. So depots remember road lengths (`storage.road_lengths`) for `ROAD_MEMORY_TICKS` (five minutes), forgotten when the surface's road changes and on configuration changes. Reroutes always ask the pathfinder.
 
 Remembered answers go through `storage.road_answers`, never during the tick's depot checks, paced by search, not by answer: pacing by answer made every search of a large group time out. The owner's choice, November 6, 2026, to keep them.
+
+Liquid follow-up searches in the same batch of remembered answers share a fresh look at which tanks hold the requested fluid. Each search still checks current reservations and the supplier's circuit condition before considering it.
 
 ## Garbage
 

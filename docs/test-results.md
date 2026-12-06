@@ -2,6 +2,14 @@
 
 The latest test result for each area of the mod. When you test an area again, replace its entry rather than adding another; superseded rounds stay in git history. Screenshots and reports from before November 3, 2026 are kept in the private `jatz-distribution-archive` repository.
 
+## Liquid freighter storage dispatch (December 6, 2026)
+
+Factorio 2.1.26 headless and Lua 5.2.4 on Linux. With 75 freighters and enough demand and supply for the whole fleet, the capped PR head `148b6b5` sent 12 freighters per depot in three seconds. Both the base game and Space Age checks dispatched all 75 per depot after removing the cap. The liquid request and buffer depots each received 56,250 fluid from two suppliers.
+
+The Lua scheduling tests check that an ordinary depot can take the nearby load when its answer comes first and that the storage fleet immediately uses the farther supplier. A fleet that changes its requested fluid waits for the new group's check. The loading and unloading stops still last 60 ticks each.
+
+A headless dispatch burst with 12 water fleets and 500 steam suppliers on the same surface sent 253 freighters in 180 ticks on both revisions. Sharing the liquid supplier scan took median mean script time from 1.066 to 0.445 ms per tick across three paired runs. The Lua test checks that two simultaneous follow-ups share one scan and reserve only the five loads available. When both depots go for the last remembered load, the losing depot reports no supply.
+
 ## Standing depot blueprint overlays (December 6, 2026)
 
 PR #167, Factorio 2.1.25 headless on Linux and Lua 5.2.4. The original PR head kept the standing buffer's non-default priority and left Request from buffer depots enabled in the Lua fixture.
@@ -63,6 +71,7 @@ Branch `fix/network-depot-filters` based on `45dd7c8`. Factorio 2.1.26 headless 
 - The network scenario reproduced Storage stock appearing under Providers on the base branch. The packaged changes passed in the base game and Space Age. The scenario checks separate Storage stock and depot counts, initial selections, provider-only and storage-only rows, request and buffer shortages, an empty selection, and liquid filters that leave the Items tab alone.
 - The Lua control-event harness verifies filtering without rescanning, independent Mining Drones selection, preserving the current page when toggling a depot type on the other tab, and rebuilding a saved window with a snapshot from before the Storage split. Repository-wide static checks passed.
 - The graphical client check is pending for the button states, column alignment and seven-row fit.
+- Moving the Lua network event fixture into `tests/lua/network-events.lua` kept all 711 control-event checks passing and brought the tracked tests below the CI size limit.
 
 ## Z-key freighter drops: passed (November 16, 2026)
 

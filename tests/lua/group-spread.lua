@@ -202,3 +202,118 @@ check(
   "stock a depot lets go of between the group's ticks goes to a depot checked after it",
   before_near == 0 and after_near == 1
 )
+
+-- Give the ordinary depot's road answer first when both depots search on the same tick.
+local function mixed_liquid_group(change_fluid)
+  logistics = harness.reset()
+  local _
+  _, requests = harness.state()
+  local tank = harness.tank
+  near = tank("jatz-liquid-provider-depot", 12.5, 1.5, "water", change_fluid and 1500 or 750)
+  far = tank("jatz-liquid-provider-depot", 120.5, 1.5, "water", 15000)
+  logistics.add(near)
+  logistics.add(far)
+  local ordinary = tank("jatz-liquid-request-depot", 0.5, 20.5)
+  local fast = tank("jatz-liquid-request-depot", 6.5, 20.5)
+  for _, depot in ipairs({ ordinary, fast }) do
+    logistics.add(depot)
+    assert(logistics.set_freighter_storage(depot, depot == fast))
+    assert(logistics.set_full_loads(depot, true))
+    assert(logistics.set_request(depot, change_fluid and depot == fast and "steam" or "water", 25000))
+    assert(logistics.put_freighters(depot, stack("jatz-quinityn-freighter", 4)) == 4)
+  end
+  storage.check_phases = { ["1 fluid water"] = 37, ["1 fluid steam"] = 7 }
+  local answered = 0
+  local function answer_road(id)
+    logistics.on_script_path_request_finished({ id = id, path = { { position = requests[id].goal } } })
+  end
+  for tick = 0, change_fluid and 119 or 59 do
+    game.tick = tick
+    if change_fluid and tick == 1 then
+      assert(logistics.set_request(fast, "water", 25000))
+    end
+    logistics.on_tick_share(tick)
+    local last_request = #requests
+    for id = answered + 1, last_request do
+      if storage.searches[id].request == ordinary.unit_number then
+        answer_road(id)
+      end
+    end
+    for id = answered + 1, last_request do
+      if storage.searches[id] then
+        answer_road(id)
+      end
+    end
+    answered = last_request
+    if change_fluid and tick == 59 then
+      check("changing fluids does not send freighters in the old group's slot", #trips_from(fast) == 0)
+    end
+  end
+  return trips_from(ordinary), trips_from(fast)
+end
+
+local regular_trips, fast_trips = mixed_liquid_group(false)
+check(
+  "the ordinary depot can claim the nearer load",
+  #regular_trips == 1 and regular_trips[1].provider == near.unit_number
+)
+check("the storage fleet ships all four loads in the same dispatch cycle", #fast_trips == 4)
+for _, trip in ipairs(fast_trips) do
+  check("each storage freighter uses the farther supplier", trip.provider == far.unit_number)
+end
+
+regular_trips, fast_trips = mixed_liquid_group(true)
+check(
+  "the ordinary depot still gets the nearby stock when another changes fluids",
+  #regular_trips == 2
+    and regular_trips[1].provider == near.unit_number
+    and regular_trips[2].provider == near.unit_number
+)
+check("the depot sends its fleet after its new group checks", #fast_trips == 4)
+
+-- Two storage fleets getting remembered answers together should share one liquid tank scan.
+logistics = harness.reset()
+local _
+_, requests = harness.state()
+near = harness.tank("jatz-liquid-provider-depot", 12.5, 1.5, "water", 3750)
+local unrelated = harness.tank("jatz-liquid-provider-depot", 50.5, 1.5, "steam", 1000)
+local stock = unrelated.get_fluid_count
+local water_reads = {}
+function unrelated.get_fluid_count(name)
+  if name == "water" then
+    water_reads[game.tick] = (water_reads[game.tick] or 0) + 1
+  end
+  return stock(name)
+end
+logistics.add(near)
+logistics.add(unrelated)
+local water_depots = {}
+for index = 1, 2 do
+  local depot = harness.tank("jatz-liquid-request-depot", index * 4 + 0.5, 20.5)
+  logistics.add(depot)
+  assert(logistics.set_freighter_storage(depot, true))
+  assert(logistics.set_full_loads(depot, true))
+  assert(logistics.set_request(depot, "water", 25000))
+  assert(logistics.put_freighters(depot, stack("jatz-quinityn-freighter", 4)) == 4)
+  water_depots[index] = depot
+end
+storage.check_phases = { ["1 fluid water"] = 37 }
+local _, _, burst_out = second(0)
+check("both follow-ups share one scan for water", burst_out[38] == 4 and water_reads[38] == 1)
+check("the fleets reserve only the five loads their supplier holds", burst_out[59] == 5)
+
+-- Both depots know the road and try for the same last load with neither fleet out.
+for _, trip in ipairs(trips()) do
+  for _ = 1, 4 do
+    harness.arrive(logistics, trip)
+  end
+end
+for _, depot in ipairs(water_depots) do
+  depot.held.amount = 0
+end
+near.held.amount = 750
+second(60)
+local last_load = trips()
+assert(#last_load == 1, "only one depot should get the last known load")
+local waiting = last_load[1].request == water_depots[1].unit_number and water_depots[2] or water_depots[1]
+check("a fully reserved tank does not report a partial load", logistics.get_status(waiting) == "no-provider")

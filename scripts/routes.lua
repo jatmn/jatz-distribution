@@ -196,8 +196,8 @@ end
 -- asks together, and each search that ends sends a freighter off (a new unit, its inventories and
 -- its command), so they are spread over the next ticks, as the pathfinder's answers come. With
 -- more waiting, as many as clear them all, evenly, within DISPATCH_INTERVAL of the oldest's
--- question: each depot sends at most one freighter a second anyway, and a search kept waiting
--- longer than SEARCH_TIMEOUT would be dropped and start again (Pullfrog's review of 5832360: limiting answers rather than searches,
+-- question. A search kept waiting longer than SEARCH_TIMEOUT would be dropped and start again
+-- (Pullfrog's review of 5832360: limiting answers rather than searches,
 -- a large group's searches each took one answer in turn and none finished before its timeout).
 local REMEMBERED_PER_TICK = 3
 

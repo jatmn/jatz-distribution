@@ -712,6 +712,57 @@ local function setup_storage_charged()
   storage.storage_charged = rows
 end
 
+-- Two suppliers can cover every available freighter at each liquid depot.
+local function setup_liquid_storage_dispatch()
+  local surface = game.create_surface("jatz-liquid-storage-dispatch", { width = 160, height = 32 })
+  surface.request_to_generate_chunks({ 0, 0 }, 3)
+  surface.force_generate_chunk_requests()
+  for _, entity in pairs(surface.find_entities()) do
+    entity.destroy()
+  end
+  storage.liquid_storage_dispatch = {}
+  local function call(name, ...)
+    return remote.call("jatz-distribution", name, ...)
+  end
+  for index, role in ipairs({ "liquid-request", "liquid-buffer" }) do
+    local fluid = index == 1 and "water" or "crude-oil"
+    local y = -13 + 10 * index
+    lay_road(surface, -60, y + 2, 45, y + 2)
+    local home = depot(surface, role, 0.5, y + 0.5)
+    local east = depot(surface, "liquid-provider", 45.5, y + 0.5)
+    local west = depot(surface, "liquid-provider", -59.5, y + 0.5)
+    assert(east.insert_fluid({ name = fluid, amount = 22500 }) == 22500)
+    assert(west.insert_fluid({ name = fluid, amount = 33750 }) == 33750)
+    assert(call("add_freighters", home, 75) == 75)
+    assert(call("set_freighter_storage", home, true))
+    assert(call("set_full_loads", home, true))
+    assert(call("set_request", home, fluid, 1000000))
+    storage.liquid_storage_dispatch[role] = { home = home, east = east, west = west, fluid = fluid }
+  end
+end
+
+local function check_liquid_storage_dispatch(tick)
+  if tick == 180 then
+    local counts = {}
+    for role, row in pairs(storage.liquid_storage_dispatch) do
+      local parked, out = remote.call("jatz-distribution", "freighter_counts", row.home)
+      assert(parked + out == 75, "liquid storage dispatch changed the fleet size")
+      counts[role] = out
+    end
+    local request, buffer = counts["liquid-request"], counts["liquid-buffer"]
+    local summary = ("liquid storage dispatch after three seconds: request %d, buffer %d"):format(request, buffer)
+    log(summary)
+    assert(request == 75 and buffer == 75, summary)
+  elseif tick == 2400 then
+    for role, row in pairs(storage.liquid_storage_dispatch) do
+      local stored = remote.call("jatz-distribution", "get_freighter_stored", row.home)
+      local received = row.home.get_fluid_count(row.fluid) + stored.amount
+      assert(received == 56250, ("%s: received %s of 56250"):format(role, received))
+      assert(row.east.get_fluid_count(row.fluid) == 0 and row.west.get_fluid_count(row.fluid) == 0)
+    end
+  end
+end
+
 local function setup_storage_promises()
   local area = game.create_surface("jatz-storage-promises", { width = 160, height = 48 })
   area.request_to_generate_chunks({ 0, 0 }, 3)
@@ -3985,6 +4036,7 @@ script.on_init(function()
     }
   end
   setup_storage_charged()
+  setup_liquid_storage_dispatch()
   setup_storage_promises()
   setup_mining(surface)
   setup_circuit_outputs()
@@ -4018,6 +4070,9 @@ end)
 
 script.on_event(defines.events.on_tick, function(event)
   local result = storage.result
+  if result then
+    check_liquid_storage_dispatch(event.tick)
+  end
   if not result or result.written then
     return
   end
