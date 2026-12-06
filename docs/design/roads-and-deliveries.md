@@ -65,7 +65,7 @@ Each requesting depot's once-a-second `dispatch` absorbs freighters into the slo
 
 ## Storage collection
 
-- Only storage fleets search for live trash from other depots. The search reuses the road candidate heap and chooses the nearest reachable source with a usable offer. A trip loads one eligible item and quality.
+- Storage fleets search live trash offers from other depots. The search reuses the road candidate heap and chooses the nearest reachable source with a usable offer. Each trip loads one eligible item and quality. The four storage filter slots limit offers at search, dispatch and pickup. Copy and Paste settings and the `jatz_storage_filters` tag carry the selected slots.
 - Recheck the offer at dispatch and pickup. Source promises use the ordinary ledger. Destination room reserves slots for the storage depot's outbound and returning freighters. When space is scarce, Factorio probes the actual stack data in a temporary copy of the unreserved space and lets compatible source stacks share a cargo slot. For tools and magazines, remaining durability or ammo room limits which quantities need probing. Split off only the authorised source quantity before packing, then check the packed cargo in unload order. If other stock fills the depot during a trip, return the overflow to its source using the ordinary return state.
 - The main chest is supply. A freighter item collected as trash stays in the chest. The fleet's freighter slot and hidden truck chest are separate.
 - Storage uses normal fleet, priority and robot-access tags. It has no configured item request.

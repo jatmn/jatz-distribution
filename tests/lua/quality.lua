@@ -976,4 +976,41 @@ do -- A provider replaced by itself at another quality while a freighter is on i
   check("and its promise goes", nothing_promised(better))
 end
 
+do -- Readers can edit a settings snapshot without bypassing the setter.
+  local logistics = reset()
+  local collection = require("scripts.storage-depot")
+  local collector = entity("jatz-storage-depot", 0.5, 0.5)
+  logistics.add(collector)
+  check("set a sparse storage filter", collection.set_filters(collector, { [4] = { name = "a" } }))
+  local tags = logistics.settings_tags(collector)
+  local filters = collection.get_filters(collector)
+  filters[4].name = "b"
+  filters[1] = { name = "a" }
+  local stored = collection.get_filters(collector)
+  check("mutating a filter snapshot leaves the selected slots alone", stored[4].name == "a" and not stored[1])
+  check("blueprint and undo settings captured an independent filter", tags.jatz_storage_filters[4].name == "a")
+  check("the validated setter applies edits", collection.set_filters(collector, filters))
+  check("the edited slot is now stored", collection.get_filters(collector)[4].name == "b")
+end
+
+do -- Changing a storage filter's quality while the truck is driving prevents the old pickup.
+  local logistics = reset()
+  local collector = entity("jatz-storage-depot", 0.5, 0.5)
+  local source = entity("jatz-request-depot", 10.5, 0.5)
+  local offered = graded_stock(source, { { "normal", 10 } })
+  stocked_chest(collector)
+  logistics.add(collector)
+  logistics.add(source)
+  local collection = require("scripts.storage-depot")
+  assert(collection.set_filters(collector, { [4] = { name = "a" } }))
+  assert(logistics.set_trash_unrequested(source, true))
+  assert(logistics.put_freighters(collector, stack(logistics.freighter, 1)) == 1)
+  logistics.on_tick()
+  answer(logistics, #requests, "route")
+  local trip = assert(trips_from(collector)[1])
+  assert(collection.set_filters(collector, { [4] = { name = "a", quality = "rare" } }))
+  arrive(logistics, trip)
+  check("storage rejects a newly excluded quality at pickup", offered.get_item_count("a") == 10)
+end
+
 print("all quality checks passed")

@@ -107,6 +107,12 @@ local function check_storage_panel(player, surface)
     player_index = player.index,
     element = robots,
   })
+  local row = inner.section_network.storage_filter_row
+  assert(#row.children == 4)
+  local pick = row.jatz_storage_filter_4
+  local changed = script.get_event_handler(defines.events.on_gui_elem_changed)
+  pick.elem_value = { name = "stone" }
+  changed({ player_index = player.index, element = pick })
   assert(collector.insert({ name = FREIGHTER, count = 3 }) == 3)
   local cargo_plan = assert(surface.create_entity({
     name = "item-request-proxy",
@@ -124,12 +130,40 @@ local function check_storage_panel(player, surface)
   assert(cargo_plan.valid and cargo_plan.proxy_target == collector, "storage cargo plan was redirected to the fleet")
   local tags = logistics.settings_tags(collector)
   assert(tags.jatz_priority == 8 and tags.jatz_robot_access and tags.jatz_freighters == 2, "storage settings tags")
-  logistics.apply_tags(built, tags)
+  assert(tags.jatz_storage_filters[4].name == "stone", "storage filter chooser did not update settings")
+  local holder = game.create_inventory(1)
+  holder.insert({ name = "blueprint" })
+  local blueprint = holder[1]
+  local mapping = blueprint.create_blueprint({
+    surface = surface,
+    force = player.force,
+    area = collector.selection_box,
+  })
+  logistics.setup_blueprint(blueprint, mapping)
+  local captured = blueprint.get_blueprint_entities()[1].tags
+  assert(captured.jatz_storage_filters["4"].name == "stone", "blueprint did not capture the sparse filter")
+  logistics.apply_tags(built, captured)
+  holder.destroy()
+  assert(logistics.settings_tags(built).jatz_storage_filters[4].name == "stone", "storage filter was not restored")
   assert(logistics.get_priority(built) == 8 and logistics.requested_freighters(built) == 2)
   assert(built.get_logistic_point()[1].enabled, "storage robot access was not restored")
   logistics.set_priority(built, 1)
   logistics.on_entity_settings_pasted({ source = collector, destination = built })
   assert(logistics.get_priority(built) == 8, "storage priority was not pasted")
+  pick.elem_value = nil
+  changed({ player_index = player.index, element = pick })
+  logistics.on_entity_settings_pasted({ source = collector, destination = built })
+  assert(not logistics.settings_tags(built).jatz_storage_filters, "pasting empty storage filters did not clear them")
+  local intake = surface.find_entities_filtered({
+    name = logistics.storage_intake,
+    position = collector.position,
+    radius = 0.1,
+  })[1]
+  assert(intake.insert({ name = "stone", count = 5 }) == 5)
+  local mined = game.create_inventory(10)
+  logistics.on_depot_mined({ entity = collector, buffer = mined })
+  assert(mined.get_item_count("stone") == 5 and not intake.valid, "mining lost staged deliveries")
+  mined.destroy()
   script.get_event_handler(defines.events.on_gui_closed)({ player_index = player.index, entity = collector })
   frame.destroy()
 end
@@ -285,6 +319,16 @@ local function check_ghost_panels(player, surface)
   assert(constant.text == "6", "confirming an unfinished constant did not restore the saved value")
   edit(circuit.circuit_mode_row.jatz_circuit_mode_contents, "on_gui_checked_state_changed", "state", true)
   edit(circuit.circuit_row.jatz_circuit_enabled, "on_gui_checked_state_changed", "state", true)
+
+  local collector = ghost("jatz-storage-depot", { -7.5, -15.5 }, {
+    jatz_storage_filters = { { name = "copper-plate" } },
+  })
+  local filters = open(collector).section_network.storage_filter_row
+  assert(filters.jatz_storage_filter_1.elem_value.name == "copper-plate", "storage ghost lost its filter tag")
+  edit(filters.jatz_storage_filter_1, "on_gui_elem_changed", "elem_value", nil)
+  edit(filters.jatz_storage_filter_4, "on_gui_elem_changed", "elem_value", { name = "stone" })
+  assert(collector.tags.jatz_storage_filters["4"].name == "stone" and not collector.tags.jatz_storage_filters["1"])
+
   player.opened = nil
   player.set_controller({ type = defines.controllers.character, character = character })
 
@@ -301,6 +345,8 @@ local function check_ghost_panels(player, surface)
   assert(remote.call(REMOTE, "get_from_buffers", built) and remote.call(REMOTE, "requested_freighters", built) == 3)
   assert(remote.call(REMOTE, "get_minimum_load", built) == 5 and not remote.call(REMOTE, "get_full_loads", built))
   local legacy_built = build(legacy)
+  local built_filters = remote.call(REMOTE, "get_storage_filters", build(collector))
+  assert(built_filters[4].name == "stone" and not built_filters[1], "storage ghost edit did not survive construction")
   assert(remote.call(REMOTE, "requested_freighters", legacy_built) == 2, "edited fleet lost to legacy requests")
   assert(remote.call(REMOTE, "get_full_loads", legacy_built), "ghost full-loads edit did not survive construction")
   local capacity = #legacy_built.get_inventory(defines.inventory.chest) * prototypes.item["iron-plate"].stack_size

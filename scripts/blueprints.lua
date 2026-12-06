@@ -7,6 +7,7 @@
 local depot_circuit = require("scripts.depot-circuit")
 local robot_requests = require("scripts.freighter-requests")
 local robot_access = require("scripts.robot-access")
+local collection = require("scripts.storage-depot")
 local switching = require("scripts.circuit-switch")
 local quality = require("scripts.quality")
 local research = require("scripts.research")
@@ -85,6 +86,14 @@ function ghost.get_robot_access(entity)
   if robot_access.supports(entity.ghost_name) then
     return get_robot_access(entity)
   end
+end
+
+function ghost.get_storage_filters(entity)
+  return collection.normalize_filters((entity.tags or {})[collection.filter_tag])
+end
+
+function ghost.set_storage_filters(entity, filters)
+  write_tag(entity, collection.filter_tag, collection.normalize_filters(filters))
 end
 
 local function normalize_request(entity, item, count, grade, comparator)
@@ -225,6 +234,7 @@ local function plan_settings(planned, entity)
       local freighters = freighter_total(entity)
       planned.tags[FREIGHTERS_TAG] = freighters > 0 and freighters or nil
     end
+    planned.tags[collection.filter_tag] = collection.get_filters(entity)
     planned.tags[CIRCUIT_TAG] = circuit_tag(supplying)
     if next(planned.tags) == nil then
       planned.tags = nil
@@ -392,6 +402,9 @@ function blueprints.apply_tags(entity, tags)
   if type(tags[PRIORITY_TAG]) == "number" then
     logistics.set_priority(entity, tags[PRIORITY_TAG])
   end
+  if type(tags[collection.filter_tag]) == "table" then
+    collection.set_filters(entity, tags[collection.filter_tag])
+  end
   if type(tags[robot_access.tag]) == "boolean" then
     robot_access.set(entity, tags[robot_access.tag])
   end
@@ -477,6 +490,9 @@ local function copy_request(source, destination)
   end
   if supplying_depot(source) and supplying_depot(destination) then
     logistics.set_priority(destination, logistics.get_priority(source))
+    if source.name == "jatz-storage-depot" and destination.name == source.name then
+      collection.set_filters(destination, collection.get_filters(source))
+    end
     local access = robot_access.get(source)
     if access ~= nil then
       robot_access.set(destination, access)

@@ -37,6 +37,7 @@ local depot_circuit = require("scripts.depot-circuit")
 local ghost_settings = require("scripts.blueprints").ghost
 local blueprint_settings = require("scripts.depot-settings")
 local robot_access = require("scripts.robot-access")
+local collection = require("scripts.storage-depot")
 local quality = require("scripts.quality")
 -- The road network monitor's panel gets the GUI events first (scripts/road-monitor-gui.lua).
 local monitor_gui = require("scripts.road-monitor-gui")
@@ -72,6 +73,7 @@ local FREIGHTER_STORAGE = "jatz_request_freighter_storage"
 local PRIORITY = "jatz_depot_priority"
 local PRIORITY_VALUE = "jatz_depot_priority_value"
 local ROBOT_ACCESS = "jatz_depot_robot_access"
+local STORAGE_FILTER = "jatz_storage_filter_"
 local FUEL_FLUID = "jatz_fuel_fluid"
 local FUEL_AMOUNT = "jatz_fuel_amount"
 local FLUSH = "jatz_fuel_flush"
@@ -789,6 +791,36 @@ local function add_freighter_slot(inner, entity)
   end
 end
 
+local function show_storage_filters(row, entity)
+  local filters = editor(entity).get_storage_filters(entity)
+  for slot = 1, collection.filter_slots do
+    local button = row[STORAGE_FILTER .. slot]
+    local filter = filters and filters[slot]
+    local current = button.elem_value
+    if
+      (current and current.name) ~= (filter and filter.name)
+      or (current and current.quality) ~= (filter and filter.quality)
+    then
+      button.elem_value = filter
+    end
+  end
+end
+
+local function add_storage_filters(network, entity)
+  network.add({ type = "label", caption = { "jatz-gui.storage-filters" } })
+  local row = network.add({ type = "flow", name = "storage_filter_row", direction = "horizontal" })
+  for slot = 1, collection.filter_slots do
+    row.add({
+      type = "choose-elem-button",
+      name = STORAGE_FILTER .. slot,
+      elem_type = "item-with-quality",
+      elem_filters = ITEM_FILTERS,
+      tooltip = { "jatz-gui.storage-filters-tooltip" },
+    })
+  end
+  show_storage_filters(row, entity)
+end
+
 local function add_request_section(inner, entity)
   local section = add_section(inner, SECTION_REQUEST, { "jatz-gui.section-request" })
   local prototype = depot_name(entity)
@@ -980,6 +1012,9 @@ local function open(player, entity)
         entity
       )
     end
+    if role == "storage" then
+      add_storage_filters(network, entity)
+    end
   end
   if FLEET[name] then
     if ghost then
@@ -1094,6 +1129,17 @@ local function on_gui_elem_changed(event)
     local entity = edited_depot(game.get_player(event.player_index))
     if entity then
       apply_condition(entity, event.element)
+    end
+    return
+  end
+  local slot = tonumber(name:match("^" .. STORAGE_FILTER .. "(%d)$"))
+  if slot and slot >= 1 and slot <= collection.filter_slots then
+    local entity = edited_depot(game.get_player(event.player_index))
+    if entity and ROLES[depot_name(entity)] == "storage" then
+      local depot_settings = editor(entity)
+      local filters = depot_settings.get_storage_filters(entity) or {}
+      filters[slot] = event.element.elem_value
+      depot_settings.set_storage_filters(entity, filters)
     end
     return
   end
@@ -1530,6 +1576,9 @@ local function panel_valid(frame, inner, entity)
     if needs_robot and not network[ROBOT_ACCESS] then
       return false
     end
+    if role == "storage" and not network.storage_filter_row then
+      return false
+    end
   end
   if FLEET[entity.name] then
     local freighters = inner[SECTION_FREIGHTERS]
@@ -1605,6 +1654,9 @@ local function refresh()
         local network = inner[SECTION_NETWORK]
         if network and network[ROBOT_ACCESS] then
           show_robot_access(network[ROBOT_ACCESS], entity)
+        end
+        if role == "storage" then
+          show_storage_filters(network.storage_filter_row, entity)
         end
         show_circuit_status(inner, entity)
         show_outputs(inner, entity)

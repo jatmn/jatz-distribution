@@ -1,0 +1,2 @@
+  Features:
+    - Storage depots can filter freighter trash collection and optional logistic robot deliveries by up to four item and quality combinations.

@@ -14,8 +14,9 @@ Item provider, buffer and storage depots are logistic containers that robots may
 
 The owner's request, November 7, 2026; off by default (the owner's choice).
 
-- Storage and provider depots are passive providers for robots. The setting is the depot's logistic points' `enabled`. A disabled point is out of the network: robots neither take from it nor bring it anything (probed on 2.1.24). A buffer depot has two points; write both.
-- Engine trap: the game's own logistic container circuit condition writes the same `enabled` at every update while it is on (probed on 2.1.24). So while it is on, the checkbox is greyed out and shows what the condition makes it.
+- Robots withdraw stock from provider and storage depots through their passive-provider points. Storage depots receive robot deliveries through separate intakes. The robot-access setting writes the depot's logistic points' `enabled` flag. A disabled point is out of the network (probed on 2.1.24). A buffer depot has two points, and the setting writes both.
+- Factorio 2.1 permits one filter per native storage chest. An opted-in storage depot exposes a hidden one-stack storage intake for each selected item and quality, or one unfiltered intake when general storage has an empty inventory slot. With room only in partial stacks, temporary filtered intakes accept the items and qualities that still fit. The depot's regular check moves staged stock into its inventory and disables intake when there is no room. Stock already staged waits for room and comes out with the depot when mined or destroyed. The visible depot's inventory handles freighter, inserter and player access.
+- Factorio's native logistic chest condition controls the point's `enabled` flag at every update. While it is in effect, the checkbox is greyed out and shows the point's current state. The depot panel's road circuit condition controls freighters separately. The regular storage depot check discovers a configured native condition even while it holds robot access off. Watched depots reconcile their intakes on the next mod tick when access or force changes. Factorio 2.1.26 has no event for assignments to an individual entity's force. The regular depot check moves staged stock and updates room.
 
 ## Depots from before they were logistic containers
 

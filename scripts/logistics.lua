@@ -155,6 +155,7 @@ logistics.freighter = FREIGHTER
 -- before they reach the slot.
 local TRUCK_CHEST = "jatz-truck-chest"
 logistics.truck_chest = TRUCK_CHEST
+logistics.storage_intake = require("prototypes.constants").storage_intake
 
 -- Request depots and freighters are checked this often (control.lua spreads the checks over the
 -- ticks: logistics.on_tick_share).
@@ -2575,6 +2576,9 @@ local function check_depot(id, depot)
     logistics.look_afresh()
     return
   end
+  if depot.role == "storage" then
+    robot_access.sync_storage(depot)
+  end
   -- A condition reading the depot's own contents reads them once for its status and its promises
   -- (nothing in between changes them): each read builds a signal for every item it holds.
   local held = depot.circuit_enabled and depot.circuit_mode == depot_circuit.contents and switching.own_signals(depot)
@@ -2709,6 +2713,7 @@ function logistics.on_tick_share(tick)
   if not storage.depots then
     return
   end
+  robot_access.refresh_storage_access()
   -- The trips whose phase this is; those no longer out leave the list.
   local list = trip_phases()[tick % DISPATCH_INTERVAL + 1]
   local pending, kept = {}, 0
@@ -3762,6 +3767,9 @@ function logistics.on_depot_mined(event)
   local depot = fleet_depot(event.entity)
   if depot then
     refund(depot, event.buffer, freighter_chest(event.entity))
+    if depot.role == "storage" then
+      robot_access.remove_storage(depot, event.buffer)
+    end
   end
 end
 
@@ -3785,6 +3793,9 @@ function logistics.on_object_destroyed(event)
     end
     if depot.tank and depot.tank.valid then
       depot.tank.destroy()
+    end
+    if depot.role == "storage" then
+      robot_access.remove_storage(depot)
     end
     switching.remove_output(depot)
     storage.depots[id] = nil
@@ -3844,6 +3855,7 @@ function logistics.on_cloned(source, destination)
   if
     paint.is_drone(destination.name)
     or destination.name == TRUCK_CHEST
+    or destination.name == logistics.storage_intake
     or destination.name == switching.output_name
   then
     destination.destroy()
@@ -3950,6 +3962,11 @@ function logistics.forget_lost_qualities(depot, trip)
     return name ~= nil and not prototypes.quality[name]
   end
   if depot then
+    if depot.storage_filters then
+      collection.set_filters(depot.entity, depot.storage_filters)
+    elseif depot.role == "storage" then
+      robot_access.sync_storage(depot)
+    end
     local request = depot.request
     if request and lost(request.quality) then
       request.quality = nil
@@ -4165,6 +4182,8 @@ blueprints.install(logistics, {
 logistics.request_tag = blueprints.request_tag
 logistics.freighters_tag = blueprints.freighters_tag
 logistics.settings_tags = blueprints.settings_tags
+logistics.get_storage_filters = collection.get_filters
+logistics.set_storage_filters = collection.set_filters
 logistics.setup_blueprint = blueprints.setup_blueprint
 logistics.on_player_setup_blueprint = blueprints.on_player_setup_blueprint
 logistics.apply_tags = blueprints.apply_tags
@@ -4588,6 +4607,8 @@ function logistics.register()
     -- Whether logistic robots may use an item provider or buffer depot (scripts/robot-access.lua).
     set_robot_access = robot_access.set,
     get_robot_access = robot_access.get,
+    get_storage_filters = logistics.get_storage_filters,
+    set_storage_filters = logistics.set_storage_filters,
     -- Any delivery depot's enable/disable circuit condition (enabled, condition, mode: "network",
     -- the default, or "contents").
     set_circuit = logistics.set_circuit,
