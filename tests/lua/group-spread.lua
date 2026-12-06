@@ -202,3 +202,28 @@ check(
   "stock a depot lets go of between the group's ticks goes to a depot checked after it",
   before_near == 0 and after_near == 1
 )
+
+-- An extra pass still waits for the last depot to look, even when it wraps before the regular pass.
+logistics = harness.reset()
+local _
+_, requests = harness.state()
+local tank = harness.tank
+near = tank("jatz-liquid-provider-depot", 12.5, 1.5, "water", 750)
+far = tank("jatz-liquid-provider-depot", 120.5, 1.5, "water", 15000)
+logistics.add(near)
+logistics.add(far)
+for index = 1, 5 do
+  local depot = tank("jatz-liquid-request-depot", index * 3 + 0.5, 20.5)
+  logistics.add(depot)
+  assert(logistics.set_freighter_storage(depot, true))
+  assert(logistics.set_full_loads(depot, true))
+  assert(logistics.set_request(depot, "water", 25000))
+  assert(logistics.put_freighters(depot, stack("jatz-quinityn-freighter", 4)) == 4)
+end
+storage.check_phases = { ["1 fluid water"] = 59 }
+local _, _, liquid_out = second(0)
+check(
+  "the wrapped pass shares one nearer load after both ticks have looked",
+  liquid_out[13] == 0 and liquid_out[14] == 1
+)
+check("the next pass uses the farther stock", liquid_out[28] == 1 and liquid_out[29] == 6)

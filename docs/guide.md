@@ -63,7 +63,7 @@ Freighters can't drive over buildings, but they can go under them. Road tunnels 
 2. Open the request depot and choose an item and an amount to keep in stock. A request can't be more than fills every slot of the depot (with the default 48 slots, 4,800 of an item that stacks to 100). The amount field removes leading zeros when you press Enter or pause typing. Choosing an item without typing an amount requests one stack (**Default item request (stacks)** under **Settings → Mod settings → Startup**); a fluid starts at 1,000 (**Default fluid request**). Changing these doesn't change requests already set.
 3. Put freighters in its freighter slot.
 
-Within a second, a freighter sets off for a provider depot that has the item. It stops for about a second to load what the request depot still needs and has room for, up to two stacks (more with item capacity research), then drives back, unloads and parks in the slot again. If one freighter or one provider isn't enough, the depot sends more, one a second, each to the next provider that still has some.
+Within a second, a freighter sets off for a provider depot that has the item. It stops for about a second to load what the request depot still needs and has room for, up to two stacks (more with item capacity research), then drives back, unloads and parks in the slot again. If one freighter or one provider isn't enough, the depot sends more, usually one a second, each to the next provider that still has some.
 
 A freighter's cargo bays are light grey while empty and turn the color of its cargo when it loads, like a pipe window: water blue, copper orange, sulfur yellow, and so on. Cargo without an obvious color keeps the truck's slate blue.
 
@@ -84,6 +84,8 @@ Tick **Trash unrequested** on an item request or buffer depot to offer items it 
 ### Use freighter storage
 
 Tick **Use freighter storage** on a liquid request or buffer depot to count its freighters as storage: 50 freighters carrying 2,625 each hold 131,250, so with a 25,000 tank they add 106,250. Adding or losing freighters, or researching fluid capacity, changes it, and the request you typed follows the limit. Fluid in the parked freighters is shown under the checkbox and goes into the tank as soon as there is room, even after you untick it. If you change the request to another fluid, the freighters keep the old fluid until you ask for it again. Fluid the freighters hold is lost if the depot is removed. It's off by default.
+
+With freighter storage on, liquid request and buffer depots can send up to four freighters a second while they still need fluid. Each departure reserves its load, so the fleet can start collecting from other suppliers as nearer stock is promised.
 
 ## The freighter slot
 

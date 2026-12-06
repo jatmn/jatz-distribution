@@ -2,6 +2,12 @@
 
 The latest test result for each area of the mod. When you test an area again, replace its entry rather than adding another; superseded rounds stay in git history. Screenshots and reports from before November 3, 2026 are kept in the private `jatz-distribution-archive` repository.
 
+## Liquid freighter storage dispatch (December 6, 2026)
+
+Factorio 2.1.26 headless and Lua 5.2.4 on Linux. With a full tank and 75 freighters, each liquid depot sent four freighters in the first four seconds on `e102d7b`. Both the base game and Space Age checks dispatched nine per depot with the fix. The request and buffer depots each collected 6,750 fluid from two suppliers and held it in freighter storage.
+
+The Lua scheduling test covers a liquid group whose extra dispatch pass wraps into an earlier part of the second. It checks that the group shares a nearer load before sending a later pass to the farther supplier.
+
 ## Standing depot blueprint overlays (December 6, 2026)
 
 PR #167, Factorio 2.1.25 headless on Linux and Lua 5.2.4. The original PR head kept the standing buffer's non-default priority and left Request from buffer depots enabled in the Lua fixture.

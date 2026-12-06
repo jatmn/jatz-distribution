@@ -1,6 +1,6 @@
 # Spreading the work
 
-Every depot and freighter out is checked once a second (`DISPATCH_INTERVAL`, 60 ticks), but not all in the same tick. This page covers how the checks are spread, how searches stay cheap, remembered road lengths, and garbage. Deliveries are in [Roads and deliveries](roads-and-deliveries.md); trip states in [Runtime state](../runtime-state.md).
+Regular depot and freighter checks run once a second (`DISPATCH_INTERVAL`, 60 ticks), spread over the ticks. Liquid depots using freighter storage also check for a new dispatch between their regular checks. Deliveries are in [Roads and deliveries](roads-and-deliveries.md), and trip states are in [Runtime state](../runtime-state.md).
 
 ## Code
 
@@ -24,6 +24,8 @@ Requesting depots fetching the same item or fluid on one surface form a group (`
 A large group is spread over up to `logistics.group_ticks` (15) ticks, at most `logistics.group_share` (4) a tick (a group over 60 depots is shared evenly over the 15, more than 4 a tick), never past the end of the second (the owner's report, November 15, 2026: one tick of every second stuttered). It still decides together: `routes.hold_until` holds each search's first answer until the group's last tick, and the ticks held come off `depot.next_send`.
 
 Kept looks: a group's later ticks look only at the depots its first tick found (`storage.passes.looks`), admitting each again. A check that changes unpromised stock or which depots there are must call `logistics.look_afresh`. The owner's choice, November 15, 2026.
+
+A group with liquid storage fleets fits each pass into a quarter of the second. Its regular checks run in the quarter containing the group's usual phase. The liquid storage fleets also check for departures at the same offsets in the other three quarters. Each pass holds its search answers until the group's last tick for that quarter, so fleets in the same pass still see stock before promising loads.
 
 ## Looking cheaply
 
