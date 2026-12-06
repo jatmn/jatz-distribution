@@ -548,11 +548,8 @@ local function depot(surface, role, x, y, trucks, force)
 end
 
 -- An asphalt lane may have buildings. Give a request depot only one route through a real wall.
-local function setup_asphalt_obstacle()
-  if not script.active_mods.AsphaltRoadsPatched then
-    return
-  end
-  local area = game.create_surface("jatz-asphalt-obstacle", { width = 32, height = 32 })
+local function setup_asphalt_obstacle(mode)
+  local area = game.create_surface("jatz-asphalt-obstacle-" .. mode, { width = 32, height = 32 })
   area.request_to_generate_chunks({ 0, 0 }, 1)
   area.force_generate_chunk_requests()
   for _, entity in pairs(area.find_entities()) do
@@ -563,20 +560,28 @@ local function setup_asphalt_obstacle()
     tiles[#tiles + 1] = { name = ASPHALT, position = { x, 2 } }
   end
   area.set_tiles(tiles)
-  local wall_spec = { name = "stone-wall", position = { 0.5, 2.5 }, force = "player", raise_built = true }
-  assert(area.can_place_entity(wall_spec), "asphalt: its native placement must still allow a wall")
-  local wall = assert(area.create_entity(wall_spec), "asphalt: cannot create wall")
   local position = { 0, 2 }
-  area.set_tiles({ { name = "concrete", position = position } }, true, "abort_on_collision")
-  assert(area.get_tile(position).name == "concrete", "asphalt: cannot replace the pavement under the wall")
-  local marking = marked_asphalt()
-  area.set_tiles({ { name = marking, position = position } }, true, "abort_on_collision")
-  assert(area.get_tile(position).name == marking and wall.valid, "asphalt: cannot pave under an existing wall")
+  if mode == "paved" then
+    area.set_tiles({ { name = "concrete", position = position } })
+  end
+  local wall_spec = {
+    name = "stone-wall",
+    position = { 0.5, 2.5 },
+    force = "player",
+    raise_built = mode ~= "raised",
+  }
+  assert(area.can_place_entity(wall_spec), "asphalt: native placement must allow a wall")
+  local wall = assert(area.create_entity(wall_spec), "asphalt: cannot create wall")
+  if mode == "paved" then
+    local marking = marked_asphalt()
+    area.set_tiles({ { name = marking, position = position } }, true, "abort_on_collision", true, true)
+    assert(area.get_tile(position).name == marking and wall.valid, "asphalt: cannot pave under an existing wall")
+  end
   local provider = depot(area, "provider", -6.5, 0.5)
   local request = depot(area, "request", 7.5, 0.5, 1)
   assert(provider.insert({ name = "iron-plate", count = 10 }) == 10)
   assert(remote.call("jatz-distribution", "set_request", request, "iron-plate", 10))
-  storage.asphalt_obstacle = { surface = area, request = request, wall = wall }
+  return { surface = area, request = request, wall = wall, mode = mode }
 end
 
 local function setup_storage_delivery()
@@ -2749,23 +2754,22 @@ local function status(entity)
   return remote.call("jatz-distribution", "get_status", entity)
 end
 
-local function watch_asphalt_obstacle(tick)
-  local lane = storage.asphalt_obstacle
-  if not lane or lane.done then
+local function watch_asphalt_obstacle(lane, tick)
+  if lane.done then
     return
   end
   if not lane.cleared then
     assert(lane.surface.count_entities_filtered({ name = DRONES }) == 0, "asphalt: dispatched through a wall")
     assert(tick < 300, "asphalt: occupied lane never reported itself unreachable")
     if status(lane.request) == "unreachable" then
-      lane.wall.destroy({ raise_destroy = true })
+      assert(lane.wall.destroy({ raise_destroy = lane.mode == "raised" }), "asphalt: could not destroy wall")
       lane.cleared = tick
     end
   else
     lane.sent = lane.sent or lane.surface.count_entities_filtered({ name = DRONES }) > 0
     assert(
       lane.sent or tick - lane.cleared < 180,
-      "asphalt: wall removal did not restore dispatch (" .. tostring(status(lane.request)) .. ")"
+      ("asphalt (%s): wall removal did not restore dispatch (%s)"):format(lane.mode, status(lane.request))
     )
     lane.done = count(lane.request, "iron-plate") == 10
   end
@@ -3173,7 +3177,7 @@ local function deliveries_finished(surface, tick, result)
   end
   -- A depot's status updates at its next dispatch, up to a second after the last unload.
   local done = upward
-    and (not storage.asphalt_obstacle or storage.asphalt_obstacle.done)
+    and not storage.asphalt_obstacles
     and result.storage_delivery ~= nil
     and result.storage_stack_fit ~= nil
     and result.storage_promises ~= nil
@@ -3714,7 +3718,13 @@ script.on_init(function()
   check_trash_unrequested(surface)
   setup_deliveries(surface, result)
   setup_storage_delivery()
-  setup_asphalt_obstacle()
+  if script.active_mods.AsphaltRoadsPatched then
+    storage.asphalt_obstacles = {
+      setup_asphalt_obstacle("built"),
+      setup_asphalt_obstacle("paved"),
+      setup_asphalt_obstacle("raised"),
+    }
+  end
   setup_storage_charged()
   setup_storage_promises()
   setup_mining(surface)
@@ -3757,7 +3767,16 @@ script.on_event(defines.events.on_tick, function(event)
     check_freighters_on_road(surface)
   end
   watch_researched(surface)
-  watch_asphalt_obstacle(event.tick)
+  if storage.asphalt_obstacles then
+    local done = true
+    for _, lane in ipairs(storage.asphalt_obstacles) do
+      watch_asphalt_obstacle(lane, event.tick)
+      done = done and lane.done
+    end
+    if done then
+      storage.asphalt_obstacles = nil
+    end
+  end
   watch_storage_delivery(result)
   watch_circuit_outputs(result)
   interfere(surface)

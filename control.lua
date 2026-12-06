@@ -303,6 +303,7 @@ script.on_event(defines.events.on_object_destroyed, function(event)
       roads_changed(surface_index, false, true, { { position = lifted } })
     end
   end
+  asphalt_obstacles.on_object_destroyed(event, logistics.on_roads_changed)
 end)
 
 -- Road laid or removed, by anyone: freighters re-plan, and waiting requests try again at once.
@@ -318,6 +319,7 @@ local function on_tiles_built(event)
     end
   end
   local added = ROADS[event.tile.name] or false
+  asphalt_obstacles.tiles_built(event.surface_index, event.tiles, event.tile.name)
   roads_changed(event.surface_index, added, removed and not added, event.tiles)
 end
 local function on_tiles_mined(event)
@@ -360,6 +362,7 @@ script.on_event(defines.events.script_raised_set_tiles, function(event)
       depot_road.covered(event.surface_index, tile.position)
     end
   end
+  asphalt_obstacles.tiles_built(event.surface_index, event.tiles)
   roads_changed(event.surface_index, added, other, event.tiles)
 end)
 logistics.register()
@@ -414,6 +417,7 @@ local function setup()
   loading_zone.clear_all()
   road_monitor.add_all()
   tunnels.add_all()
+  asphalt_obstacles.add_all()
 end
 script.on_init(function()
   research.init()

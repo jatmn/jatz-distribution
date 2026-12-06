@@ -8,7 +8,7 @@ Factorio 2.1.25 headless on Linux. The check mod reproduced the off-road collisi
 
 - The checks cover plain and marked asphalt collision masks, loading-zone tiles left in place by depots, deliveries along mixed roads and through asphalt tunnel mouths, and road monitor readings across asphalt.
 - The road cut and repair fixtures use marked asphalt when available. Freighters returned cargo after the cut and resumed service after the repair.
-- The obstacle fixture placed a wall on asphalt, then repaved under it. Freighters waited while the lane was blocked and completed the delivery after the wall was removed.
+- A wall across the only lane blocks dispatch. Dispatch resumes after silent destruction of a wall built on asphalt or paved under later, and after raised destruction of a wall created without a build event. The silent-removal checks failed with the original obstacle handlers. Updating a save containing the blocked lanes also restored dispatch on removal.
 - The Lua 5.2 setup suite, emulator tests, release and portal tests, package verification, and static checks passed.
 
 ## Depot ghost configuration (December 5, 2026)
