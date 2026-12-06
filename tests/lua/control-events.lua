@@ -6056,4 +6056,6 @@ do -- Every depot panel uses labeled sections in a fixed order, omitting empty s
   storage.request_gui = {}
 end
 
+require("tests.lua.blueprint-overlay")({ depot = depot, fire = fire, check = check, surface = surface })
+
 print("all control event checks passed")

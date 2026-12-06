@@ -377,28 +377,12 @@ local function restore_freighters(entity, count)
   end
 end
 
--- A depot built from a blueprint ghost takes its settings from the ghost's tags: any delivery
--- depot its circuit condition, a provider or buffer depot its priority, a request or buffer depot
--- its request and freighters. Called for every depot built, tags or not.
-function blueprints.apply_tags(entity, tags)
-  local request, freighters
-  local fleet = fleet_depot(entity)
-  if fleet then
-    -- The ghost's insert plan for freighters, into an item depot's own chest: asked of its truck
-    -- chest instead at once, before robots bring any (a ghost built without its tags too).
-    logistics.trim_freighter_requests(entity)
-    -- Built from a blueprint with its request settings (scripts/depot-settings.lua): what they
-    -- hold, which parametrisation may have changed, comes before the tags' (a request of false:
-    -- the blueprint's depot had none). Taken with or without tags, so they never stay.
-    if request_depot(entity) and logistics.take_request_settings then
-      request, freighters = logistics.take_request_settings(entity)
-    end
-  end
-  if not (tags or request ~= nil or freighters) then
-    return
-  end
+-- Apply blueprint tags to a depot that is already registered. Paste over a standing depot
+-- (scripts/depot-settings.lua) calls this with the hidden settings entity's tags: that paste has
+-- no depot build event, so a tag read only in apply_tags' build path is lost. Tags can come from
+-- anywhere (other mods, edited blueprint strings): use them only if well formed.
+function blueprints.apply_tag_table(entity, tags)
   tags = tags or {}
-  -- Tags can come from anywhere (other mods, edited blueprint strings): use them only if well formed.
   if type(tags[PRIORITY_TAG]) == "number" then
     logistics.set_priority(entity, tags[PRIORITY_TAG])
   end
@@ -419,14 +403,12 @@ function blueprints.apply_tags(entity, tags)
   end
   local depot = request_depot(entity)
   if not depot then
-    if fleet then
+    if fleet_depot(entity) then
       restore_freighters(entity, tags[FREIGHTERS_TAG])
     end
     return
   end
-  if request == nil then
-    request = tags[REQUEST_TAG]
-  end
+  local request = tags[REQUEST_TAG]
   if request == false then
     logistics.set_request(entity, nil)
   elseif type(request) == "table" and type(request.item) == "string" and type(request.count) == "number" then
@@ -449,7 +431,42 @@ function blueprints.apply_tags(entity, tags)
   if type(tags[TRASH_TAG]) == "boolean" then
     logistics.set_trash_unrequested(entity, tags[TRASH_TAG])
   end
-  restore_freighters(entity, freighters or tags[FREIGHTERS_TAG])
+  restore_freighters(entity, tags[FREIGHTERS_TAG])
+end
+
+-- A depot built from a blueprint ghost takes its settings from the ghost's tags: any delivery
+-- depot its circuit condition, a provider or buffer depot its priority, a request or buffer depot
+-- its request and freighters. Called for every depot built, tags or not.
+function blueprints.apply_tags(entity, tags)
+  local request, freighters
+  local fleet = fleet_depot(entity)
+  if fleet then
+    -- The ghost's insert plan for freighters, into an item depot's own chest: asked of its truck
+    -- chest instead at once, before robots bring any (a ghost built without its tags too).
+    logistics.trim_freighter_requests(entity)
+    -- Built from a blueprint with its request settings (scripts/depot-settings.lua): what they
+    -- hold, which parametrisation may have changed, comes before the tags' (a request of false:
+    -- the blueprint's depot had none). Taken with or without tags, so they never stay.
+    if request_depot(entity) and logistics.take_request_settings then
+      request, freighters = logistics.take_request_settings(entity)
+    end
+  end
+  if not (tags or request ~= nil or freighters) then
+    return
+  end
+  local applied = {}
+  if type(tags) == "table" then
+    for key, value in pairs(tags) do
+      applied[key] = value
+    end
+  end
+  if request ~= nil then
+    applied[REQUEST_TAG] = request
+  end
+  if freighters then
+    applied[FREIGHTERS_TAG] = freighters
+  end
+  blueprints.apply_tag_table(entity, applied)
 end
 
 -- Copy one depot's settings onto another (Copy and Paste settings, and clones): any delivery

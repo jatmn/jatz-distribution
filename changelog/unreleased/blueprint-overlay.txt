@@ -1,0 +1,2 @@
+  Bugfixes:
+    - Placing a blueprint over a depot that is already built keeps the rest of its settings (request from buffer depots, full loads, freighter storage, priority, circuit control and robot access), not only the request and the freighters.

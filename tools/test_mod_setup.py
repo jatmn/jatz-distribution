@@ -287,5 +287,124 @@ class LocaleTests(unittest.TestCase):
             self.assertIn(f'jatz-request-status.{status}', keys)
 
 
+def _string_constants(source):
+    return dict(re.findall(r'local\s+([A-Z0-9_]+)\s*=\s*"([^"]+)"', source))
+
+
+def _resolve_tag(expr, constants, fields):
+    expr = expr.strip()
+    if len(expr) >= 2 and expr[0] == expr[-1] and expr[0] in ('"', "'"):
+        return expr[1:-1]
+    if expr in constants:
+        return constants[expr]
+    return fields.get(expr)
+
+
+def _function_body(source, signature):
+    start = source.find(signature)
+    if start < 0:
+        return ''
+    nxt = re.search(r'\n(?:local )?function ', source[start + len(signature):])
+    end = start + len(signature) + nxt.start() if nxt else len(source)
+    return source[start:end]
+
+
+def blueprint_overlay_gaps(blueprints, depot_settings, fields):
+    """Tags plan_settings writes that a paste over a standing depot would drop.
+
+    The hidden settings entity is the only thing built when a blueprint is placed on a depot that
+    is already there. The request and freighters are conditions. Every other tag has to be copied
+    by iterating planned.tags and applied by blueprints.apply_tag_table, the same function a built
+    depot uses. Pulls 143 and 144 each added one checkbox after that paste left it behind.
+    """
+    constants = {**_string_constants(blueprints), **_string_constants(depot_settings)}
+    written = []
+    for expr in re.findall(r'planned\.tags\[([^\]]+)\]\s*=', blueprints):
+        tag = _resolve_tag(expr, constants, fields)
+        if tag and tag not in written:
+            written.append(tag)
+    exempt = {'jatz_request', 'jatz_freighters'}
+    plan = _function_body(depot_settings, 'function depot_settings.plan')
+    copies_every_tag = 'local source = planned.tags' in plan and 'for key, value in pairs(source)' in plan
+    if copies_every_tag:
+        skip_at = plan.find('local skip =')
+        skip_body = plan[skip_at:skip_at + 300] if skip_at >= 0 else ''
+        skip = set(re.findall(r'\[logistics\.(\w+)\]\s*=\s*true', skip_body))
+        allowed = {'request_tag', 'freighters_tag'}
+        if not skip or not skip <= allowed:
+            return ['depot_settings.plan may skip only logistics.request_tag and logistics.freighters_tag']
+        copied = [tag for tag in written if tag not in exempt]
+    else:
+        copied = []
+        for expr in re.findall(r'tags\[([^\]]+)\]\s*=\s*[^\n]*planned\.tags', plan):
+            tag = _resolve_tag(expr, constants, fields)
+            if tag and tag not in copied:
+                copied.append(tag)
+    apply = _function_body(blueprints, 'function blueprints.apply_tag_table')
+    read = set()
+    for expr in re.findall(r'tags\[([^\]]+)\]', apply):
+        tag = _resolve_tag(expr, constants, fields)
+        if tag:
+            read.add(tag)
+    gaps = []
+    for tag in written:
+        if tag in exempt:
+            continue
+        if tag not in copied:
+            gaps.append(
+                f'{tag} is saved on the blueprint but depot_settings.plan does not copy it onto the '
+                'hidden settings entity. Paste over a standing depot has no build event; iterate '
+                'planned.tags (skip only the parametrised request and freighters).'
+            )
+        elif tag not in read:
+            gaps.append(
+                f'{tag} is copied onto the hidden settings entity but blueprints.apply_tag_table does '
+                'not read it. Paste over a standing depot applies tags through that function.'
+            )
+    return gaps
+
+
+class BlueprintOverlayTests(unittest.TestCase):
+    def test_every_blueprint_tag_survives_a_paste_over_a_standing_depot(self):
+        root = Path(__file__).resolve().parents[1]
+        fields = {
+            'robot_access.tag': 'jatz_robot_access',
+            'collection.filter_tag': 'jatz_storage_filters',
+        }
+        gaps = blueprint_overlay_gaps(
+            (root / 'scripts/blueprints.lua').read_text(),
+            (root / 'scripts/depot-settings.lua').read_text(),
+            fields,
+        )
+        self.assertEqual(gaps, [])
+
+    def test_a_hand_copied_subset_names_the_tag_paste_over_would_drop(self):
+        # The shape of scripts/depot-settings.lua before pulls 143 and 144: one tag copied by name,
+        # the next one left only on the depot's own blueprint entry.
+        blueprints = '\n'.join([
+            'local FULL_LOADS_TAG = "jatz_full_loads"',
+            'local FROM_BUFFERS_TAG = "jatz_from_buffers"',
+            'local REQUEST_TAG = "jatz_request"',
+            'local FREIGHTERS_TAG = "jatz_freighters"',
+            'planned.tags[REQUEST_TAG] = request',
+            'planned.tags[FREIGHTERS_TAG] = freighters',
+            'planned.tags[FULL_LOADS_TAG] = depot.full_loads == true',
+            'planned.tags[FROM_BUFFERS_TAG] = depot.from_buffers or nil',
+            'function blueprints.apply_tag_table(entity, tags)',
+            '  tags[FULL_LOADS_TAG] = tags[FULL_LOADS_TAG]',
+            '  tags[FROM_BUFFERS_TAG] = tags[FROM_BUFFERS_TAG]',
+            'end',
+        ])
+        depot_settings = '\n'.join([
+            'function depot_settings.plan(entities, requests)',
+            '  tags[FULL_LOADS_TAG] = planned.tags and planned.tags[FULL_LOADS_TAG]',
+            'end',
+        ])
+        gaps = blueprint_overlay_gaps(blueprints, depot_settings, {})
+        self.assertEqual(len(gaps), 1)
+        self.assertIn('jatz_from_buffers', gaps[0])
+        self.assertIn('iterate planned.tags', gaps[0])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -27,9 +27,6 @@ local COUNT_MAX = 2147483647
 -- qualities compare with it (scripts/quality.lua) has no place in a condition, so it is a tag of
 -- the settings', only when not "=" ("any" for any quality).
 local COMPARATOR_TAG = "jatz_quality_comparator"
-local TRASH_TAG = "jatz_trash_unrequested"
-local MINIMUM_LOAD_TAG = "jatz_minimum_load"
-local FULL_LOADS_TAG = "jatz_full_loads"
 
 local function key(position)
   return (position.x or position[1]) .. "," .. (position.y or position[2])
@@ -55,11 +52,16 @@ function depot_settings.plan(entities, requests)
   end
   for planned, depot in pairs(requests) do
     local conditions, tags = {}, { [SOURCE_TAG] = planned.name }
-    -- A standing depot has no build event when a blueprint is pasted over it.
-    tags[TRASH_TAG] = planned.tags and planned.tags[TRASH_TAG]
-    tags[MINIMUM_LOAD_TAG] = planned.tags and planned.tags[MINIMUM_LOAD_TAG]
-    if tags[MINIMUM_LOAD_TAG] ~= nil then
-      tags[FULL_LOADS_TAG] = planned.tags[FULL_LOADS_TAG]
+    -- A standing depot has no build event when a blueprint is pasted over it, so every tag rides
+    -- on this entity. The request and the freighters are conditions (parametrised); skip those.
+    local source = planned.tags
+    if source then
+      local skip = { [logistics.request_tag] = true, [logistics.freighters_tag] = true }
+      for key, value in pairs(source) do
+        if not skip[key] then
+          tags[key] = value
+        end
+      end
     end
     local request = depot.request
     if request and request.count <= COUNT_MAX then
@@ -124,25 +126,23 @@ local function settings_of(entity, tags)
   else
     request = false
   end
-  local trash = tags[TRASH_TAG]
-  if type(trash) ~= "boolean" then
-    trash = nil
-  end
-  local minimum_load = tags[MINIMUM_LOAD_TAG]
-  if type(minimum_load) ~= "number" then
-    minimum_load = nil
-  end
-  local full_loads = tags[FULL_LOADS_TAG]
-  if minimum_load == nil or type(full_loads) ~= "boolean" then
-    full_loads = nil
+  local overlay = {}
+  local skip = {
+    [SOURCE_TAG] = true,
+    [COMPARATOR_TAG] = true,
+    [logistics.request_tag] = true,
+    [logistics.freighters_tag] = true,
+  }
+  for key, value in pairs(tags) do
+    if not skip[key] then
+      overlay[key] = value
+    end
   end
   return {
     depot = depot,
     request = request,
     freighters = freighters,
-    trash = trash,
-    minimum_load = minimum_load,
-    full_loads = full_loads,
+    overlay = overlay,
   }
 end
 
@@ -191,14 +191,8 @@ local function apply_to_ghost(entity, settings)
   if settings.freighters then
     tags[logistics.freighters_tag] = settings.freighters
   end
-  if settings.trash ~= nil then
-    tags[TRASH_TAG] = settings.trash
-  end
-  if settings.full_loads ~= nil then
-    tags[FULL_LOADS_TAG] = settings.full_loads
-  end
-  if settings.minimum_load ~= nil then
-    tags[MINIMUM_LOAD_TAG] = settings.minimum_load
+  for key, value in pairs(settings.overlay or {}) do
+    tags[key] = value
   end
   entity.tags = tags
 end
@@ -242,23 +236,17 @@ function depot_settings.built(entity, tags)
         apply_to_ghost(found, settings)
         return
       elseif found.name == settings.depot then
-        if request then
-          logistics.set_request(found, request.item, request.count, request.quality, request.comparator)
-        elseif request == false then
-          logistics.set_request(found, nil)
+        local applied = {}
+        for key, value in pairs(settings.overlay or {}) do
+          applied[key] = value
+        end
+        if request ~= nil then
+          applied[logistics.request_tag] = request
         end
         if freighters then
-          logistics.match_freighters(found, freighters)
+          applied[logistics.freighters_tag] = freighters
         end
-        if settings.trash ~= nil then
-          logistics.set_trash_unrequested(found, settings.trash)
-        end
-        if settings.full_loads ~= nil then
-          logistics.set_full_loads(found, settings.full_loads)
-        end
-        if settings.minimum_load ~= nil then
-          logistics.set_minimum_load(found, settings.minimum_load)
-        end
+        logistics.apply_tag_table(found, applied)
         -- Built at once with the depot, whose own build event may come next: its tags hold what
         -- the blueprint had before parametrising, so it takes these instead (take).
         given_now()[found.unit_number] = { request = request, freighters = freighters }
