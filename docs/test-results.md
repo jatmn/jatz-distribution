@@ -10,6 +10,7 @@ Branch `fix/configure-depot-ghosts` based on `c442d7e`. Factorio 2.1.26 headless
 - Building the item depot by hand keeps its request, minimum load and buffer preference, and queues three freighters. A construction robot builds the liquid buffer with its fluid request, priority, freighter storage and circuit condition. Both scenarios passed with the base game and Space Age.
 - The review regression checks that script-placed blueprint settings populate the ghost before editing, that a legacy freighter insert plan supplies the displayed count until edited, and that a stale circuit editor preserves a signal when editing the constant.
 - The follow-up regression also checks that a stale item or fluid chooser preserves the saved amount (including zero), that a ghost request fits the chest it builds at normal and rare quality, and that an incomplete circuit constant leaves the saved condition intact. Changing Full loads only to true survives construction, and a blueprint overlay's explicit zero replaces an earlier fleet target. The packaged suite passed with the base game and Space Age.
+- Pressing Enter during an incomplete ghost circuit edit restores the saved constant in the field. The new assertion failed on `c2282dc` and passes with the confirmation handler.
 - Mod setup, release, portal and static checks passed. Graphical layout and physical mouse input remain unverified.
 
 ## Depot settings sections and road network monitor (December 4, 2026)

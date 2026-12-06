@@ -277,8 +277,12 @@ local function check_ghost_panels(player, surface)
   )
   -- Simulate the controls of a second player whose panel still has the old signal.
   circuit.condition_row.jatz_circuit_first.elem_value = nil
-  edit(circuit.condition_row.jatz_circuit_constant, "on_gui_text_changed", "text", "6")
-  edit(circuit.condition_row.jatz_circuit_constant, "on_gui_text_changed", "text", "-")
+  local constant = circuit.condition_row.jatz_circuit_constant
+  edit(constant, "on_gui_text_changed", "text", "6")
+  edit(constant, "on_gui_text_changed", "text", "-")
+  assert(constant.text == "-", "an unfinished constant should remain visible while typing")
+  script.get_event_handler(defines.events.on_gui_confirmed)({ player_index = player.index, element = constant })
+  assert(constant.text == "6", "confirming an unfinished constant did not restore the saved value")
   edit(circuit.circuit_mode_row.jatz_circuit_mode_contents, "on_gui_checked_state_changed", "state", true)
   edit(circuit.circuit_row.jatz_circuit_enabled, "on_gui_checked_state_changed", "state", true)
   player.opened = nil

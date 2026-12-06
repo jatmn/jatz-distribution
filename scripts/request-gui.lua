@@ -1200,10 +1200,15 @@ end
 -- Enter in a quantity field shows the depot's current setting.
 local function on_gui_confirmed(event)
   local name = event.element.name
-  if name == GHOST_FREIGHTERS then
+  if name == GHOST_FREIGHTERS or name == CIRCUIT_CONSTANT then
     local entity = edited_depot(game.get_player(event.player_index))
     if entity and entity.type == "entity-ghost" then
-      event.element.text = tostring(ghost_settings.get_freighters(entity))
+      if name == CIRCUIT_CONSTANT then
+        local condition = ghost_settings.get_circuit(entity).condition
+        event.element.text = tostring(condition.constant or 0)
+      else
+        event.element.text = tostring(ghost_settings.get_freighters(entity))
+      end
     end
     return
   end
