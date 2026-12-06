@@ -1,2 +1,2 @@
   Bugfixes:
-    - Liquid request and buffer depots using freighter storage can send up to four freighters per second, so large fleets can collect from more suppliers while demand remains.
+    - Liquid request and buffer depots using freighter storage keep dispatching while freighters and eligible loads are available, with the usual loading and unloading stops.

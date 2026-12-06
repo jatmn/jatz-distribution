@@ -1,6 +1,6 @@
 # Spreading the work
 
-Regular depot and freighter checks run once a second (`DISPATCH_INTERVAL`, 60 ticks), spread over the ticks. Liquid depots using freighter storage also check for a new dispatch between their regular checks. Deliveries are in [Roads and deliveries](roads-and-deliveries.md), and trip states are in [Runtime state](../runtime-state.md).
+Regular depot and freighter checks run once a second (`DISPATCH_INTERVAL`, 60 ticks), spread over the ticks. Liquid storage fleets can continue dispatching between regular checks. Deliveries are in [Roads and deliveries](roads-and-deliveries.md), and trip states are in [Runtime state](../runtime-state.md).
 
 ## Code
 
@@ -25,7 +25,7 @@ A large group is spread over up to `logistics.group_ticks` (15) ticks, at most `
 
 Kept looks: a group's later ticks look only at the depots its first tick found (`storage.passes.looks`), admitting each again. A check that changes unpromised stock or which depots there are must call `logistics.look_afresh`. The owner's choice, November 15, 2026.
 
-A group with liquid storage fleets fits each pass into a quarter of the second. Its regular checks run in the quarter containing the group's usual phase. The liquid storage fleets also check for departures at the same offsets in the other three quarters. Each pass holds its search answers until the group's last tick for that quarter, so fleets in the same pass still see stock before promising loads.
+A liquid storage fleet starts with its group's regular check. A request for a different fluid waits for its new group. Once its first search resolves, it can look for another load after each departure or when another depot claimed the load it was about to fetch. Follow-up route answers use the existing pathfinder and remembered-answer budget. A busy pathfinder ends the search until the next regular depot check.
 
 ## Looking cheaply
 

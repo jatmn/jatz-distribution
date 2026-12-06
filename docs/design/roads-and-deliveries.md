@@ -52,7 +52,7 @@ Changing a request clears that depot's cooldowns and cancels its search (`logist
 
 ## Sending freighters
 
-Each requesting depot's regular `dispatch` absorbs freighters into the slot, trims robot requests, and drains freighter storage once a second. Each dispatch pass works out its `need`, lets excess go, and sends at most one freighter (`start_trip`). Liquid request and buffer depots using freighter storage get a pass every 15 ticks. Other requesting depots get a pass every 60 ticks.
+Once a second, each requesting depot absorbs freighters into the slot, trims robot requests, drains freighter storage and checks for a delivery (`dispatch`). After a liquid storage fleet commits a load, the depot immediately checks for the next one against the new reservations. The search still goes through the route queue. Loading and unloading each take 60 ticks.
 
 - A depot marked for deconstruction needs nothing and lets its promises go: freighters refilled what robots were emptying, for ever (the owner's report, November 14, 2026).
 - Each trip promises the rest of the need, as far as the provider has it unpromised and the freighter carries, so large requests gather from several providers.

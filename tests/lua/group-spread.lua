@@ -203,27 +203,70 @@ check(
   before_near == 0 and after_near == 1
 )
 
--- An extra pass still waits for the last depot to look, even when it wraps before the regular pass.
-logistics = harness.reset()
-local _
-_, requests = harness.state()
-local tank = harness.tank
-near = tank("jatz-liquid-provider-depot", 12.5, 1.5, "water", 750)
-far = tank("jatz-liquid-provider-depot", 120.5, 1.5, "water", 15000)
-logistics.add(near)
-logistics.add(far)
-for index = 1, 5 do
-  local depot = tank("jatz-liquid-request-depot", index * 3 + 0.5, 20.5)
-  logistics.add(depot)
-  assert(logistics.set_freighter_storage(depot, true))
-  assert(logistics.set_full_loads(depot, true))
-  assert(logistics.set_request(depot, "water", 25000))
-  assert(logistics.put_freighters(depot, stack("jatz-quinityn-freighter", 4)) == 4)
+-- Give the ordinary depot's road answer first when both depots search on the same tick.
+local function mixed_liquid_group(change_fluid)
+  logistics = harness.reset()
+  local _
+  _, requests = harness.state()
+  local tank = harness.tank
+  near = tank("jatz-liquid-provider-depot", 12.5, 1.5, "water", change_fluid and 1500 or 750)
+  far = tank("jatz-liquid-provider-depot", 120.5, 1.5, "water", 15000)
+  logistics.add(near)
+  logistics.add(far)
+  local ordinary = tank("jatz-liquid-request-depot", 0.5, 20.5)
+  local fast = tank("jatz-liquid-request-depot", 6.5, 20.5)
+  for _, depot in ipairs({ ordinary, fast }) do
+    logistics.add(depot)
+    assert(logistics.set_freighter_storage(depot, depot == fast))
+    assert(logistics.set_full_loads(depot, true))
+    assert(logistics.set_request(depot, change_fluid and depot == fast and "steam" or "water", 25000))
+    assert(logistics.put_freighters(depot, stack("jatz-quinityn-freighter", 4)) == 4)
+  end
+  storage.check_phases = { ["1 fluid water"] = 37, ["1 fluid steam"] = 7 }
+  local answered = 0
+  local function answer_road(id)
+    logistics.on_script_path_request_finished({ id = id, path = { { position = requests[id].goal } } })
+  end
+  for tick = 0, change_fluid and 119 or 59 do
+    game.tick = tick
+    if change_fluid and tick == 1 then
+      assert(logistics.set_request(fast, "water", 25000))
+    end
+    logistics.on_tick_share(tick)
+    local last_request = #requests
+    for id = answered + 1, last_request do
+      if storage.searches[id].request == ordinary.unit_number then
+        answer_road(id)
+      end
+    end
+    for id = answered + 1, last_request do
+      if storage.searches[id] then
+        answer_road(id)
+      end
+    end
+    answered = last_request
+    if change_fluid and tick == 59 then
+      check("changing fluids does not send freighters in the old group's slot", #trips_from(fast) == 0)
+    end
+  end
+  return trips_from(ordinary), trips_from(fast)
 end
-storage.check_phases = { ["1 fluid water"] = 59 }
-local _, _, liquid_out = second(0)
+
+local regular_trips, fast_trips = mixed_liquid_group(false)
 check(
-  "the wrapped pass shares one nearer load after both ticks have looked",
-  liquid_out[13] == 0 and liquid_out[14] == 1
+  "the ordinary depot can claim the nearer load",
+  #regular_trips == 1 and regular_trips[1].provider == near.unit_number
 )
-check("the next pass uses the farther stock", liquid_out[28] == 1 and liquid_out[29] == 6)
+check("the storage fleet ships all four loads in the same dispatch cycle", #fast_trips == 4)
+for _, trip in ipairs(fast_trips) do
+  check("each storage freighter uses the farther supplier", trip.provider == far.unit_number)
+end
+
+regular_trips, fast_trips = mixed_liquid_group(true)
+check(
+  "the ordinary depot still gets the nearby stock when another changes fluids",
+  #regular_trips == 2
+    and regular_trips[1].provider == near.unit_number
+    and regular_trips[2].provider == near.unit_number
+)
+check("the depot sends its fleet after its new group checks", #fast_trips == 4)

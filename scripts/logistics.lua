@@ -3,9 +3,9 @@
 --
 -- A request depot asks to keep at least `count` of one item (normal quality, unless it asks for
 -- another or several: scripts/quality.lua), and holds the
--- freighters that fetch it: up to 100 of them, in its freighter slot. While it still needs more
--- than its freighters are already bringing, it sends another once a second, or every quarter
--- second for a liquid depot using freighter storage. Each goes from the
+-- freighters that fetch it: up to 100 of them, in its freighter slot. It looks for a load once a
+-- second while it still needs more than its freighters are bringing. With liquid freighter
+-- storage, each departure starts looking for the next load right away. Each freighter goes from the
 -- depot's loading zone to the provider depot with the highest priority (1 to 10), nearest by road
 -- among equals, that has some of the item not already promised to another freighter, and promises
 -- itself what it will load there (up to two stacks, more with capacity research); once one
@@ -157,14 +157,12 @@ local TRUCK_CHEST = "jatz-truck-chest"
 logistics.truck_chest = TRUCK_CHEST
 logistics.storage_intake = require("prototypes.constants").storage_intake
 
--- Regular depot maintenance and freighter checks run this often (control.lua spreads them over the
+-- Request depots and freighters are checked this often (control.lua spreads the checks over the
 -- ticks: logistics.on_tick_share).
 local DISPATCH_INTERVAL = 60
 logistics.dispatch_interval = DISPATCH_INTERVAL
--- A request depot sends at most one freighter this often, so they leave one after another.
+-- The time between departures for a depot without liquid freighter storage.
 local SEND_SPACING = 60
--- Liquid storage fleets can fetch more while their parked freighters have room for it.
-logistics.storage_send_spacing = DISPATCH_INTERVAL / 4
 -- A freighter's fluid capacity before research (scripts/research.lua).
 logistics.fluid_capacity = research.base_fluid
 -- The least fluid a liquid depot's freighter sets off for, Full loads only or not (or its whole
@@ -1778,7 +1776,7 @@ local function start_trip(depot, provider, from, planned, length, plan, mix, tra
   schedule_trip(drone.unit_number, trip)
   script.register_on_object_destroyed(drone)
   trips_of(depot)[drone.unit_number] = true
-  depot.next_send = game.tick + (depot.freighter_storage and logistics.storage_send_spacing or SEND_SPACING)
+  depot.next_send = game.tick + SEND_SPACING
   if energy <= 0 and fueling.fuel_per_tile() > 0 then
     trip.dry = true
     drone.speed = research.freighter_speed(drone.force, grade) * DRY_SPEED
@@ -2375,13 +2373,17 @@ function logistics.release_excess(depot, excess)
   end
 end
 
-local function dispatch(depot, extra)
-  if not extra then
-    absorb_freighters(depot)
-    logistics.trim_freighter_requests(depot.entity)
-    if depot.fluid then
-      logistics.drain_reserve(depot)
-    end
+local function dispatch(depot)
+  if
+    depot.freighter_storage
+    and depot.request
+    and storage.passes
+    and storage.passes.depots
+    and depot.request.item ~= depot.scheduled_fluid
+  then
+    -- A changed request may still have a slot in its old group's plan. Start the fleet with
+    -- the new group's shared look so it can't reserve all the nearby stock before then.
+    return
   end
   if depot.fluid then
     logistics.fit_request(depot)
@@ -2443,8 +2445,8 @@ local function dispatch(depot, extra)
     depot.status = out and logistics.status.delivering or logistics.status.no_trucks
     return
   end
-  if (depot.next_send or 0) > game.tick then
-    -- The last freighter left less than this depot's send interval ago.
+  if not depot.freighter_storage and (depot.next_send or 0) > game.tick then
+    -- The last freighter left less than SEND_SPACING ago.
     return
   end
   if depot.search and game.tick - depot.search.since < SEARCH_TIMEOUT then
@@ -2596,6 +2598,11 @@ local function check_depot(id, depot)
     logistics.keep_promises(id, depot, held)
   end
   if FLEET[depot.role] then
+    absorb_freighters(depot)
+    logistics.trim_freighter_requests(depot.entity)
+    if depot.fluid then
+      logistics.drain_reserve(depot)
+    end
     dispatch(depot)
   elseif depot.role == "fuel" then
     fuel_tank(depot.entity)
@@ -2639,6 +2646,9 @@ end
 local GROUP_STRIDE = 37
 local function check_phase(depot, index)
   local request = REQUESTING[depot.role] and depot.request
+  if depot.fluid then
+    depot.scheduled_fluid = request and request.item
+  end
   if not (request and depot.surface_index) then
     return index % DISPATCH_INTERVAL
   end
@@ -2668,14 +2678,13 @@ logistics.group_ticks = 15
 -- checked before its last tick get no answer until that tick (`depot.group_ends`, its tick of the
 -- second; routes.hold_until), so none sends a freighter, and promises stock, before the last has
 -- looked. A group never runs past the end of its second, into the next plan: one starting too
--- late for its ticks starts earlier. A group with liquid storage fleets fits in one quarter
--- of the second so those fleets get three more dispatch passes at the same offsets.
+-- late for its ticks starts earlier.
 local function depots_due(tick)
   local phase = tick % DISPATCH_INTERVAL
   storage.passes = storage.passes or {}
   local plan = storage.passes.depots
   if phase == 0 or not plan then
-    plan = { extra = {} }
+    plan = {}
     local depots = storage.depots
     local index, groups = 0, {}
     for id, depot in pairs(depots) do
@@ -2688,7 +2697,6 @@ local function depots_due(tick)
           groups[group], groups[#groups + 1] = members, members
         end
         members[#members + 1] = id
-        members.fast = members.fast or depot.freighter_storage
       else
         plan[at + 1] = plan[at + 1] or {}
         plan[at + 1][#plan[at + 1] + 1] = id
@@ -2696,11 +2704,9 @@ local function depots_due(tick)
       index = index + 1
     end
     for _, members in ipairs(groups) do
-      local interval = members.fast and logistics.storage_send_spacing or DISPATCH_INTERVAL
-      local ticks = math.min(math.ceil(#members / logistics.group_share), logistics.group_ticks, interval)
+      local ticks = math.min(math.ceil(#members / logistics.group_share), logistics.group_ticks)
       local each = math.ceil(#members / ticks)
-      local window_end = members.first - members.first % interval + interval
-      local first = math.min(members.first, window_end - ticks)
+      local first = math.min(members.first, DISPATCH_INTERVAL - ticks)
       local last = first + math.ceil(#members / each) - 1
       for place, id in ipairs(members) do
         local at = first + math.floor((place - 1) / each)
@@ -2709,23 +2715,14 @@ local function depots_due(tick)
         if last > first then
           depots[id].group_ends = last
         end
-        if depots[id].freighter_storage then
-          for offset = interval, DISPATCH_INTERVAL - interval, interval do
-            local extra_at = (at + offset) % DISPATCH_INTERVAL + 1
-            local extra = plan.extra
-            extra[extra_at] = extra[extra_at] or {}
-            extra[extra_at][#extra[extra_at] + 1] = id
-          end
-        end
       end
     end
     storage.passes.depots, storage.passes.looks = plan, nil
   end
-  -- An in-progress plan in a save from before the extra passes has no extra list.
-  return plan[phase + 1] or {}, plan.extra and plan.extra[phase + 1]
+  return plan[phase + 1] or {}
 end
 
--- Regular checks and extra liquid dispatches are spread over the second, so a game with hundreds of
+-- Once a second for every trip and depot, spread over the second, so a game with hundreds of
 -- depots and thousands of freighters does this work evenly rather than all in one tick: the trips
 -- by their phase (trip_phases), and the depots by check_phase.
 function logistics.on_tick_share(tick)
@@ -2757,25 +2754,13 @@ function logistics.on_tick_share(tick)
   local phase = tick % DISPATCH_INTERVAL
   suppliers_cache = {}
   routes.checking_depots = true
-  local due, extra = depots_due(tick)
-  for _, id in ipairs(due) do
+  for _, id in ipairs(depots_due(tick)) do
     local depot = depots[id]
     if depot then
       -- One of a group checked over several ticks, before the last: its search waits for that.
       local ends = depot.group_ends
       routes.hold_until = ends and ends >= phase and tick + ends - phase or nil
       check_depot(id, depot)
-    end
-  end
-  if extra then
-    local interval = logistics.storage_send_spacing
-    for _, id in ipairs(extra) do
-      local depot = depots[id]
-      if depot and depot.freighter_storage and depot.entity.valid then
-        local ends = depot.group_ends and phase - phase % interval + depot.group_ends % interval
-        routes.hold_until = ends and ends >= phase and tick + ends - phase or nil
-        dispatch(depot, true)
-      end
     end
   end
   routes.hold_until = nil
@@ -3594,8 +3579,15 @@ local function finish_search(depot, search, owner)
   end
   local from, on_road = loading_tile(depot.entity)
   local _, room = need(depot)
-  if not still or not on_road or room <= 0 or (full and room < full) then
-    -- Something changed while searching; the next dispatch looks again.
+  if not on_road or room <= 0 or (full and room < full) then
+    return
+  end
+  if not still then
+    -- Another depot may have claimed this stock while the route was pending. A liquid storage
+    -- fleet ready to go looks again with the new reservations.
+    if depot.freighter_storage then
+      dispatch(depot)
+    end
     return
   end
   -- This freighter promises to load what the depot still needs, as far as the provider has it
@@ -3612,9 +3604,15 @@ local function finish_search(depot, search, owner)
   depot.retry_status = nil
   if start_trip(depot, provider, from, planned, search.best_length, search.best_plan, mix) then
     depot.status = logistics.status.delivering
-    -- The ticks its search waited for the last of its group to look (routes.hold_until) don't
-    -- count: it may send its next freighter a second after it decided to send this one.
-    depot.next_send = depot.next_send - (search.held or 0)
+    if depot.freighter_storage then
+      -- The next load is a fresh search, even when it uses a remembered road. Its answer is
+      -- paced by the route queue, and admission sees the stock and room this freighter reserved.
+      dispatch(depot)
+    else
+      -- The ticks its search waited for the last of its group to look (routes.hold_until) don't
+      -- count: it may send its next freighter a second after it decided to send this one.
+      depot.next_send = depot.next_send - (search.held or 0)
+    end
   elseif (depot.retry_at or 0) <= game.tick then
     -- (A freighter that stayed home for want of fuel has set the wait and status already.)
     depot.retry_at = game.tick + RETRY_TICKS

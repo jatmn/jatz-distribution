@@ -4,9 +4,9 @@ The latest test result for each area of the mod. When you test an area again, re
 
 ## Liquid freighter storage dispatch (December 6, 2026)
 
-Factorio 2.1.26 headless and Lua 5.2.4 on Linux. With a full tank and 75 freighters, each liquid depot sent four freighters in the first four seconds on `e102d7b`. Both the base game and Space Age checks dispatched nine per depot with the fix. The request and buffer depots each collected 6,750 fluid from two suppliers and held it in freighter storage.
+Factorio 2.1.26 headless and Lua 5.2.4 on Linux. With 75 freighters and enough demand and supply for the whole fleet, the capped PR head `148b6b5` sent 12 freighters per depot in three seconds. Both the base game and Space Age checks dispatched all 75 per depot after removing the cap. The liquid request and buffer depots each received 56,250 fluid from two suppliers.
 
-The Lua scheduling test covers a liquid group whose extra dispatch pass wraps into an earlier part of the second. It checks that the group shares a nearer load before sending a later pass to the farther supplier.
+The Lua scheduling tests check that an ordinary depot can take the nearby load when its answer comes first and that the storage fleet immediately uses the farther supplier. A fleet that changes its requested fluid waits for the new group's check. The loading and unloading stops still last 60 ticks each.
 
 ## Standing depot blueprint overlays (December 6, 2026)
 
