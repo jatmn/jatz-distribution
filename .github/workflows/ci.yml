@@ -74,13 +74,19 @@ jobs:
               if mode != b'160000':  # Gitlinks refer to commits, not blobs.
                   entries.append((oid, os.fsdecode(path)))
 
-          sizes = subprocess.check_output(
-              ['git', '--no-lazy-fetch', 'cat-file', '--batch-check=%(objectsize)'],
-              input=b''.join(oid + b'\n' for oid, _ in entries),
-          ).splitlines()
+          # Omit missing objects before cat-file can fetch them, including on older Git.
+          local_objects = set(subprocess.check_output([
+              'git', 'rev-list', '--objects', '--indexed-objects', '--single-worktree',
+              '--no-object-names', '--missing=allow-any',
+          ]).splitlines())
+          sizes = dict(line.split() for line in subprocess.check_output(
+              ['git', 'cat-file', '--batch-check=%(objectname) %(objectsize)'],
+              input=b''.join(oid + b'\n' for oid, _ in entries if oid in local_objects),
+          ).splitlines())
           failed = False
-          for (_, path), size in zip(entries, sizes, strict=True):
-              if size.endswith(b' missing'):
+          for oid, path in entries:
+              size = sizes.get(oid)
+              if size is None:
                   reason = f'Cannot verify {path} against the {max_size}-byte CI limit because its Git blob is unavailable.'
               else:
                   size = int(size)
