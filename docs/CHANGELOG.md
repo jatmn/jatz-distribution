@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.13](https://github.com/jatmn/jatz-distribution/compare/v0.1.12...v0.1.13) (2026-12-06)
+
+
+### Bug Fixes
+
+* dispatch liquid storage fleets more often ([#168](https://github.com/jatmn/jatz-distribution/issues/168)) ([67269d6](https://github.com/jatmn/jatz-distribution/commit/67269d6fa14e373534d4a66f5a0bb370f89a2ea6))
+
 ## [0.1.12](https://github.com/jatmn/jatz-distribution/compare/v0.1.11...v0.1.12) (2026-12-06)
 
 
