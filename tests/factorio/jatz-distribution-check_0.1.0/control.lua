@@ -2631,12 +2631,31 @@ end
 
 local function check_storage_robot_transitions(tick, robots)
   local surface = robots.storage.surface
+  local member = defines.logistic_member_index.logistic_container
   local function intake_at(entity)
     return surface.find_entities_filtered({
       name = "jatz-storage-depot-intake",
       position = entity.position,
       radius = 0.1,
     })[1]
+  end
+  local function wire_native_condition(receiver)
+    local position = receiver.position
+    local source = surface.create_entity({
+      name = "constant-combinator",
+      position = { position.x + 3, position.y },
+      force = receiver.force,
+    })
+    local wire = defines.wire_connector_id.circuit_red
+    assert(source.get_wire_connector(wire, true).connect_to(receiver.get_wire_connector(wire, true), false))
+    local behavior = receiver.get_or_create_control_behavior()
+    behavior.circuit_condition =
+      { first_signal = { type = "virtual", name = "signal-A" }, comparator = ">", constant = 0 }
+    behavior.circuit_condition_enabled = true
+    return source.get_or_create_control_behavior().add_section()
+  end
+  local function pulse(signal)
+    signal.set_slot(1, { value = { type = "virtual", name = "signal-A", quality = "normal" }, min = 1 })
   end
   if tick == 1 then
     local receiver = depot(surface, "storage", 34.5, 34.5, 0, nil, {
@@ -2664,46 +2683,54 @@ local function check_storage_robot_transitions(tick, robots)
   elseif tick == 4 then
     local receiver = robots.transition
     assert(intake_at(receiver).force == receiver.force, "storage intake missed another force change")
-    local source = surface.create_entity({
-      name = "constant-combinator",
-      position = { 37.5, 34.5 },
-      force = receiver.force,
-    })
-    local wire = defines.wire_connector_id.circuit_red
-    assert(source.get_wire_connector(wire, true).connect_to(receiver.get_wire_connector(wire, true), false))
-    robots.transition_signal = source.get_or_create_control_behavior().add_section()
-    local behavior = receiver.get_or_create_control_behavior()
-    behavior.circuit_condition = {
-      first_signal = { type = "virtual", name = "signal-A" },
-      comparator = ">",
-      constant = 0,
-    }
-    behavior.circuit_condition_enabled = true
+    robots.transition_signal = wire_native_condition(receiver)
   elseif tick == 7 then
     local receiver = robots.transition
     local intake = intake_at(receiver)
-    local member = defines.logistic_member_index.logistic_container
     assert(not receiver.get_logistic_point(member).enabled, "the native circuit did not switch the depot off")
     assert(not intake or not intake.get_logistic_point(member).enabled, "the native circuit left the intake enabled")
     assert(remote.call("jatz-distribution", "set_robot_access", receiver, true))
     intake = intake_at(receiver)
     assert(not intake or not intake.get_logistic_point(member).enabled, "a manual setting bypassed the native circuit")
-    robots.transition_signal.set_slot(
-      1,
-      { value = { type = "virtual", name = "signal-A", quality = "normal" }, min = 1 }
-    )
+    pulse(robots.transition_signal)
   elseif tick == 10 then
     local receiver = robots.transition
     local intake = assert(intake_at(receiver), "the intake did not reopen when the native circuit enabled it")
-    assert(intake.get_logistic_point(defines.logistic_member_index.logistic_container).enabled)
+    assert(intake.get_logistic_point(member).enabled)
     receiver.destroy()
     robots.transition, robots.transition_signal = nil, nil
+    local dormant = depot(surface, "storage", -37.5, 34.5, 0, "neutral")
+    assert(not dormant.get_logistic_point(member).enabled and not intake_at(dormant))
+    robots.dormant = dormant
+    robots.dormant_signal = wire_native_condition(dormant)
+  elseif robots.dormant then
+    local dormant = robots.dormant
+    if not robots.pulse_tick then
+      assert(tick < 120, "the spread check never found the wired storage depot")
+      -- The spread check also creates the output combinator. Wait for that check to see the
+      -- native condition while false, then send a pulse entirely between regular checks.
+      if surface.find_entity("jatz-depot-circuit-output", dormant.position) then
+        assert(not dormant.get_logistic_point(member).enabled and not intake_at(dormant))
+        pulse(robots.dormant_signal)
+        robots.pulse_tick = tick
+      end
+    elseif tick == robots.pulse_tick + 3 then
+      assert(dormant.get_logistic_point(member).enabled, "the visible depot did not observe the pulse")
+      local intake = intake_at(dormant)
+      assert(intake and intake.get_logistic_point(member).enabled, "the initially off depot missed the intake pulse")
+      robots.dormant_signal.clear_slot(1)
+    elseif tick == robots.pulse_tick + 6 then
+      local intake = intake_at(dormant)
+      assert(not dormant.get_logistic_point(member).enabled and not intake, "the intake stayed open after the pulse")
+      dormant.destroy()
+      robots.dormant, robots.dormant_signal, robots.pulse_tick = nil, nil, nil
+    end
   end
 end
 
 local function watch_storage_robot_access(result)
   local robots = storage.robots
-  if game.tick <= 10 then
+  if game.tick <= 10 or robots.dormant then
     check_storage_robot_transitions(game.tick, robots)
   end
   if game.tick == 2500 then

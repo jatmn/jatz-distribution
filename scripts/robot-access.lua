@@ -135,7 +135,7 @@ local function reconcile_intakes(depot, enabled)
   depot.robot_intakes = intakes and next(intakes) and intakes or nil
 end
 
-function robot_access.sync_storage(depot, watch_native)
+function robot_access.sync_storage(depot)
   local entity = depot.entity
   local watches = storage.storage_robot_access
   local watch = watches and watches[depot]
@@ -148,9 +148,9 @@ function robot_access.sync_storage(depot, watch_native)
   local enabled = point and point.enabled
   if enabled or depot.robot_intakes then
     reconcile_intakes(depot, enabled)
-  elseif not (watch or watch_native) then
-    return
   end
+  -- The spread check discovers a native condition even while it holds the point off.
+  -- Watch it now so a short pulse between spread checks can open the intake.
   if point and (enabled or depot.robot_intakes or circuit_controlled(entity)) then
     storage.storage_robot_access = watches or {}
     watch = watch or {}
@@ -223,7 +223,7 @@ function robot_access.set(entity, enabled)
   if storage_depot then
     local depot = storage.depots and storage.depots[entity.unit_number]
     if depot then
-      robot_access.sync_storage(depot, true)
+      robot_access.sync_storage(depot)
     end
   end
   return true
