@@ -106,6 +106,12 @@ local function check_storage_panel(player, surface)
     player_index = player.index,
     element = robots,
   })
+  local row = inner.section_network.storage_filter_row
+  assert(#row.children == 4)
+  local pick = row.jatz_storage_filter_4
+  local changed = script.get_event_handler(defines.events.on_gui_elem_changed)
+  pick.elem_value = { name = "stone" }
+  changed({ player_index = player.index, element = pick })
   assert(collector.insert({ name = FREIGHTER, count = 3 }) == 3)
   local cargo_plan = assert(surface.create_entity({
     name = "item-request-proxy",
@@ -123,12 +129,28 @@ local function check_storage_panel(player, surface)
   assert(cargo_plan.valid and cargo_plan.proxy_target == collector, "storage cargo plan was redirected to the fleet")
   local tags = logistics.settings_tags(collector)
   assert(tags.jatz_priority == 8 and tags.jatz_robot_access and tags.jatz_freighters == 2, "storage settings tags")
+  assert(tags.jatz_storage_filters[4].name == "stone", "storage filter chooser did not update settings")
   logistics.apply_tags(built, tags)
+  assert(logistics.settings_tags(built).jatz_storage_filters[4].name == "stone", "storage filter was not restored")
   assert(logistics.get_priority(built) == 8 and logistics.requested_freighters(built) == 2)
   assert(built.get_logistic_point()[1].enabled, "storage robot access was not restored")
   logistics.set_priority(built, 1)
   logistics.on_entity_settings_pasted({ source = collector, destination = built })
   assert(logistics.get_priority(built) == 8, "storage priority was not pasted")
+  pick.elem_value = nil
+  changed({ player_index = player.index, element = pick })
+  logistics.on_entity_settings_pasted({ source = collector, destination = built })
+  assert(not logistics.settings_tags(built).jatz_storage_filters, "pasting empty storage filters did not clear them")
+  local intake = surface.find_entities_filtered({
+    name = logistics.storage_intake,
+    position = collector.position,
+    radius = 0.1,
+  })[1]
+  assert(intake.insert({ name = "stone", count = 5 }) == 5)
+  local mined = game.create_inventory(10)
+  logistics.on_depot_mined({ entity = collector, buffer = mined })
+  assert(mined.get_item_count("stone") == 5 and not intake.valid, "mining lost staged deliveries")
+  mined.destroy()
   script.get_event_handler(defines.events.on_gui_closed)({ player_index = player.index, entity = collector })
   frame.destroy()
 end

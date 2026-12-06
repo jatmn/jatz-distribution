@@ -141,6 +141,7 @@ end
 -- all; one cloned without its depot is removed.
 local clone_filters = {
   { filter = "name", name = logistics.truck_chest },
+  { filter = "name", name = logistics.storage_intake },
   { filter = "name", name = circuit_output.name },
   { filter = "name", name = logistics.fuel_tank },
   { filter = "name", name = tunnels.name },

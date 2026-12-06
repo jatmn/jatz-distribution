@@ -519,13 +519,16 @@ local function lay_road(surface, x1, y1, x2, y2)
 end
 
 -- Request, buffer and storage depots get `trucks` freighters in their slot (3 unless given).
-local function depot(surface, role, x, y, trucks, force)
+local function depot(surface, role, x, y, trucks, force, tags)
   local entity = surface.create_entity({
     name = "jatz-" .. role .. "-depot",
     position = { x, y },
     force = force or "player",
-    raise_built = true,
+    raise_built = not tags,
   })
+  if tags then
+    script.raise_script_built({ entity = entity, tags = tags })
+  end
   if (role == "request" or role == "buffer" or role == "storage") and (trucks or 3) > 0 then
     local added = remote.call("jatz-distribution", "add_freighters", entity, trucks or 3)
     assert(added == (trucks or 3), "cannot stock freighters")
@@ -548,7 +551,9 @@ local function setup_storage_delivery()
   end
   area.set_tiles(tiles)
   local row = {
-    collector = depot(area, "storage", -22.5, 0.5, 2),
+    collector = depot(area, "storage", -22.5, 0.5, 2, nil, {
+      jatz_storage_filters = { [1] = { name = "copper-plate" }, [4] = { name = "stone" } },
+    }),
     source = depot(area, "request", -10.5, 0.5, 0),
     buffer = depot(area, "buffer", -0.5, 0.5, 0),
     off = depot(area, "request", -17.5, 0.5, 0),
@@ -560,6 +565,7 @@ local function setup_storage_delivery()
     assert(source.insert({ name = "stone", count = 20 }) == 20)
   end
   assert(row.source.insert({ name = "iron-plate", count = 12 }) == 12)
+  assert(row.source.insert({ name = "iron-gear-wheel", count = 40 }) == 40)
   assert(row.buffer.insert({ name = "copper-plate", count = 14 }) == 14)
   assert(remote.call("jatz-distribution", "set_request", row.source, "iron-plate", 10))
   assert(remote.call("jatz-distribution", "set_request", row.buffer, "copper-plate", 10))
@@ -2466,6 +2472,7 @@ local function setup_robot_access(result)
   surface.create_entity({ name = "substation", position = { 0, 4 }, force = "player" })
   surface.create_entity({ name = "electric-energy-interface", position = { 3, 4 }, force = "player" })
   local port = surface.create_entity({ name = "roboport", position = { 0, 0 }, force = "player" })
+  port.energy = 100e6
   port.get_inventory(defines.inventory.roboport_robot).insert({ name = "logistic-robot", count = 20 })
   local function requester(x, y, item, from_buffers)
     local chest = surface.create_entity({ name = "requester-chest", position = { x, y }, force = "player" })
@@ -2482,6 +2489,27 @@ local function setup_robot_access(result)
   robots.open_requester = requester(-4.5, -12.5, "iron-plate", false)
   robots.closed_requester = requester(-2.5, -12.5, "copper-plate", false)
   robots.buffer_requester = requester(-0.5, -12.5, "stone", true)
+  local filters = {
+    { name = "steel-plate" },
+    { name = "firearm-magazine" },
+    { name = "stone-brick" },
+    { name = "iron-gear-wheel", quality = script.active_mods.quality and "uncommon" or "normal" },
+  }
+  robots.storage = depot(surface, "storage", -9.5, 7.5, 0, nil, {
+    jatz_storage_filters = filters,
+    jatz_robot_access = true,
+  })
+  robots.closed_storage = depot(surface, "storage", -14.5, 7.5, 0, nil, { jatz_storage_filters = filters })
+  robots.fallback = surface.create_entity({ name = "storage-chest", position = { -5.5, 7.5 }, force = "player" })
+  robots.trash = surface.create_entity({ name = "active-provider-chest", position = { -15.5, 2.5 }, force = "player" })
+  robots.storage_filters = filters
+  for _, filter in ipairs(filters) do
+    assert(robots.trash.insert({ name = filter.name, quality = filter.quality, count = 6 }) == 6)
+  end
+  assert(robots.trash.insert({ name = "battery", count = 6 }) == 6)
+  if script.active_mods.quality then
+    assert(robots.trash.insert({ name = "iron-gear-wheel", count = 6 }) == 6)
+  end
   assert(robots.open.insert({ name = "iron-plate", count = 30 }) == 30, "iron: cannot stock")
   assert(robots.closed.insert({ name = "copper-plate", count = 30 }) == 30, "copper: cannot stock")
   assert(robots.buffer.insert({ name = "stone", count = 30 }) == 30, "stone: cannot stock")
@@ -2601,6 +2629,39 @@ local function record_robot_access(result)
   }
 end
 
+local function watch_storage_robot_access(result)
+  local robots = storage.robots
+  if game.tick == 2500 then
+    assert(result.storage_robot_filters, "robots did not deliver all four matching items")
+    assert(result.storage_robot_unfiltered, "robots did not begin general storage after clearing the filters")
+  end
+  if not result.storage_robot_filters then
+    if count(robots.fallback, "battery") ~= 6 then
+      return
+    end
+    for _, filter in ipairs(robots.storage_filters) do
+      if count(robots.storage, filter) ~= 6 then
+        return
+      end
+      assert(count(robots.closed_storage, filter) == 0, "bots delivered to a depot with access off")
+    end
+    assert(count(robots.storage, "battery") == 0, "bots ignored the storage filters")
+    if script.active_mods.quality then
+      assert(count(robots.fallback, "iron-gear-wheel") == 6, "bots ignored the storage quality filter")
+      assert(count(robots.storage, "iron-gear-wheel") == 0)
+    end
+    result.storage_robot_filters = true
+    assert(remote.call("jatz-distribution", "set_storage_filters", robots.storage, {}))
+    robots.fallback.destroy()
+    assert(robots.trash.insert({ name = "plastic-bar", count = 6 }) == 6)
+  end
+  if not result.storage_robot_unfiltered and count(robots.storage, "plastic-bar") == 6 then
+    assert(remote.call("jatz-distribution", "set_robot_access", robots.storage, false))
+    assert(robots.storage.surface.count_entities_filtered({ name = "jatz-storage-depot-intake" }) == 0)
+    result.storage_robot_unfiltered = true
+  end
+end
+
 local function check_milestones(result)
   result.milestones = {}
   local addons = remote.call("jatz-distribution-milestones", "milestones_preset_addons")
@@ -2669,6 +2730,8 @@ local function watch_storage_delivery(result)
     row.supplying = true
   end
   if row.supplying and count(row.destination, "stone") == 12 then
+    assert(count(row.source, "iron-gear-wheel") == 40, "storage freighters collected unfiltered trash")
+    assert(count(row.collector, "iron-gear-wheel") == 0, "unfiltered cargo reached storage")
     result.storage_delivery = {
       collected_left = count(row.collector, "stone"),
       source_left = count(row.source, "stone"),
@@ -3088,6 +3151,7 @@ local function deliveries_finished(surface, tick, result)
   -- A depot's status updates at its next dispatch, up to a second after the last unload.
   local done = upward
     and result.storage_delivery ~= nil
+    and result.storage_robot_unfiltered == true
     and result.storage_stack_fit ~= nil
     and result.storage_promises ~= nil
     and result.storage_promises.delivered ~= nil
@@ -3660,6 +3724,7 @@ script.on_event(defines.events.on_tick, function(event)
   end
   watch_researched(surface)
   watch_storage_delivery(result)
+  watch_storage_robot_access(result)
   watch_circuit_outputs(result)
   interfere(surface)
   lay_road_under(surface, result)

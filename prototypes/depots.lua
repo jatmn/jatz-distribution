@@ -286,3 +286,36 @@ fuel_tank.corpse = nil
 fuel_tank.dying_explosion = nil
 fuel_tank.next_upgrade = nil
 data:extend({ fuel_tank })
+
+data:extend({
+  {
+    -- One native storage filter per intake. Robots use these; the depot itself provides stock.
+    type = "logistic-container",
+    name = constants.storage_intake,
+    localised_name = { "entity-name.jatz-storage-depot" },
+    icon = string.format(constants.depot_icon, "storage"),
+    icon_size = constants.icon_size,
+    hidden = true,
+    flags = {
+      "placeable-off-grid",
+      "not-on-map",
+      "not-blueprintable",
+      "not-deconstructable",
+      "not-upgradable",
+      "not-repairable",
+      "not-flammable",
+      "hide-alt-info",
+      "no-automated-item-removal",
+      "no-automated-item-insertion",
+    },
+    selectable_in_game = false,
+    allow_copy_paste = false,
+    collision_mask = { layers = {} },
+    inventory_size = 1,
+    quality_affects_inventory_size = false,
+    logistic_mode = "storage",
+    max_logistic_slots = 1,
+    render_not_in_network_icon = false,
+    picture = util.empty_sprite(),
+  },
+})

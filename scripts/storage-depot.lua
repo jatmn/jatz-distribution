@@ -5,10 +5,13 @@ local cargo = require("scripts.cargo")
 local lifecycle = require("scripts.trip-state")
 local quality = require("scripts.quality")
 local research = require("scripts.research")
+local robot_access = require("scripts.robot-access")
 local routes = require("scripts.routes")
 local trash = require("scripts.trash")
 
 local collection = {}
+collection.filter_slots = 4
+collection.filter_tag = "jatz_storage_filters"
 local SOURCE_ROLES = { "request", "buffer" }
 local CHARGED_ITEMS = { ammo = "ammo", ["repair-tool"] = "durability", tool = "durability" }
 local CHARGE_ROUNDING = 1e-6
@@ -19,6 +22,49 @@ function collection.install(owner, shared)
   logistics = owner
   depots_at, enabled, loading_tile = shared.depots_at, shared.enabled, shared.loading_tile
   new_token, start_trip, retry_ticks = shared.new_token, shared.start_trip, shared.retry_ticks
+end
+
+function collection.get_filters(entity)
+  local depot = entity and entity.valid and storage.depots and storage.depots[entity.unit_number]
+  if depot and depot.role == "storage" then
+    return depot.storage_filters
+  end
+end
+
+-- Blueprint tags may be sparse or refer to items and qualities absent from this save.
+function collection.set_filters(entity, filters)
+  local depot = entity and entity.valid and storage.depots and storage.depots[entity.unit_number]
+  if not (depot and depot.role == "storage") or (filters ~= nil and type(filters) ~= "table") then
+    return false
+  end
+  local selected = {}
+  for slot = 1, collection.filter_slots do
+    local filter = filters and filters[slot]
+    if type(filter) == "table" and type(filter.name) == "string" and prototypes.item[filter.name] then
+      local grade = filter.quality or quality.normal
+      if type(grade) == "string" and prototypes.quality[grade] then
+        selected[slot] = { name = filter.name, quality = grade }
+      end
+    end
+  end
+  depot.storage_filters = next(selected) and selected or nil
+  depot.cooldowns = {}
+  depot.retry_at = 0
+  lifecycle.cancel_search(depot)
+  robot_access.sync_storage(depot)
+  return true
+end
+
+local function accepts(filters, name, grade)
+  if not filters then
+    return true
+  end
+  for _, filter in pairs(filters) do
+    if name == filter.name and grade == filter.quality then
+      return true
+    end
+  end
+  return false
 end
 
 local function source_eligible(home, source)
@@ -327,23 +373,27 @@ end
 
 -- Offer the largest usable load at this source. Ties use item and quality names so the result
 -- does not depend on the inventory's enumeration order.
-local function offer(source, space, stacks)
+local function offer(source, space, stacks, filters)
   local from = logistics.inventory(source.entity)
   local best
   local stocked = false
   for _, item in ipairs(trash.contents(source) or {}) do
-    stocked = true
-    local count = fit_load(from, space, stacks, item)
-    if
-      count > 0
-      and (
-        not best
-        or count > best.count
-        or (count == best.count and (item.name < best.name or (item.name == best.name and item.quality < best.quality)))
-      )
-    then
-      item.count = count
-      best = item
+    if accepts(filters, item.name, item.quality) then
+      stocked = true
+      local count = fit_load(from, space, stacks, item)
+      if
+        count > 0
+        and (
+          not best
+          or count > best.count
+          or (
+            count == best.count and (item.name < best.name or (item.name == best.name and item.quality < best.quality))
+          )
+        )
+      then
+        item.count = count
+        best = item
+      end
     end
   end
   return best, stocked
@@ -361,7 +411,7 @@ function collection.search(depot, from)
       if source_eligible(home, source) then
         local position, on_road = loading_tile(source.entity)
         if on_road and enabled(source, true) then
-          local load, stocked = offer(source, space, stacks)
+          local load, stocked = offer(source, space, stacks, depot.storage_filters)
           if not load then
             cramped = cramped or stocked
           elseif (depot.cooldowns[id] or 0) > game.tick then
@@ -415,7 +465,7 @@ function collection.finish_search(depot, search, source)
     return
   end
   local grade = logistics.next_freighter(depot)
-  local load = offer(source, storage_space(depot), research.cargo_stacks(home.force, grade))
+  local load = offer(source, storage_space(depot), research.cargo_stacks(home.force, grade), depot.storage_filters)
   if not load then
     return
   end
@@ -441,6 +491,7 @@ function collection.load(depot, trip)
       and source_eligible(depot.entity, source)
       and prototypes.quality[grade]
       and (trip.planned or 0) > 0
+      and accepts(depot.storage_filters, name, grade)
       and trash.is_unrequested(source, name, grade)
     )
   then

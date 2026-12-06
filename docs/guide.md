@@ -158,7 +158,9 @@ Item request and buffer depots replace each other in place, as chests do: by han
 
 Connect the Storage depot to the road network and put freighters in its slot. Its freighters collect **Trash unrequested** offers from reachable item request and buffer depots on the same force. They take one item and quality per trip, checking the source again when they load. Collection waits while storage has no room.
 
-The depot supplies anything in its main chest, including collected items and stock added by hand or by inserters. Tick **Logistic robots can use it** to offer that stock to robots too.
+Set up to four **Storage filters** to limit collection to those items and qualities. Empty slots add no filter. Clear all four to accept any item from eligible trash offers.
+
+Tick **Logistic robots can use it** to let logistic robots deliver surplus that matches the same filters. Use an empty filter list for general robot storage. The depot supplies all stock in its main chest, including items added by hand and by inserters.
 
 ## Priority
 
@@ -173,6 +175,7 @@ Item provider, buffer and storage depots can join the logistic network. Tick **L
 
 - A **provider depot** then works like a passive provider chest. Freighters still fetch from it, skipping what robots have taken.
 - A **buffer depot** then works like a buffer chest, and its freighters keep its own request stocked as before.
+- A **storage depot** offers its stock to robots and accepts their surplus according to its storage filters.
 - If the game's own **Enable/disable** condition in the depot's circuit network settings is on, that decides, and the checkbox only shows it.
 - Request depots and liquid depots are not part of the logistic network.
 
@@ -273,7 +276,7 @@ With [Milestones](https://mods.factorio.com/mod/Milestones) installed, its list 
 
 ## Copy, paste and blueprints
 
-- Copy and Paste settings, copy and paste and blueprints carry a depot's request (with its quality), **Request from buffer depots**, **Full loads only**, **Minimum items per load**, **Trash unrequested**, **Use freighter storage**, priority, circuit condition and **Logistic robots can use it**, and the number of freighters on request, buffer and storage depots. The new depot asks robots for the freighters, or you bring them by hand. A road network monitor keeps its reading.
+- Copy and Paste settings, copy and paste and blueprints carry a depot's request (with its quality), **Request from buffer depots**, **Full loads only**, **Minimum items per load**, **Trash unrequested**, **Use freighter storage**, storage filters, priority, circuit condition and **Logistic robots can use it**, and the number of freighters on request, buffer and storage depots. The new depot asks robots for the freighters, or you bring them by hand. A road network monitor keeps its reading.
 - Clones keep a depot's request, priority and circuit condition.
 - Undoing the removal of a depot or road network monitor brings back its settings, and depots with a fleet ask robots for their freighters again.
 - Blueprint parametrisation works on request and buffer depots: a depot's item or fluid, its quality, its amount and its number of freighters become parameters. The blueprint lists one "Depot request settings" per depot; it never stays in the world. Pasting a blueprint over the same kind of depot sets its request (clearing it if the blueprint had none) and freighters too. A request above 2,147,483,647 is kept but can't be parametrised.

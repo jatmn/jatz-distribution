@@ -7,6 +7,7 @@
 local depot_circuit = require("scripts.depot-circuit")
 local robot_requests = require("scripts.freighter-requests")
 local robot_access = require("scripts.robot-access")
+local collection = require("scripts.storage-depot")
 local switching = require("scripts.circuit-switch")
 
 local blueprints = {}
@@ -78,6 +79,7 @@ local function plan_settings(planned, entity)
       local freighters = freighter_total(entity)
       planned.tags[FREIGHTERS_TAG] = freighters > 0 and freighters or nil
     end
+    planned.tags[collection.filter_tag] = collection.get_filters(entity)
     planned.tags[CIRCUIT_TAG] = circuit_tag(supplying)
     if next(planned.tags) == nil then
       planned.tags = nil
@@ -245,6 +247,9 @@ function blueprints.apply_tags(entity, tags)
   if type(tags[PRIORITY_TAG]) == "number" then
     logistics.set_priority(entity, tags[PRIORITY_TAG])
   end
+  if type(tags[collection.filter_tag]) == "table" then
+    collection.set_filters(entity, tags[collection.filter_tag])
+  end
   if tags[robot_access.tag] == true then
     robot_access.set(entity, true)
   end
@@ -330,6 +335,9 @@ local function copy_request(source, destination)
   end
   if supplying_depot(source) and supplying_depot(destination) then
     logistics.set_priority(destination, logistics.get_priority(source))
+    if source.name == "jatz-storage-depot" and destination.name == source.name then
+      collection.set_filters(destination, collection.get_filters(source))
+    end
     local access = robot_access.get(source)
     if access ~= nil then
       robot_access.set(destination, access)
