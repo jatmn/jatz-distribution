@@ -40,6 +40,8 @@ Each pathfinder answer builds the whole route in the mod's Lua state, a table pe
 
 Remembered answers go through `storage.road_answers`, never during the tick's depot checks, paced by search, not by answer: pacing by answer made every search of a large group time out. The owner's choice, November 6, 2026, to keep them.
 
+Liquid follow-up searches in the same batch of remembered answers share a fresh look at which tanks hold the requested fluid. Each search still checks current reservations and the supplier's circuit condition before considering it.
+
 ## Garbage
 
 Lua's garbage collection is most of what still stutters on large maps. Its work per tick grows with what the mod allocates per tick, and the last steps of a cycle take longer the more engine objects were made. Tuning the collector made the worst tick worse.

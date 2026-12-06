@@ -270,3 +270,32 @@ check(
     and regular_trips[2].provider == near.unit_number
 )
 check("the depot sends its fleet after its new group checks", #fast_trips == 4)
+
+-- Two storage fleets getting remembered answers together should share one liquid tank scan.
+logistics = harness.reset()
+local _
+_, requests = harness.state()
+near = harness.tank("jatz-liquid-provider-depot", 12.5, 1.5, "water", 3750)
+local unrelated = harness.tank("jatz-liquid-provider-depot", 50.5, 1.5, "steam", 1000)
+local stock = unrelated.get_fluid_count
+local water_reads = {}
+function unrelated.get_fluid_count(name)
+  if name == "water" then
+    water_reads[game.tick] = (water_reads[game.tick] or 0) + 1
+  end
+  return stock(name)
+end
+logistics.add(near)
+logistics.add(unrelated)
+for index = 1, 2 do
+  local depot = harness.tank("jatz-liquid-request-depot", index * 4 + 0.5, 20.5)
+  logistics.add(depot)
+  assert(logistics.set_freighter_storage(depot, true))
+  assert(logistics.set_full_loads(depot, true))
+  assert(logistics.set_request(depot, "water", 25000))
+  assert(logistics.put_freighters(depot, stack("jatz-quinityn-freighter", 4)) == 4)
+end
+storage.check_phases = { ["1 fluid water"] = 37 }
+local _, _, burst_out = second(0)
+check("both follow-ups share one scan for water", burst_out[38] == 4 and water_reads[38] == 1)
+check("the fleets reserve only the five loads their supplier holds", burst_out[59] == 5)

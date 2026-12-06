@@ -1283,11 +1283,12 @@ end
 -- and kind, holding some of it unpromised, switched on by their circuit condition, and with road at
 -- their loading zone: { ids, depots, positions }, a list each, in step (a table for each depot,
 -- of each look, was a hundred tables a tick for a large group, for the collector to free).
--- While a tick's depots are checked (`suppliers_cache` is set: checking them changes no provider's
--- stock or promises), depots asking for the same share one look at every depot.
+-- Depots asking for the same cargo share one look during the regular checks. While remembered
+-- answers are given, liquid follow-up searches share only the list of tanks holding that fluid
+-- (`stock_only`): each search checks their current promises and conditions in candidates.
 local suppliers_cache
 local SUPPLYING = { "provider", "buffer", "storage" }
-local function suppliers(surface_index, force_index, fluid, request)
+local function suppliers(surface_index, force_index, fluid, request, stock_only)
   -- (Normal quality alone, the usual request, needs nothing more: "", and one stock to read.)
   local plain = request.quality == nil and request.comparator == nil
   local stock_of, of = available, request.item
@@ -1333,8 +1334,8 @@ local function suppliers(surface_index, force_index, fluid, request)
         and provider.fluid == fluid
         and candidate.valid
         and candidate.force_index == force_index
-        and stock_of(provider, of) > 0
-        and enabled(provider, true)
+        and stock_of(provider, of, stock_only) > 0
+        and (stock_only or enabled(provider, true))
       then
         local position, on_road = loading_tile(candidate)
         if on_road then
@@ -1468,7 +1469,8 @@ local function candidates(depot, from, full, passed, carries, fits)
   local floor = not buffers and logistics.buffer_floor(depot)
   local request = depot.request
   local size = full and not depot.fluid and transfer.stack_size_of(request.item)
-  local supplying = suppliers(entity.surface_index, entity.force_index, depot.fluid, request)
+  local stock_only = depot.fluid and suppliers_cache ~= nil and not routes.checking_depots
+  local supplying = suppliers(entity.surface_index, entity.force_index, depot.fluid, request, stock_only)
   local ids, depots, places = supplying.ids, supplying.depots, supplying.positions
   local found_ids, positions, distances, ranks, count = {}, {}, {}, {}, 0
   for index = 1, #ids do
@@ -1478,6 +1480,7 @@ local function candidates(depot, from, full, passed, carries, fits)
     if
       id ~= passed
       and (role ~= "buffer" or (buffers or (floor and (provider.priority or PRIORITY_DEFAULT) < floor)) and id ~= own)
+      and (not stock_only or (provider.entity.valid and enabled(provider, true)))
     then
       if fits and ledger.allocate(provider, request, math.huge, nil, fits.size, fits) <= 0 then
         cramped = true
@@ -3728,7 +3731,17 @@ function tunnels.resume(waiter, busy)
 end
 
 logistics.on_script_path_request_finished = routes.on_script_path_request_finished
-logistics.answer_remembered = routes.answer_remembered
+function logistics.answer_remembered()
+  local answers = storage.road_answers
+  if not answers or #answers == 0 then
+    return
+  end
+  -- The regular checks may have filtered suppliers by stock they are about to promise. Liquid
+  -- follow-ups share a fresh look for this batch of answers and admit each load independently.
+  suppliers_cache = {}
+  routes.answer_remembered()
+  suppliers_cache = nil
+end
 
 -- Hand over every freighter a request depot holds, in its slot and out on trips: into `buffer`
 -- (what a player or robot receives for mining it), or, without one or past its room, onto the

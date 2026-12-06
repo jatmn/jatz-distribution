@@ -8,6 +8,8 @@ Factorio 2.1.26 headless and Lua 5.2.4 on Linux. With 75 freighters and enough d
 
 The Lua scheduling tests check that an ordinary depot can take the nearby load when its answer comes first and that the storage fleet immediately uses the farther supplier. A fleet that changes its requested fluid waits for the new group's check. The loading and unloading stops still last 60 ticks each.
 
+A headless dispatch burst with 12 water fleets and 500 steam suppliers on the same surface sent 253 freighters in 180 ticks on both revisions. Sharing the liquid supplier scan took median mean script time from 1.066 to 0.445 ms per tick across three paired runs. The Lua test checks that two simultaneous follow-ups share one scan and reserve only the five loads available.
+
 ## Standing depot blueprint overlays (December 6, 2026)
 
 PR #167, Factorio 2.1.25 headless on Linux and Lua 5.2.4. The original PR head kept the standing buffer's non-default priority and left Request from buffer depots enabled in the Lua fixture.
