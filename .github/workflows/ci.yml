@@ -30,7 +30,8 @@ jobs:
       repository: ${{ steps.paths.outputs.repository }}
       release_pending: ${{ steps.release.outputs.release_pending }}
     steps:
-      # Full history, but no blob over 256 KiB: the binary art is never downloaded.
+      # Full history with blobs of 256 KiB or more omitted from the initial fetch.
+      # Sparse checkout excludes binary art; routing reserves 8 KiB for tracked text.
       # Keep the exclusions equal to the binary patterns in .gitattributes;
       # tools/test_ci_changes.py checks that they match.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,19 +59,46 @@ jobs:
           if [ "$BASE" = 0000000000000000000000000000000000000000 ]; then
             BASE=4b825dc642cb6eb9a060e54bf8d69288fbee4904
           fi
-          # blob:limit=256k omits blobs of 256 KiB or more, and they can't be fetched later
-          # (no credentials), so every text file must stay strictly below 256 KiB.
+          # Check tracked blob sizes even when checkout leaves a path absent. Missing blobs
+          # cannot be validated locally, so reject them without fetching after checkout.
           python3 - <<'PY'
           import os
           import subprocess
 
-          listed = subprocess.check_output(['git', 'ls-files', '-z', '--', ':(exclude,attr:binary)'])
-          large = [path for path in (os.fsdecode(name) for name in listed.split(b'\0') if name)
-                   if os.path.lexists(path) and os.lstat(path).st_size >= 256 * 1024]
-          for path in large:
-              print(f'::error file={path}::{path} is text of 256 KiB or more. CI only downloads smaller blobs; '
-                    'mark large generated or binary files as binary in .gitattributes.')
-          raise SystemExit(1 if large else 0)
+          max_size = 256 * 1024 - 8 * 1024 - 1
+          listed = subprocess.check_output(['git', 'ls-files', '--stage', '-z', '--', ':(exclude,attr:binary)'])
+          entries = []
+          for entry in filter(None, listed.split(b'\0')):
+              metadata, path = entry.split(b'\t', 1)
+              mode, oid, _ = metadata.split()
+              if mode != b'160000':  # Gitlinks refer to commits, not blobs.
+                  entries.append((oid, os.fsdecode(path)))
+
+          # Omit missing objects before cat-file can fetch them, including on older Git.
+          local_objects = set(subprocess.check_output([
+              'git', 'rev-list', '--objects', '--indexed-objects', '--single-worktree',
+              '--no-object-names', '--missing=allow-any',
+          ]).splitlines())
+          sizes = dict(line.split() for line in subprocess.check_output(
+              ['git', 'cat-file', '--batch-check=%(objectname) %(objectsize)'],
+              input=b''.join(oid + b'\n' for oid, _ in entries if oid in local_objects),
+          ).splitlines())
+          failed = False
+          for oid, path in entries:
+              size = sizes.get(oid)
+              if size is None:
+                  reason = f'Cannot verify {path} against the {max_size}-byte CI limit because its Git blob is unavailable.'
+              else:
+                  size = int(size)
+                  if size <= max_size:
+                      continue
+                  reason = f'{path} is {size} bytes and exceeds the {max_size}-byte CI limit for tracked text.'
+              print(f'::error file={path}::{reason} '
+                    'Split a Lua fixture into another file the entry point loads '
+                    '(tests/lua/group-spread.lua). Mark only generated or binary files as binary '
+                    'in .gitattributes.')
+              failed = True
+          raise SystemExit(failed)
           PY
           # Binary files have no whitespace to check, and their contents aren't downloaded.
           git diff --check "$BASE" HEAD -- ':(exclude,attr:binary)'
