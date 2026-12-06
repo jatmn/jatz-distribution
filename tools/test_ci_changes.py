@@ -189,12 +189,9 @@ class RoutingTests(unittest.TestCase):
         result, _ = repo.run_step(result_step, RESULTS=statuses)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-    def test_text_size_guard_matches_the_clone_filter(self):
-        # Git's blob:limit omits blobs of *at least* the limit, so the guard must reject that size too.
+    def test_text_size_guard_leaves_headroom_below_the_fetch_filter(self):
         self.assertEqual(re.findall(r'filter: (blob:limit=\S+)', (WORKFLOWS / 'ci.yml').read_text()),
                          ['blob:limit=256k'])
-        self.assertIn('st_size >= limit - headroom', self.route_step)
-        self.assertIn('limit, headroom = 256 * 1024, 8 * 1024', self.route_step)
         for size, accepted in ((256 * 1024 - 8 * 1024 - 1, True), (256 * 1024 - 8 * 1024, False)):
             with self.subTest(size=size):
                 repo = Repo(self)
@@ -204,7 +201,7 @@ class RoutingTests(unittest.TestCase):
                 result, _ = repo.run_step(self.route_step, BASE=base)
                 self.assertEqual(result.returncode == 0, accepted, result.stdout + result.stderr)
                 if not accepted:
-                    self.assertIn('within 8192 bytes of 262144', result.stdout)
+                    self.assertIn('253952 bytes and exceeds the 253951-byte CI limit', result.stdout)
                     self.assertIn('Split a Lua fixture', result.stdout)
 
     def test_large_text_must_be_marked_binary(self):
@@ -214,11 +211,33 @@ class RoutingTests(unittest.TestCase):
         repo.commit('large text')
         result, _ = repo.run_step(self.route_step, BASE=base)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('within 8192 bytes of 262144', result.stdout)
+        self.assertIn('262145 bytes and exceeds the 253951-byte CI limit', result.stdout)
         repo.write('.gitattributes', 'assets/*/previews/*.html binary\n')
         repo.commit('mark it binary')
         result, _ = repo.run_step(self.route_step, BASE=base)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_tracked_text_is_checked_when_missing_from_the_worktree(self):
+        repo = Repo(self)
+        path = repo.write('oversized.txt', 'x' * (256 * 1024))
+        base = repo.commit('oversized text')
+        path.unlink()
+        with self.subTest(blob='available'):
+            result, _ = repo.run_step(self.route_step, BASE=base)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('262144 bytes and exceeds the 253951-byte CI limit', result.stdout)
+
+        # The initial filtered fetch omits the blob. Populate only the index so it stays absent.
+        repo.git('config', 'uploadpack.allowFilter', 'true')
+        repo.git('config', 'uploadpack.allowAnySHA1InWant', 'true')
+        repo.git('clone', '-q', '--no-checkout', '--filter=blob:limit=256k', repo.root.as_uri(), 'partial')
+        repo.root /= 'partial'
+        repo.git('reset', '-q', '--mixed', 'HEAD')
+        with self.subTest(blob='unavailable'):
+            result, _ = repo.run_step(self.route_step, BASE=base)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('Cannot verify oversized.txt against the 253951-byte CI limit', result.stdout)
+            self.assertIn('its Git blob is unavailable', result.stdout)
 
     def test_binary_files_are_not_whitespace_checked(self):
         repo = Repo(self)
