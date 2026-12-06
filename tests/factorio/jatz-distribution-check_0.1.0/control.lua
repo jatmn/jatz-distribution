@@ -2501,7 +2501,7 @@ local function setup_robot_access(result)
   })
   robots.closed_storage = depot(surface, "storage", -14.5, 7.5, 0, nil, { jatz_storage_filters = filters })
   robots.fallback = surface.create_entity({ name = "storage-chest", position = { -5.5, 7.5 }, force = "player" })
-  robots.trash = surface.create_entity({ name = "active-provider-chest", position = { -15.5, 2.5 }, force = "player" })
+  robots.trash = surface.create_entity({ name = "active-provider-chest", position = { -8.5, 3.5 }, force = "player" })
   robots.storage_filters = filters
   for _, filter in ipairs(filters) do
     assert(robots.trash.insert({ name = filter.name, quality = filter.quality, count = 6 }) == 6)
@@ -2634,6 +2634,7 @@ local function watch_storage_robot_access(result)
   if game.tick == 2500 then
     assert(result.storage_robot_filters, "robots did not deliver all four matching items")
     assert(result.storage_robot_unfiltered, "robots did not begin general storage after clearing the filters")
+    assert(result.storage_robot_recovered, "a staged item blocked compatible robot deliveries")
   end
   if not result.storage_robot_filters then
     if count(robots.fallback, "battery") ~= 6 then
@@ -2653,12 +2654,32 @@ local function watch_storage_robot_access(result)
     result.storage_robot_filters = true
     assert(remote.call("jatz-distribution", "set_storage_filters", robots.storage, {}))
     robots.fallback.destroy()
-    assert(robots.trash.insert({ name = "plastic-bar", count = 6 }) == 6)
+    assert(robots.trash.insert({ name = "plastic-bar", count = 1 }) == 1)
   end
-  if not result.storage_robot_unfiltered and count(robots.storage, "plastic-bar") == 6 then
+  local inventory = robots.storage.get_inventory(defines.inventory.chest)
+  if not result.storage_robot_unfiltered and count(robots.storage, "plastic-bar") == 1 then
+    result.storage_robot_unfiltered = true
+    local intake = robots.storage.surface.find_entities_filtered({ name = "jatz-storage-depot-intake" })[1]
+    -- A delivery that arrived just before an inserter or a player took the last empty slot.
+    assert(intake.insert({ name = "battery", count = 6 }) == 6)
+    inventory.clear()
+    inventory.set_bar(2)
+    assert(inventory.insert({ name = "plastic-bar", count = 6 }) == 6)
+    assert(robots.trash.insert({ name = "plastic-bar", count = 1 }) == 1)
+  end
+  if
+    result.storage_robot_unfiltered
+    and not result.storage_robot_partial
+    and count(robots.storage, "plastic-bar") == 7
+  then
+    assert(count(robots.storage, "battery") == 0, "unstackable cargo entered the depot before space opened")
+    result.storage_robot_partial = true
+    inventory.set_bar()
+  end
+  if result.storage_robot_partial and not result.storage_robot_recovered and count(robots.storage, "battery") == 6 then
+    result.storage_robot_recovered = true
     assert(remote.call("jatz-distribution", "set_robot_access", robots.storage, false))
     assert(robots.storage.surface.count_entities_filtered({ name = "jatz-storage-depot-intake" }) == 0)
-    result.storage_robot_unfiltered = true
   end
 end
 
@@ -3151,7 +3172,7 @@ local function deliveries_finished(surface, tick, result)
   -- A depot's status updates at its next dispatch, up to a second after the last unload.
   local done = upward
     and result.storage_delivery ~= nil
-    and result.storage_robot_unfiltered == true
+    and result.storage_robot_recovered == true
     and result.storage_stack_fit ~= nil
     and result.storage_promises ~= nil
     and result.storage_promises.delivered ~= nil

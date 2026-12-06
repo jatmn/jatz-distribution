@@ -54,7 +54,7 @@ end
 
 local function has_room(destination, filter)
   if filter == true then
-    return not destination.is_full()
+    return destination.count_empty_stacks(false, false) > 0
   end
   return destination.can_insert(filter)
 end
@@ -67,18 +67,24 @@ local function sync_storage(depot, enabled)
     return
   end
   local entity = depot.entity
+  local destination = entity.get_inventory(defines.inventory.chest)
   local wanted = {}
   if enabled and not entity.to_be_deconstructed() then
     if depot.storage_filters then
       for _, filter in pairs(depot.storage_filters) do
         wanted[quality.key(filter.name, filter.quality)] = filter
       end
-    else
+    elseif has_room(destination, true) then
       wanted[UNFILTERED] = true
+    elseif not destination.is_full() then
+      -- With only partial stacks, advertise their items individually. An incompatible stack
+      -- already in the general intake can wait for an empty slot without blocking these deliveries.
+      for _, item in ipairs(destination.get_contents()) do
+        wanted[quality.key(item.name, item.quality)] = { name = item.name, quality = item.quality }
+      end
     end
   end
   intakes = intakes or {}
-  local destination = entity.get_inventory(defines.inventory.chest)
   for key, intake in pairs(intakes) do
     if not intake.valid then
       intakes[key] = nil
