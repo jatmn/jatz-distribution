@@ -1,2 +1,2 @@
   Bugfixes:
-    - Placing a blueprint over a depot that is already built keeps the rest of its settings (request from buffer depots, full loads, freighter storage, priority, circuit control and robot access), not only the request and the freighters.
+    - Pasting a newly saved blueprint over a standing request or buffer depot applies its saved settings, including options that are off and the default buffer priority.

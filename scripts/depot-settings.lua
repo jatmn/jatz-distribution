@@ -28,6 +28,14 @@ local COUNT_MAX = 2147483647
 -- the settings', only when not "=" ("any" for any quality).
 local COMPARATOR_TAG = "jatz_quality_comparator"
 
+-- These fields belong to the settings entity, rather than to the ordinary overlay payload.
+local settings_fields = {
+  [SOURCE_TAG] = true,
+  [COMPARATOR_TAG] = true,
+  [logistics.request_tag] = true,
+  [logistics.freighters_tag] = true,
+}
+
 local function key(position)
   return (position.x or position[1]) .. "," .. (position.y or position[2])
 end
@@ -52,13 +60,12 @@ function depot_settings.plan(entities, requests)
   end
   for planned, depot in pairs(requests) do
     local conditions, tags = {}, { [SOURCE_TAG] = planned.name }
-    -- A standing depot has no build event when a blueprint is pasted over it, so every tag rides
-    -- on this entity. The request and the freighters are conditions (parametrised); skip those.
+    -- A standing depot has no build event when a blueprint is pasted over it, so its ordinary
+    -- tags ride on this entity alongside the source identity and parametrised settings.
     local source = planned.tags
     if source then
-      local skip = { [logistics.request_tag] = true, [logistics.freighters_tag] = true }
       for tag, value in pairs(source) do
-        if not skip[tag] then
+        if not settings_fields[tag] then
           tags[tag] = value
         end
       end
@@ -127,14 +134,8 @@ local function settings_of(entity, tags)
     request = false
   end
   local overlay = {}
-  local skip = {
-    [SOURCE_TAG] = true,
-    [COMPARATOR_TAG] = true,
-    [logistics.request_tag] = true,
-    [logistics.freighters_tag] = true,
-  }
   for tag, value in pairs(tags) do
-    if not skip[tag] then
+    if not settings_fields[tag] then
       overlay[tag] = value
     end
   end

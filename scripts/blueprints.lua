@@ -192,10 +192,12 @@ function ghost.set_freighters(entity, count)
   write_tag(entity, FREIGHTERS_TAG, math.min(logistics.freighter_capacity, math.max(0, math.floor(count))))
 end
 
--- A delivery depot's circuit settings as a blueprint tag, or nil if it has none.
-local function circuit_tag(depot)
+-- A standing request or buffer depot also needs the tag when there is no circuit configured.
+local function circuit_tag(depot, include_defaults)
   local condition = depot.circuit_condition
-  if not depot.circuit_enabled and not (condition and condition.first_signal) and not depot.circuit_mode then
+  if
+    not (include_defaults or depot.circuit_enabled or (condition and condition.first_signal) or depot.circuit_mode)
+  then
     return nil
   end
   -- Always with a condition, so a ticked checkbox without one yet is kept too.
@@ -207,8 +209,9 @@ local function circuit_tag(depot)
 end
 
 -- Put an entity's settings on its blueprint entry (`planned`), as tags: a delivery depot's, or a
--- road network monitor's. Returns whether it has any to keep.
-local function plan_settings(planned, entity)
+-- road network monitor's. Include defaults for depots that can paste over a standing depot.
+-- Returns whether it has any to keep.
+local function plan_settings(planned, entity, include_defaults)
   local depot = entity and entity.valid and request_depot(entity)
   local supplying = entity and entity.valid and supplying_depot(entity)
   local changed = false
@@ -245,8 +248,14 @@ local function plan_settings(planned, entity)
     -- The depot's settings as they are now, replacing any from setting this blueprint up
     -- before; other tags and other items' insert plans are kept.
     planned.tags = planned.tags or {}
-    planned.tags[PRIORITY_TAG] = supplying and supplying.priority ~= PRIORITY_DEFAULT and supplying.priority or nil
-    planned.tags[robot_access.tag] = robot_access.get(entity) or nil
+    -- Save defaults too. Missing tags in a blueprint leave a standing depot's settings alone.
+    local priority = supplying and (supplying.priority or PRIORITY_DEFAULT)
+    planned.tags[PRIORITY_TAG] = (include_defaults or priority ~= PRIORITY_DEFAULT) and priority or nil
+    local access = robot_access.get(entity)
+    if access == false and not include_defaults then
+      access = nil
+    end
+    planned.tags[robot_access.tag] = access
     -- With its quality and comparator when not normal "=" (scripts/quality.lua), so a normal
     -- request's tag is as it always was. The amount set (a liquid depot's request is that as far as
     -- it can hold, which can change).
@@ -261,6 +270,9 @@ local function plan_settings(planned, entity)
       or nil
     -- Its own tag, so it's kept even with no item requested.
     planned.tags[FROM_BUFFERS_TAG] = depot.from_buffers or nil
+    if include_defaults and depot.role == "request" then
+      planned.tags[FROM_BUFFERS_TAG] = depot.from_buffers == true
+    end
     -- Kept off too: the depot built from it starts as the startup setting says where it is built
     -- (logistics.add), which needn't be what it was here.
     planned.tags[FULL_LOADS_TAG] = depot.full_loads == true
@@ -277,7 +289,7 @@ local function plan_settings(planned, entity)
     end
     local freighters = freighter_total(entity)
     planned.tags[FREIGHTERS_TAG] = freighters > 0 and freighters or nil
-    planned.tags[CIRCUIT_TAG] = circuit_tag(depot)
+    planned.tags[CIRCUIT_TAG] = circuit_tag(depot, include_defaults)
     if next(planned.tags) == nil then
       planned.tags = nil
     end
@@ -318,7 +330,7 @@ function blueprints.setup_blueprint(blueprint, mapping)
   local requests = {}
   for _, planned in pairs(entities) do
     local entity = mapping[planned.entity_number]
-    if plan_settings(planned, entity) then
+    if plan_settings(planned, entity, true) then
       changed = changed + 1
       local depot = request_depot(entity)
       if depot then

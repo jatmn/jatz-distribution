@@ -2,6 +2,14 @@
 
 The latest test result for each area of the mod. When you test an area again, replace its entry rather than adding another; superseded rounds stay in git history. Screenshots and reports from before November 3, 2026 are kept in the private `jatz-distribution-archive` repository.
 
+## Standing depot blueprint overlays (December 6, 2026)
+
+PR #167, Factorio 2.1.25 headless on Linux and Lua 5.2.4. The original PR head kept the standing buffer's non-default priority and left Request from buffer depots enabled in the Lua fixture.
+
+- The packaged base game and Space Age checks passed. Pasting over a buffer restored default priority, turned off robot access, and reset the circuit condition. A liquid request depot applied its blueprint's freighter storage and buffer preference.
+- The Lua control-event suite checks the saved settings payload, preserves a legacy overlay's missing preference, and verifies that an identity tag on the source blueprint entry cannot redirect the settings entity. The test also detects a broken tag copy and a tag read without applying the setting.
+- Mod setup, UPS emulator tests, release and portal tests, package verification, and static checks passed.
+
 ## Asphalt Roads Patched compatibility (December 5, 2026)
 
 Factorio 2.1.25 headless on Linux. The check mod reproduced the off-road collision on `c442d7e`. The packaged change passed the base game and Space Age suites with Asphalt Roads Patched absent, with its 1.6.0 source build, and with that build's marking groups disabled through startup settings.
