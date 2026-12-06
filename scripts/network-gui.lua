@@ -857,7 +857,10 @@ function network_gui.on_gui_click(event)
           local excluded = state.excluded
           excluded[depot] = not excluded[depot] or nil
           event.element.toggled = not excluded[depot]
-          state.page = 1
+          local viewing_fluids = frame.inner[TABS].selected_tab_index == 2
+          if viewing_fluids == (logistics.liquid[depot] == true) then
+            state.page = 1
+          end
           update_columns(frame.inner, excluded)
         else
           state.page = math.max(1, state.page + (name == NEXT and 1 or -1))

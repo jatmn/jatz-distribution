@@ -53,7 +53,7 @@ Issue #138 on `queue/depot-138`, based on `fa6e8ec`. Factorio 2.1.25 (build 8802
 Branch `fix/network-depot-filters` based on `45dd7c8`. Factorio 2.1.26 headless on Linux and Lua 5.2.4.
 
 - The network scenario reproduced Storage stock appearing under Providers on the base branch. The packaged changes passed in the base game and Space Age. The scenario checks separate Storage stock and depot counts, initial selections, provider-only and storage-only rows, request and buffer shortages, an empty selection, and liquid filters that leave the Items tab alone.
-- The Lua control-event harness verifies filtering without rescanning, independent Mining Drones selection, and rebuilding a saved window with a snapshot from before the Storage split. Repository-wide static checks passed.
+- The Lua control-event harness verifies filtering without rescanning, independent Mining Drones selection, preserving the current page when toggling a depot type on the other tab, and rebuilding a saved window with a snapshot from before the Storage split. Repository-wide static checks passed.
 - The graphical client check is pending for the button states, column alignment and seven-row fit.
 
 ## Z-key freighter drops: passed (November 16, 2026)
