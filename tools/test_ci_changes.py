@@ -193,8 +193,9 @@ class RoutingTests(unittest.TestCase):
         # Git's blob:limit omits blobs of *at least* the limit, so the guard must reject that size too.
         self.assertEqual(re.findall(r'filter: (blob:limit=\S+)', (WORKFLOWS / 'ci.yml').read_text()),
                          ['blob:limit=256k'])
-        self.assertIn('st_size >= 256 * 1024', self.route_step)
-        for size, accepted in ((256 * 1024 - 1, True), (256 * 1024, False)):
+        self.assertIn('st_size >= limit - headroom', self.route_step)
+        self.assertIn('limit, headroom = 256 * 1024, 8 * 1024', self.route_step)
+        for size, accepted in ((256 * 1024 - 8 * 1024 - 1, True), (256 * 1024 - 8 * 1024, False)):
             with self.subTest(size=size):
                 repo = Repo(self)
                 base = repo.commit('base')
@@ -203,7 +204,8 @@ class RoutingTests(unittest.TestCase):
                 result, _ = repo.run_step(self.route_step, BASE=base)
                 self.assertEqual(result.returncode == 0, accepted, result.stdout + result.stderr)
                 if not accepted:
-                    self.assertIn('viewer.html is text of 256 KiB or more', result.stdout)
+                    self.assertIn('within 8192 bytes of 262144', result.stdout)
+                    self.assertIn('Split a Lua fixture', result.stdout)
 
     def test_large_text_must_be_marked_binary(self):
         repo = Repo(self)
@@ -212,7 +214,7 @@ class RoutingTests(unittest.TestCase):
         repo.commit('large text')
         result, _ = repo.run_step(self.route_step, BASE=base)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('viewer.html is text of 256 KiB or more', result.stdout)
+        self.assertIn('within 8192 bytes of 262144', result.stdout)
         repo.write('.gitattributes', 'assets/*/previews/*.html binary\n')
         repo.commit('mark it binary')
         result, _ = repo.run_step(self.route_step, BASE=base)
