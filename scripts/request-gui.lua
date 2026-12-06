@@ -657,13 +657,18 @@ local function apply_condition(entity, element, text)
     return
   end
   local typing = element.name == CIRCUIT_CONSTANT
+  local constant = tonumber(typing and text or row[CIRCUIT_CONSTANT].text)
+  local ghost = entity.type == "entity-ghost"
+  if ghost and typing and constant == nil then
+    return
+  end
   local condition = {
     first_signal = row[CIRCUIT_FIRST].elem_value,
     comparator = COMPARATORS[row[CIRCUIT_COMPARATOR].selected_index],
     second_signal = row[CIRCUIT_SECOND].elem_value,
-    constant = tonumber(typing and text or row[CIRCUIT_CONSTANT].text) or 0,
+    constant = constant or 0,
   }
-  if entity.type == "entity-ghost" then
+  if ghost then
     local field = CIRCUIT_FIELDS[element.name]
     circuit.condition[field] = condition[field]
     condition = circuit.condition
@@ -1114,17 +1119,24 @@ local function on_gui_elem_changed(event)
     grade, comparator = chosen_quality(section)
   end
   local field = event.element.parent[COUNT]
-  local amount = tonumber(field.text) or 0
+  local ghost = entity.type == "entity-ghost"
   local liquid = LIQUID[depot_name(entity)]
-  -- A liquid depot's field shows its request as far as the depot can hold now (show_request_count):
-  -- the amount set, kept above that (logistics.fit_request), stays the amount for another fluid.
-  if liquid and current and current.asked and amount == current.count then
-    amount = current.asked
+  local amount
+  if ghost then
+    -- Another panel may have changed the amount since this one opened.
+    amount = current and current.count or 0
+  else
+    amount = tonumber(field.text) or 0
+    -- A liquid depot's field shows its request as far as the depot can hold now (show_request_count):
+    -- the amount set, kept above that (logistics.fit_request), stays the amount for another fluid.
+    if liquid and current and current.asked and amount == current.count then
+      amount = current.asked
+    end
   end
   -- A newly chosen item starts at the default request (startup settings, settings.lua: stacks of
   -- an item, an amount of a fluid; one stack and 1,000 unless changed), so the request does
   -- something straight away.
-  if item and amount == 0 then
+  if item and amount == 0 and (not ghost or not current) then
     amount = liquid and settings.startup["jatz-default-fluid-request"].value
       or settings.startup["jatz-default-item-request"].value * prototypes.item[item].stack_size
     field.text = tostring(amount)

@@ -101,9 +101,15 @@ local function normalize_request(entity, item, count, grade, comparator)
   then
     return nil
   end
+  count = math.max(0, math.floor(count))
+  if not liquid then
+    count = math.min(count, logistics.item_request_limit(entity, item))
+  elseif count == math.huge then
+    count = logistics.request_fill
+  end
   return {
     item = item,
-    count = count == math.huge and logistics.request_fill or math.max(0, math.floor(count)),
+    count = count,
     quality = normalized_grade,
     comparator = normalized_comparator,
   }
