@@ -108,6 +108,7 @@ local FREIGHTER = "jatz-quinityn-freighter"
 -- A request depot holds up to this many freighters (in its slot and out on trips together). The
 -- freighter item stacks to 10, so the slot is that many stacks, shown as one slot in the panel.
 local FREIGHTER_CAPACITY = 100
+logistics.freighter_capacity = FREIGHTER_CAPACITY
 -- Liquid depots work like the item depots of the same role, for fluids: a liquid request depot
 -- keeps a fluid in stock, fetched from liquid provider depots and liquid buffer depots (buffers
 -- first if set to, last otherwise); a liquid buffer depot fetches from liquid providers, and with
@@ -1027,19 +1028,27 @@ function logistics.queue_place()
   return storage.promise_order
 end
 
--- The most a request depot can request of `item`: what it holds, for a liquid depot its limit
--- (fluid_limit: its tank's size, or using its freighters as storage, more), and for an item depot
--- as many of the item as fill every slot of its chest (slots are a startup setting per kind of
--- depot, 48 by default: 4,800 of an item that stacks to 100, 480 of one that stacks to 10; more for
--- a better depot, whose chest the game makes bigger).
+-- Each chest slot holds one stack. A ghost uses the inventory its prototype and quality will build.
+function logistics.item_request_limit(entity, item)
+  local slots
+  if entity.type == "entity-ghost" then
+    slots = entity.ghost_prototype.get_inventory_size(defines.inventory.chest, entity.quality)
+  else
+    slots = #inventory(entity)
+  end
+  return slots * transfer.stack_size_of(item)
+end
+
+-- The most a request depot can request of `item`: its tank or freighter storage for liquids,
+-- and its chest's capacity for items. The chest size depends on the depot type, startup
+-- settings, and the depot's quality.
 local function request_limit(depot, item)
   if depot.fluid then
     -- The tank's size (whole units: a better tank holds a hair over a round number), not a
     -- constant: liquid buffer sizes are a startup setting.
     return (logistics.fluid_limit(depot))
   end
-  -- The chest's slots, not a constant, each a stack of this item.
-  return #inventory(depot.entity) * transfer.stack_size_of(item)
+  return logistics.item_request_limit(depot.entity, item)
 end
 
 -- Set a request depot's request, or clear it with a nil item. Returns false, changing nothing,
