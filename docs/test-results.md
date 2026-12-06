@@ -72,7 +72,7 @@ Issue #146 on `fix/storage-depot-yellow`, based on `f2d1b50`. Factorio 2.1.25 (b
 
 Storage filters on `feat/storage-depot-logistic-filters`, based on `c442d7e`. Factorio 2.1.26 (build 88119) headless on Linux x86-64 and Lua 5.2.4.
 
-- The packaged base game and Space Age checks passed. Storage freighters left nonmatching trash and actively requested stock at the source. The Lua logistics fixture changed a filter after dispatch and verified that the freighter left the excluded cargo at pickup.
+- The packaged base game and Space Age checks passed. Storage freighters left nonmatching trash and actively requested stock at the source. The Lua quality fixture changed a filter's quality after dispatch and verified that the freighter left the excluded cargo at pickup.
 - Real logistic robots delivered all four filtered items to the opted-in depot, including a matching quality with Space Age. They placed items outside the filter in ordinary storage, accepted an additional item after the filters were cleared, and left the depot with robot access off alone. The same fixture failed on `c442d7e`.
 - The headless depot panel created four Factorio item-and-quality pickers. The scenario supplied the GUI change payload directly to the registered handler, checked blueprint tags and settings paste, and verified that mining returned staged stock. Graphical-client layout has yet to be checked.
 - Standard engine UPS comparison against `origin/main` measured 1.305 to 1.319 ms per update (+1.1%), with the same freight throughput. This preset uses provider and request depots.

@@ -192,32 +192,6 @@ do -- A storage fleet collects live trash, reserves space, and offers it to requ
   )
 end
 
-do -- Changing a filter while the truck is driving prevents the old pickup.
-  local logistics = reset()
-  local collector = entity("jatz-storage-depot", 0.5, 0.5)
-  local source = entity("jatz-request-depot", 10.5, 0.5)
-  local chest, offered = script_inventory(1), script_inventory(1)
-  assert(offered.insert(stack("b", 10)) == 10)
-  source.get_inventory = function()
-    return offered
-  end
-  collector.get_inventory = function()
-    return chest
-  end
-  logistics.add(collector)
-  logistics.add(source)
-  local collection = require("scripts.storage-depot")
-  assert(collection.set_filters(collector, { [4] = { name = "b" } }))
-  assert(logistics.set_trash_unrequested(source, true))
-  assert(logistics.put_freighters(collector, stack(logistics.freighter, 1)) == 1)
-  logistics.on_tick()
-  answer(logistics, #requests, "route")
-  local trip = assert(trip_of(collector))
-  assert(collection.set_filters(collector, { [4] = { name = "a" } }))
-  arrive(logistics, trip)
-  check("storage rejects a newly excluded offer at pickup", offered.get_item_count("b") == 10)
-end
-
 do -- Full storage does not allocate temporary inventories for trash offers.
   local logistics = reset()
   local collector = entity("jatz-storage-depot", 0.5, 0.5)

@@ -976,4 +976,24 @@ do -- A provider replaced by itself at another quality while a freighter is on i
   check("and its promise goes", nothing_promised(better))
 end
 
+do -- Changing a storage filter's quality while the truck is driving prevents the old pickup.
+  local logistics = reset()
+  local collector = entity("jatz-storage-depot", 0.5, 0.5)
+  local source = entity("jatz-request-depot", 10.5, 0.5)
+  local offered = graded_stock(source, { { "normal", 10 } })
+  stocked_chest(collector)
+  logistics.add(collector)
+  logistics.add(source)
+  local collection = require("scripts.storage-depot")
+  assert(collection.set_filters(collector, { [4] = { name = "a" } }))
+  assert(logistics.set_trash_unrequested(source, true))
+  assert(logistics.put_freighters(collector, stack(logistics.freighter, 1)) == 1)
+  logistics.on_tick()
+  answer(logistics, #requests, "route")
+  local trip = assert(trips_from(collector)[1])
+  assert(collection.set_filters(collector, { [4] = { name = "a", quality = "rare" } }))
+  arrive(logistics, trip)
+  check("storage rejects a newly excluded quality at pickup", offered.get_item_count("a") == 10)
+end
+
 print("all quality checks passed")
