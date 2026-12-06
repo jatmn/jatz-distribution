@@ -1,2 +1,0 @@
-  Bugfixes:
-    - Liquid request and buffer depots using freighter storage keep dispatching while freighters and eligible loads are available, with the usual loading and unloading stops.

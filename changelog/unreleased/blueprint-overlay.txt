@@ -1,2 +1,0 @@
-  Bugfixes:
-    - Pasting a newly saved blueprint over a standing request or buffer depot applies its saved settings, including options that are off and the default buffer priority.
