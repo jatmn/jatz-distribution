@@ -54,6 +54,10 @@ script.on_event(defines.events.on_tick, function(event)
       buffer.insert({ name = "iron-plate", quality = "rare", count = 5 })
     end
     assert(logistics.set_request(buffer, "iron-plate", 30, nil, "any"))
+    provider.insert({ name = "copper-plate", count = 20 })
+    local warehouse = depot("jatz-storage-depot")
+    warehouse.insert({ name = "iron-plate", count = 25 })
+    warehouse.insert({ name = "stone", count = 12 })
     local liquid = depot("jatz-liquid-provider-depot")
     liquid.insert_fluid({ name = "water", amount = 1000 })
     local tank, fluid_request = depot("jatz-liquid-request-depot")
@@ -78,7 +82,8 @@ script.on_event(defines.events.on_tick, function(event)
   network.refresh(event.tick)
   if event.tick == 5 then
     local iron = storage.network_data[player.force.index].all.items["item/iron-plate"]
-    assert(iron.provider.held == (script.active_mods.quality and 120 or 100))
+    assert(iron.provider.held == (script.active_mods.quality and 120 or 100), "Storage stock must have its own column")
+    assert(iron.storage.held == 25 and iron.storage.depots == 1)
     assert(iron.provider.depots == 1 and iron.provider.offers == 1)
     assert(iron.provider.offered == (script.active_mods.quality and 90 or 70))
     assert(
@@ -99,29 +104,28 @@ script.on_event(defines.events.on_tick, function(event)
       "jatz-provider-depot",
       "jatz-request-depot",
       "jatz-buffer-depot",
+      "jatz-storage-depot",
       "jatz-liquid-provider-depot",
       "jatz-liquid-request-depot",
       "jatz-liquid-buffer-depot",
     }) do
-      assert(
-        depots[name].type == "frame"
-          and depots[name].icon.type == "sprite"
-          and depots[name].icon.sprite == "entity/" .. name
-          and depots[name].count.caption == "1"
-      )
-      assert(depots[name].tooltip[2][1] == prototypes.entity[name].localised_name[1])
+      local button = depots["jatz_network_depot_" .. name]
+      assert(button.type == "button" and button.toggled and button.caption == "[entity=" .. name .. "] 1")
+      assert(button.style.minimal_width < 108)
+      assert(button.tooltip[2][1] == prototypes.entity[name].localised_name[1])
     end
-    assert(depots["jatz-fuel-depot"].count.caption == "0")
-    assert(depots["jatz-storage-depot"].count.caption == "0")
+    local fuel = depots["jatz_network_depot_jatz-fuel-depot"]
+    assert(fuel.type == "label" and fuel.caption == "[entity=jatz-fuel-depot] 0")
     assert(inner().overview.freighters.on_road.marker.children[1].resize_to_sprite == false)
     local resource = row("item")
     assert(resource.resource_cell.resource_icon.sprite == "item/iron-plate")
     assert(resource.provider_count.caption == "1" and resource.request_count.caption == "1")
+    assert(resource.storage_stock.caption == "25" and resource.storage_count.caption == "1")
     -- One line per resource: icon + name, then aligned numbers in the header's fixed columns.
     local content = inner().jatz_network_tabs.item_content
     local headers, columns = content.header_frame.headers, content.header_frame.columns
-    assert(headers.type == "table" and columns.type == "table" and resource.type == "table")
-    assert(#resource.children == 8 and columns.column_count == 8 and headers.column_count == 5)
+    assert(headers.type == "flow" and columns.type == "flow" and resource.type == "flow")
+    assert(#resource.children == 10 and #columns.children == 10 and #headers.children == 6)
     for _, grid in ipairs({ headers, columns }) do
       assert(grid.style.minimal_width == resource.style.minimal_width)
       assert(grid.style.left_padding == resource.style.left_padding)
@@ -133,17 +137,15 @@ script.on_event(defines.events.on_tick, function(event)
     )
     assert(headers.children[1].style.minimal_width == resource.resource_cell.style.minimal_width)
     assert(columns.children[1].style.minimal_width == resource.resource_cell.style.minimal_width)
-    for column = 2, 7 do
+    for column = 2, 9 do
       local cell, heading = resource.children[column], columns.children[column]
       assert(cell.type == "label" and heading.name == cell.name)
       assert(heading.style.minimal_width == cell.style.minimal_width)
       assert(heading.style.horizontal_align == "right" and cell.style.horizontal_align == "right")
-      assert(resource.style.column_alignments[column] == "middle-right")
     end
-    assert(resource.children[8].style.horizontal_align == "right")
-    assert(resource.style.column_alignments[8] == "middle-right")
+    assert(resource.needed.style.horizontal_align == "right")
     local spacing = resource.style.horizontal_spacing
-    for _, role in ipairs({ "provider", "request", "buffer" }) do
+    for _, role in ipairs({ "provider", "request", "buffer", "storage" }) do
       assert(
         headers[role].style.minimal_width
           == resource[role .. "_stock"].style.minimal_width + spacing + resource[role .. "_count"].style.minimal_width
@@ -153,8 +155,47 @@ script.on_event(defines.events.on_tick, function(event)
     assert(headers.needed.style.minimal_width == resource.needed.style.minimal_width)
     assert(columns.provider_count.caption[1] == "jatz-network.depots")
     assert(columns.request_count.caption[1] == "jatz-network.requests")
+    assert(columns.storage_count.caption[1] == "jatz-network.depots")
     assert(resource.parent.separator.type == "line" and resource.parent.separator.direction == "horizontal")
     assert(resource.parent.separator.style.minimal_width == resource.style.minimal_width)
+    local function click(name)
+      local buttons = inner().overview.depot_summary.depots
+      local button = buttons["jatz_network_depot_jatz-" .. name .. "-depot"]
+      assert(network.on_gui_click({ player_index = 1, element = button }))
+      return button
+    end
+    local function sprite(index)
+      local group = content.resource_rows["row_" .. index]
+      return group.visible and group.cells.resource_cell.resource_icon.sprite
+    end
+    local snapshot = storage.network_data[player.force.index]
+    assert(not click("request").toggled)
+    click("buffer")
+    click("storage")
+    assert(sprite(1) == "item/copper-plate" and sprite(2) == "item/iron-plate" and not sprite(3))
+    assert(not headers.storage.visible and not columns.storage_stock.visible and not resource.storage_stock.visible)
+    assert(not resource.needed.visible and not headers.needed.visible)
+    assert(inner().jatz_network_tabs.item_tab.badge_text == "2")
+
+    click("provider")
+    assert(content.no_items.visible and not sprite(1))
+    click("storage")
+    assert(sprite(1) == "item/iron-plate" and sprite(2) == "item/stone" and not sprite(3))
+    assert(headers.storage.visible and not headers.provider.visible and resource.storage_stock.caption == "25")
+
+    click("storage")
+    click("request")
+    click("buffer")
+    assert(sprite(1) == "item/iron-plate" and not sprite(2))
+    assert(headers.request.visible and headers.buffer.visible and not headers.provider.visible)
+    assert(resource.needed.caption == (script.active_mods.quality and "45" or "50"))
+    click("request")
+    assert(resource.needed.caption == (script.active_mods.quality and "10" or "15"))
+    assert(resource.needed.tooltip[2] == "" and resource.needed.tooltip[3][1] == "jatz-network.needed-buffers")
+    click("request")
+    click("storage")
+    assert(storage.network_data[player.force.index].tick == snapshot.tick and storage.network_scan == nil)
+
     local old_frame = player.gui.screen.jatz_network_frame
     assert(old_frame.tags.layout ~= nil)
     old_frame.tags = {}
@@ -162,6 +203,8 @@ script.on_event(defines.events.on_tick, function(event)
     assert(player.gui.screen.jatz_network_frame ~= old_frame)
     assert(inner().overview.freighters.fleet.total.caption == "3")
     assert(row("item").resource_cell.resource_icon.sprite == "item/iron-plate")
+    assert(not inner().jatz_network_tabs.item_content.header_frame.headers.provider.visible)
+    click("provider")
     if script.active_mods.quality then
       assert(iron.provider.grades.rare == 20)
     end
@@ -173,7 +216,11 @@ script.on_event(defines.events.on_tick, function(event)
     assert(row("fluid").needed.caption == "450")
     assert(row("fluid").resource_cell.resource_icon.sprite == "fluid/water")
     local fluid_headers = inner().jatz_network_tabs.fluid_content.header_frame.headers
-    assert(fluid_headers.request.children[1].sprite == "entity/jatz-liquid-request-depot")
+    assert(fluid_headers.request.children[1].sprite == "entity/jatz-liquid-request-depot" and not fluid_headers.storage)
+    click("liquid-request")
+    assert(not fluid_headers.request.visible and row("fluid").needed.caption == "100")
+    assert(inner().jatz_network_tabs.item_content.header_frame.headers.request.visible)
+    click("liquid-request")
     network.on_configuration_changed()
     assert(not row("item").parent.visible and storage.network_data == nil)
   elseif event.tick == 10 then

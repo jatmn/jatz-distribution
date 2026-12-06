@@ -3,21 +3,27 @@
 -- only one bounded page is rendered per tick. No snapshots survive the last connected viewer.
 local logistics = require("scripts.logistics")
 local ledger = require("scripts.promises")
+local mining_depot = require("scripts.loading-zone").mining_depot
 local quality = require("scripts.quality")
 local network_gui = {}
 local SHORTCUT, FRAME = "jatz-network", "jatz_network_frame"
 local CLOSE, PIN, SURFACE = "jatz_network_close", "jatz_network_pin", "jatz_network_surface"
 local TABS, FILTER = "jatz_network_tabs", "jatz_network_filter"
 local PREVIOUS, NEXT = "jatz_network_previous", "jatz_network_next"
+local DEPOT_PREFIX = "jatz_network_depot_"
 -- Seven single-line rows fit the window without scrolling at the default UI scale.
 local INTERVAL, PER_TICK, PAGE_SIZE = 300, 8, 7
-local ROLES = { "provider", "request", "buffer" }
-local CONTENT_WIDTH, ROW_WIDTH, CHIP_ICON_SIZE, ROLE_WIDTH, NEED_WIDTH = 760, 744, 20, 132, 92
+local ROLES = {
+  item = { "provider", "request", "buffer", "storage" },
+  fluid = { "provider", "request", "buffer" },
+}
+local CONTENT_WIDTH, ROW_WIDTH, CHIP_ICON_SIZE, NEED_WIDTH = 868, 852, 20, 92
 -- Each role spans a stock column and a depot-count column; every number has its own fixed,
 -- right-aligned column so values line up from row to row whatever their width.
-local RESOURCE_COL_WIDTH, RESOURCE_SIZE, HEADER_DEPOT_SIZE, STOCK_WIDTH, COUNT_WIDTH, GAP = 176, 24, 18, 76, 48, 8
+local RESOURCE_COL_WIDTH, RESOURCE_SIZE, HEADER_DEPOT_SIZE, STOCK_WIDTH, COUNT_WIDTH, GAP = 176, 24, 18, 68, 56, 8
+local ROLE_WIDTH = STOCK_WIDTH + COUNT_WIDTH + GAP
 -- Bumped whenever the window's element tree changes, so a window saved by an older build rebuilds.
-local LAYOUT = 10
+local LAYOUT = 11
 network_gui.shortcut = SHORTCUT
 -- Compact summary chip order: item depots (with storage), fuel, liquid depots, then optional mods.
 local KINDS = {
@@ -54,11 +60,54 @@ local function role_counts()
   return { held = 0, depots = 0, offered = 0, offers = 0, requested = 0, target = 0, missing = 0, grades = {} }
 end
 
+local EMPTY_COUNTS = role_counts()
+local COUNT_FIELDS = { "held", "depots", "offered", "offers", "requested", "target", "missing" }
+
+local function merge_counts(target, source)
+  for _, field in ipairs(COUNT_FIELDS) do
+    target[field] = target[field] + source[field]
+  end
+  for grade, amount in pairs(source.grades) do
+    target.grades[grade] = (target.grades[grade] or 0) + amount
+  end
+end
+
+local function depot_bucket(name)
+  return name == mining_depot and "mining" or logistics.depots[name]
+end
+
+local function selected_depots(excluded)
+  local selected = { item = {}, fluid = {} }
+  for _, name in ipairs(KINDS) do
+    local bucket = depot_bucket(name)
+    if bucket ~= "fuel" and not excluded[name] then
+      selected[logistics.liquid[name] and "fluid" or "item"][bucket] = true
+    end
+  end
+  return selected
+end
+
+local function show_role(selected, role)
+  return selected[role] == true or (role == "provider" and selected.mining == true)
+end
+
+local function shown_role(item, selected, role)
+  local regular = selected[role] and item[role]
+  local mining = role == "provider" and selected.mining and item.mining
+  if regular and mining then
+    local combined = role_counts()
+    merge_counts(combined, regular)
+    merge_counts(combined, mining)
+    return combined
+  end
+  return regular or mining or EMPTY_COUNTS
+end
+
 -- Read each depot once. Stored fluid in parked freighters is held, but cannot be offered to
 -- another depot. Configured requests count even when paused; missing counts active demand only.
 local function count_depot(counts, depot)
   local entity = depot.entity
-  local role = depot.role == "storage" and "provider" or depot.role
+  local role = depot.role
   local surface = counts.surfaces[entity.surface_index]
   if not surface then
     surface = new_counts()
@@ -75,7 +124,7 @@ local function count_depot(counts, depot)
     end
     return resources[name]
   end
-  if role == "provider" or role == "request" or role == "buffer" then
+  if role ~= "fuel" then
     local on = not entity.to_be_deconstructed() and logistics.enabled(depot)
     local offers = role ~= "request" and on and logistics.enabled(depot, true)
     if depot.fluid then
@@ -102,36 +151,32 @@ local function count_depot(counts, depot)
       end
     end
     local request = depot.request
-    if role ~= "provider" and request and request.count > 0 then
+    if (role == "request" or role == "buffer") and request and request.count > 0 then
       local r = resource(request.item)
       r.requested, r.target = 1, request.count
       r.missing = on and logistics.missing(depot) or 0
     end
   end
+  local bucket = depot_bucket(entity.name)
+  local kind = depot.fluid and "fluid" or "item"
+  for _, r in pairs(resources) do
+    r.depots = r.held > 0 and 1 or 0
+    r.offers = r.offered >= 1 and 1 or 0
+  end
   for _, total in ipairs({ counts.all, surface }) do
     total.depots[entity.name] = (total.depots[entity.name] or 0) + 1
     total.freighters, total.active = total.freighters + home + out, total.active + out
     for name, r in pairs(resources) do
-      local kind = depot.fluid and "fluid" or "item"
       local key = kind .. "/" .. name
       local item = total.items[key]
       if not item then
         item = { type = kind, name = name, provider = role_counts(), request = role_counts(), buffer = role_counts() }
         total.items[key] = item
       end
-      local target = item[role]
-      for _, field in ipairs({ "held", "offered", "requested", "target", "missing" }) do
-        target[field] = target[field] + r[field]
+      if not item[bucket] then
+        item[bucket] = role_counts()
       end
-      if r.held > 0 then
-        target.depots = target.depots + 1
-      end
-      if r.offered >= 1 then
-        target.offers = target.offers + 1
-      end
-      for grade, amount in pairs(r.grades) do
-        target.grades[grade] = (target.grades[grade] or 0) + amount
-      end
+      merge_counts(item[bucket], r)
     end
   end
 end
@@ -226,6 +271,31 @@ local function sync_picker(inner)
   controls.jatz_network_fluid.visible = kind == "fluid"
 end
 
+local function update_columns(inner, excluded)
+  local selected = selected_depots(excluded)
+  for kind, roles in pairs(ROLES) do
+    local content = inner[TABS][kind .. "_content"]
+    local headers, columns = content.header_frame.headers, content.header_frame.columns
+    for _, role in ipairs(roles) do
+      local visible = show_role(selected[kind], role)
+      headers[role].visible = visible
+      columns[role .. "_stock"].visible, columns[role .. "_count"].visible = visible, visible
+      for _, group in ipairs(content.resource_rows.children) do
+        group.cells[role .. "_stock"].visible, group.cells[role .. "_count"].visible = visible, visible
+      end
+    end
+    local demand = selected[kind].request == true or selected[kind].buffer == true
+    headers.needed.visible, columns.needed.visible = demand, demand
+    for _, group in ipairs(content.resource_rows.children) do
+      group.cells.needed.visible = demand
+    end
+  end
+end
+
+local function depot_caption(name, count)
+  return "[entity=" .. name .. "] " .. count
+end
+
 local function show(player, frame, counts)
   if rebuilt(player, frame) then
     return
@@ -273,15 +343,14 @@ local function show(player, frame, counts)
   freighters.on_road.count.caption = tostring(shown.active)
   local depots = overview.depot_summary.depots
   for _, name in ipairs(KINDS) do
-    local summary = depots[name]
+    local summary = depots[DEPOT_PREFIX .. name]
     if summary then
       local total = shown.depots[name] or 0
-      local count, caption = summary.count, tostring(total)
-      if count.caption ~= caption then
-        local tooltip = { "jatz-network.depot-tooltip", prototypes.entity[name].localised_name, total }
-        count.caption, count.tooltip = caption, tooltip
-        count.style.font_color = total > 0 and { 0.95, 0.95, 0.95 } or { 0.55, 0.55, 0.55 }
-        summary.tooltip, summary.icon.tooltip = tooltip, tooltip
+      local caption = depot_caption(name, total)
+      if summary.caption ~= caption then
+        local tooltip_key = depot_bucket(name) == "fuel" and "depot-tooltip" or "depot-filter-tooltip"
+        summary.caption = caption
+        summary.tooltip = { "jatz-network." .. tooltip_key, prototypes.entity[name].localised_name, total }
       end
     end
   end
@@ -293,10 +362,15 @@ local function show(player, frame, counts)
   local content = tabs[kind .. "_content"]
   local rows = {}
   local totals = { item = 0, fluid = 0 }
+  local depot_types = selected_depots(state.excluded)
   for _, item in pairs(shown.items) do
-    local held = item.provider.held + item.request.held + item.buffer.held
-    local requests = item.request.requested + item.buffer.requested
-    local missing = item.request.missing + item.buffer.missing
+    local held, requests, missing = 0, 0, 0
+    for bucket in pairs(depot_types[item.type]) do
+      local r = item[bucket]
+      if r then
+        held, requests, missing = held + r.held, requests + r.requested, missing + r.missing
+      end
+    end
     if held >= 1 or requests > 0 then
       totals[item.type] = totals[item.type] + 1
       if
@@ -308,7 +382,7 @@ local function show(player, frame, counts)
           or (state.filter == 3 and requests == 0 and held >= 1)
         )
       then
-        rows[#rows + 1] = item
+        rows[#rows + 1] = { item = item, missing = missing }
       end
     end
   end
@@ -316,11 +390,10 @@ local function show(player, frame, counts)
     tabs[t .. "_tab"].badge_text = tostring(totals[t])
   end
   table.sort(rows, function(a, b)
-    local ma, mb = a.request.missing + a.buffer.missing, b.request.missing + b.buffer.missing
-    if ma ~= mb then
-      return ma > mb
+    if a.missing ~= b.missing then
+      return a.missing > b.missing
     end
-    return a.name < b.name
+    return a.item.name < b.item.name
   end)
   local pages = math.max(1, math.ceil(#rows / PAGE_SIZE))
   state.page = math.min(state.page or 1, pages)
@@ -330,39 +403,48 @@ local function show(player, frame, counts)
   local resource_rows = content.resource_rows
   for index = 1, PAGE_SIZE do
     local group = resource_rows["row_" .. index]
-    local item = rows[(state.page - 1) * PAGE_SIZE + index]
-    group.visible = item ~= nil
-    if item then
-      local row = group.cells
+    local entry = rows[(state.page - 1) * PAGE_SIZE + index]
+    group.visible = entry ~= nil
+    if entry then
+      local item, row = entry.item, group.cells
       local prototype = prototypes[item.type][item.name]
       local cell = row.resource_cell
       local resource, name_label = cell.resource_icon, cell.resource_name
       local resource_tip = { "", prototype.localised_name or item.name, "\n", { "jatz-network.resource-tooltip" } }
       resource.sprite, resource.tooltip = item.type .. "/" .. item.name, resource_tip
       name_label.caption, name_label.tooltip = prototype.localised_name or item.name, resource_tip
-      for _, role in ipairs(ROLES) do
-        local r = item[role]
+      local roles = depot_types[kind]
+      for _, role in ipairs(ROLES[kind]) do
         local stock = row[role .. "_stock"]
-        stock.caption = short(r.held)
-        stock.tooltip = held_tooltip(r)
-        -- Providers: depots holding it. Requesters and buffers: depots requesting it.
-        local count = row[role .. "_count"]
-        if role == "provider" then
-          count.caption = short(r.depots)
-          count.tooltip = { "jatz-network.offering-tooltip", r.depots, r.offers, amount(r.offered) }
-        else
-          count.caption = short(r.requested)
-          local tip = { "jatz-network.requesting-tooltip", r.requested, amount(r.target), amount(r.missing), r.depots }
-          tip = role == "buffer" and { "jatz-network.buffer-requesting-tooltip", tip, r.offers, amount(r.offered) }
-            or tip
-          count.tooltip = tip
+        if stock.visible then
+          local r = shown_role(item, roles, role)
+          stock.caption, stock.tooltip = short(r.held), held_tooltip(r)
+          local count = row[role .. "_count"]
+          if role == "provider" or role == "storage" then
+            count.caption = short(r.depots)
+            count.tooltip = { "jatz-network.offering-tooltip", r.depots, r.offers, amount(r.offered) }
+          else
+            count.caption = short(r.requested)
+            local tip =
+              { "jatz-network.requesting-tooltip", r.requested, amount(r.target), amount(r.missing), r.depots }
+            count.tooltip = role == "buffer"
+                and { "jatz-network.buffer-requesting-tooltip", tip, r.offers, amount(r.offered) }
+              or tip
+          end
         end
       end
-      local missing = item.request.missing + item.buffer.missing
-      local needed = row.needed
-      needed.caption = short(missing)
-      needed.style.font_color = missing >= 1 and { 1, 0.75, 0.3 } or { 0.7, 0.7, 0.7 }
-      needed.tooltip = { "jatz-network.needed-tooltip", amount(item.request.missing), amount(item.buffer.missing) }
+      local needed, missing = row.needed, entry.missing
+      if needed.visible then
+        needed.caption = short(missing)
+        needed.style.font_color = missing >= 1 and { 1, 0.75, 0.3 } or { 0.7, 0.7, 0.7 }
+        needed.tooltip = {
+          "",
+          roles.request and { "jatz-network.needed-requesters", amount(item.request.missing) } or "",
+          roles.buffer and { "jatz-network.needed-buffers", amount(item.buffer.missing) } or "",
+          "\n",
+          { "jatz-network.needed-tooltip" },
+        }
+      end
     end
   end
   state.shown = counts.tick
@@ -372,7 +454,7 @@ end
 local function show_cached(player)
   local counts = storage.network_data and storage.network_data[player.force.index]
   local frame = frame_of(player)
-  if counts and frame then
+  if counts and counts.layout == LAYOUT and frame then
     show(player, frame, counts)
   end
 end
@@ -385,10 +467,10 @@ end
 
 -- Headers and rows share exactly the same columns, insets and spacing. Reserve the remaining
 -- 16 px of the content width for the scrollbar instead of letting it shift the numbers.
-local function resource_grid(parent, name, column_count)
-  local grid = parent.add({ type = "table", name = name, column_count = column_count })
+local function resource_grid(parent, name)
+  local grid = parent.add({ type = "flow", name = name, direction = "horizontal" })
   grid.style.width, grid.style.padding = ROW_WIDTH, { 4, 8 }
-  grid.style.horizontal_spacing, grid.style.vertical_spacing = GAP, 0
+  grid.style.horizontal_spacing, grid.style.vertical_align = GAP, "center"
   return grid
 end
 
@@ -415,8 +497,9 @@ function network_gui.open(player)
     old.destroy()
   end
   storage.network_gui = storage.network_gui or {}
+  local excluded = old and previous and previous.excluded or {}
   storage.network_gui[player.index] =
-    { filter = 1, page = 1, force = player.force.index, surface = surface, pinned = pinned }
+    { filter = 1, page = 1, force = player.force.index, surface = surface, pinned = pinned, excluded = excluded }
   local frame =
     player.gui.screen.add({ type = "frame", name = FRAME, direction = "vertical", tags = { layout = LAYOUT } })
   frame.auto_center = true
@@ -558,26 +641,18 @@ function network_gui.open(player)
   for _, name in ipairs(KINDS) do
     local prototype = prototypes.entity[name]
     if prototype then
-      local summary = depots.add({
-        type = "frame",
-        name = name,
-        style = "inside_deep_frame",
-        direction = "horizontal",
+      local spec = {
+        type = "label",
+        name = DEPOT_PREFIX .. name,
+        caption = depot_caption(name, "…"),
         tooltip = prototype.localised_name,
-      })
-      summary.style.padding = { 3, 6 }
-      summary.style.vertical_align = "center"
-      local chip_icon = summary.add({
-        type = "sprite",
-        name = "icon",
-        resize_to_sprite = false,
-        sprite = "entity/" .. name,
-        tooltip = prototype.localised_name,
-      })
-      chip_icon.style.size = CHIP_ICON_SIZE
-      chip_icon.style.right_margin = 4
-      local count = summary.add({ type = "label", name = "count", caption = "…", tooltip = prototype.localised_name })
-      count.style.font = "default-semibold"
+      }
+      if depot_bucket(name) ~= "fuel" then
+        spec.type, spec.toggled = "button", not excluded[name]
+      end
+      local summary = depots.add(spec)
+      summary.style.minimal_width, summary.style.height, summary.style.padding = 0, 28, { 2, 5 }
+      summary.style.font = "default-semibold"
     end
   end
 
@@ -600,12 +675,12 @@ function network_gui.open(player)
     header_frame.style.width = CONTENT_WIDTH
     -- Two header lines: each role's depot icon and name over its pair of columns, then what each
     -- column counts. Rows below hold resource icon + name and aligned numbers in these exact columns.
-    local picker = resource_grid(header_frame, "headers", 5)
+    local picker = resource_grid(header_frame, "headers")
     picker.style.bottom_padding = 1
     local res_heading = label(picker, { "jatz-network.resource" }, RESOURCE_COL_WIDTH)
     res_heading.style.font = "default-semibold"
     res_heading.style.font_color = { 1, 0.9, 0.75 }
-    for _, role in ipairs(ROLES) do
+    for _, role in ipairs(ROLES[kind]) do
       local heading = picker.add({ type = "flow", name = role, direction = "horizontal" })
       heading.style.width, heading.style.horizontal_align = ROLE_WIDTH, "center"
       heading.style.vertical_align, heading.style.horizontal_spacing = "center", 4
@@ -623,19 +698,19 @@ function network_gui.open(player)
       { "jatz-network.needed" }, { "jatz-network.needed-heading-tooltip" }
     needed_heading.style.font_color = { 1, 0.9, 0.75 }
 
-    local columns = resource_grid(header_frame, "columns", 8)
+    local columns = resource_grid(header_frame, "columns")
     columns.style.top_padding = 0
     columns.add({ type = "empty-widget" }).style.width = RESOURCE_COL_WIDTH
-    for _, role in ipairs(ROLES) do
+    for _, role in ipairs(ROLES[kind]) do
       local stock = number(columns, role .. "_stock", STOCK_WIDTH, "default-semibold")
       stock.caption, stock.tooltip = { "jatz-network.stock" }, { "jatz-network.stock-tooltip" }
       stock.style.font_color = { 0.8, 0.8, 0.8 }
       local count = number(columns, role .. "_count", COUNT_WIDTH, "default-semibold")
-      local caption = role == "provider" and "depots" or "requests"
+      local caption = (role == "provider" or role == "storage") and "depots" or "requests"
       count.caption, count.tooltip = { "jatz-network." .. caption }, { "jatz-network." .. caption .. "-tooltip" }
       count.style.font_color = { 0.8, 0.8, 0.8 }
     end
-    columns.add({ type = "empty-widget" }).style.width = NEED_WIDTH
+    columns.add({ type = "empty-widget", name = "needed" }).style.width = NEED_WIDTH
 
     local empty_label = content.add({ type = "label", name = "no_items", caption = { "jatz-network.no-items" } })
     empty_label.style.padding = { 8, 12 }
@@ -645,11 +720,7 @@ function network_gui.open(player)
     for index = 1, PAGE_SIZE do
       local group = pane.add({ type = "flow", name = "row_" .. index, direction = "vertical", visible = false })
       group.style.vertical_spacing = 0
-      local row = resource_grid(group, "cells", 8)
-      row.style.column_alignments[1] = "middle-left"
-      for column = 2, 8 do
-        row.style.column_alignments[column] = "middle-right"
-      end
+      local row = resource_grid(group, "cells")
       local cell = row.add({ type = "flow", name = "resource_cell", direction = "horizontal" })
       cell.style.width = RESOURCE_COL_WIDTH
       cell.style.vertical_align = "center"
@@ -658,7 +729,7 @@ function network_gui.open(player)
       local name_label = cell.add({ type = "label", name = "resource_name" })
       name_label.style.font = "default-semibold"
       name_label.style.maximal_width = RESOURCE_COL_WIDTH - RESOURCE_SIZE - 8
-      for _, role in ipairs(ROLES) do
+      for _, role in ipairs(ROLES[kind]) do
         number(row, role .. "_stock", STOCK_WIDTH, "default-semibold")
         local cnt = number(row, role .. "_count", COUNT_WIDTH, "default")
         cnt.style.font_color = { 0.78, 0.78, 0.78 }
@@ -671,6 +742,7 @@ function network_gui.open(player)
     tabs.add_tab(tab, content)
   end
   tabs.selected_tab_index = 1
+  update_columns(inner, excluded)
 
   local paging = inner.add({
     type = "frame",
@@ -765,7 +837,10 @@ end
 
 function network_gui.on_gui_click(event)
   local name = event.element.name
-  if name ~= CLOSE and name ~= PIN and name ~= PREVIOUS and name ~= NEXT then
+  local depot = name:sub(1, #DEPOT_PREFIX) == DEPOT_PREFIX and name:sub(#DEPOT_PREFIX + 1)
+  local bucket = depot and depot_bucket(depot)
+  local depot_filter = bucket and bucket ~= "fuel"
+  if not depot_filter and name ~= CLOSE and name ~= PIN and name ~= PREVIOUS and name ~= NEXT then
     return false
   end
   local player = game.get_player(event.player_index)
@@ -776,8 +851,20 @@ function network_gui.on_gui_click(event)
       toggle_pin(player, event.element)
     else
       local state = storage.network_gui and storage.network_gui[player.index]
-      if state then
-        state.page = math.max(1, state.page + (name == NEXT and 1 or -1))
+      local frame = frame_of(player)
+      if state and frame and not rebuilt(player, frame) then
+        if depot_filter then
+          local excluded = state.excluded
+          excluded[depot] = not excluded[depot] or nil
+          event.element.toggled = not excluded[depot]
+          local viewing_fluids = frame.inner[TABS].selected_tab_index == 2
+          if viewing_fluids == (logistics.liquid[depot] == true) then
+            state.page = 1
+          end
+          update_columns(frame.inner, excluded)
+        else
+          state.page = math.max(1, state.page + (name == NEXT and 1 or -1))
+        end
         show_cached(player)
       end
     end
@@ -872,7 +959,8 @@ function network_gui.refresh(tick)
   storage.network_data = data
   local missing = false
   for force in pairs(forces) do
-    if not data[force] then
+    if not data[force] or data[force].layout ~= LAYOUT then
+      data[force] = nil
       missing = true
     end
   end
@@ -882,8 +970,13 @@ function network_gui.refresh(tick)
     end
   end
   local scan = storage.network_scan
+  -- Same-version test builds can load a save without on_configuration_changed. Older
+  -- snapshots and partial scans folded Storage into Providers, so collect them again.
+  if scan and scan.layout ~= LAYOUT then
+    scan, storage.network_scan, storage.network_next = nil, nil, nil
+  end
   if not scan and (missing or tick >= (storage.network_next or 0)) then
-    scan = { ids = {}, at = 1, counts = {} }
+    scan = { ids = {}, at = 1, counts = {}, layout = LAYOUT }
     for id in pairs(storage.depots or {}) do
       scan.ids[#scan.ids + 1] = id
     end
@@ -899,7 +992,7 @@ function network_gui.refresh(tick)
       if not id then
         for force, counts in pairs(scan.counts) do
           if forces[force] then
-            counts.tick = tick
+            counts.tick, counts.layout = tick, LAYOUT
             data[force] = counts
           end
         end

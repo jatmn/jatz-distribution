@@ -5237,52 +5237,12 @@ do -- Network command center: real GUI events and production snapshots, fake eng
   }
   script.active_mods = { base = "2.1.24" }
   local reads = 0
+  local place_depot = require("tests.lua.network-depot-fixture")
+  local function record_read()
+    reads = reads + 1
+  end
   local function placed(name, index, contents, owner)
-    local entity = depot(1000 + next_unit * 4)
-    entity.name, entity.force, entity.surface_index = name, owner or force, index
-    prototypes.entity[name] = { localised_name = { "entity-name." .. name } }
-    local inv = { valid = true }
-    function inv.get_contents()
-      reads = reads + 1
-      return contents or {}
-    end
-    function inv.get_item_count(id)
-      local n, grade = type(id) == "table" and id.name or id, type(id) == "table" and id.quality or "normal"
-      local total = 0
-      for _, item in ipairs(contents or {}) do
-        if item.name == n and item.quality == grade then
-          total = total + item.count
-        end
-      end
-      return total
-    end
-    function inv.get_item_count_filtered(filter)
-      local total = 0
-      for _, item in ipairs(contents or {}) do
-        if item.name == filter.name and (not filter.quality or item.quality == filter.quality) then
-          total = total + item.count
-        end
-      end
-      return total
-    end
-    function inv.get_insertable_count()
-      return 1000
-    end
-    entity.get_inventory = function()
-      return inv
-    end
-    entity.get_fluid_contents = function()
-      reads = reads + 1
-      return contents or {}
-    end
-    entity.get_fluid_count = function(n)
-      return (contents or {})[n] or 0
-    end
-    entity.get_fluid_capacity = function()
-      return 25000
-    end
-    logistics.add(entity)
-    return entity, storage.depots[entity.unit_number]
+    return place_depot(depot(1000 + next_unit * 4), name, index, contents, owner or force, record_read)
   end
   local provider = placed("jatz-provider-depot", 1, {
     { name = "iron-plate", quality = "normal", count = 10 },
@@ -5393,17 +5353,17 @@ do -- Network command center: real GUI events and production snapshots, fake eng
     "jatz-liquid-buffer-depot",
     "mining-depot",
   }) do
-    local slot = depot_grid[name]
+    local slot = depot_grid["jatz_network_depot_" .. name]
+    local total = storage.network_data[30].all.depots[name] or 0
+    local fuel = name == "jatz-fuel-depot"
     check(
       "depot chip retains the exact count and name: " .. name,
       slot
-        and slot.type == "frame"
-        and slot.style.name == "inside_deep_frame"
-        and slot.icon.type == "sprite"
-        and slot.icon.sprite == "entity/" .. name
-        and slot.count.caption == tostring(storage.network_data[30].all.depots[name] or 0)
-        and slot.tooltip[1] == "jatz-network.depot-tooltip"
-        and slot.tooltip[3] == (storage.network_data[30].all.depots[name] or 0)
+        and slot.type == (fuel and "label" or "button")
+        and (fuel or slot.toggled)
+        and slot.caption == "[entity=" .. name .. "] " .. total
+        and slot.tooltip[1] == (fuel and "jatz-network.depot-tooltip" or "jatz-network.depot-filter-tooltip")
+        and slot.tooltip[3] == total
     )
   end
   check(
@@ -5521,8 +5481,8 @@ do -- Network command center: real GUI events and production snapshots, fake eng
     "surface changes do not scan and show only that surface",
     reads == before
       and row("fluid").provider_stock.caption == "–"
-      and depot_grid["jatz-provider-depot"].count.caption == "0"
-      and depot_grid["jatz-buffer-depot"].count.caption == "1"
+      and depot_grid["jatz_network_depot_jatz-provider-depot"].tooltip[3] == 0
+      and depot_grid["jatz_network_depot_jatz-buffer-depot"].tooltip[3] == 1
   )
   tabs.selected_tab_index = 1
   fire("on_gui_selected_tab_changed", { player_index = 30, element = tabs })
@@ -5615,6 +5575,26 @@ do -- Network command center: real GUI events and production snapshots, fake eng
     "next page uses cached rows and no depot reads",
     frame.inner.paging.page_label.caption[2] == 2 and reads == before
   )
+  local page_resource = row("item").resource_cell.resource_icon.sprite
+  local depot_buttons = frame.inner.overview.depot_summary.depots
+  local liquid_provider = depot_buttons["jatz_network_depot_jatz-liquid-provider-depot"]
+  fire("on_gui_click", { player_index = 30, element = liquid_provider })
+  check(
+    "liquid depot filters preserve the visible item page and its rows",
+    not liquid_provider.toggled
+      and frame.inner.paging.page_label.caption[2] == 2
+      and row("item").resource_cell.resource_icon.sprite == page_resource
+      and reads == before
+  )
+  fire("on_gui_click", { player_index = 30, element = liquid_provider })
+  local storage_filter = depot_buttons["jatz_network_depot_jatz-storage-depot"]
+  fire("on_gui_click", { player_index = 30, element = storage_filter })
+  check(
+    "an item depot filter resets the visible item page without rescanning",
+    not storage_filter.toggled and frame.inner.paging.page_label.caption[2] == 1 and reads == before
+  )
+  fire("on_gui_click", { player_index = 30, element = storage_filter })
+  fire("on_gui_click", { player_index = 30, element = frame.inner.paging.jatz_network_next })
   filter.selected_index = 3
   fire("on_gui_selection_state_changed", { player_index = 30, element = filter })
   check(
@@ -5825,6 +5805,40 @@ do -- Network command center: real GUI events and production snapshots, fake eng
   check("explicit All surfaces cancels the initial surface choice", all.selected_index == 1)
   press()
   second.connected = false
+  -- The optional mining depot contributes to Providers only while its own filter is selected.
+  placed("mining-depot", 4, { { name = "wood", quality = "normal", count = 21 } })
+  press()
+  sample()
+  local mining_frame = screen.jatz_network_frame
+  local buttons = mining_frame.inner.overview.depot_summary.depots
+  local regular = buttons["jatz_network_depot_jatz-provider-depot"]
+  local mining = buttons["jatz_network_depot_mining-depot"]
+  before = reads
+  check("provider column includes both selected provider types", row("item").provider_stock.caption == "38")
+  fire("on_gui_click", { player_index = 30, element = regular })
+  check(
+    "mining stock can be shown independently without rescanning",
+    not regular.toggled and mining.toggled and row("item").provider_stock.caption == "21" and reads == before
+  )
+  fire("on_gui_click", { player_index = 30, element = regular })
+  fire("on_gui_click", { player_index = 30, element = mining })
+  check(
+    "ordinary provider stock excludes deselected mining depots",
+    regular.toggled and not mining.toggled and row("item").provider_stock.caption == "17" and reads == before
+  )
+  local old_snapshot = storage.network_data[force.index]
+  old_snapshot.layout = nil
+  storage.network_scan = { ids = {}, at = 1, counts = {} }
+  local old_frame = screen.jatz_network_frame
+  old_frame.tags = { layout = 10 }
+  fire("on_gui_selected_tab_changed", { player_index = 30, element = old_frame.inner.jatz_network_tabs })
+  check("old unpartitioned data is skipped during rebuild", not row("item").parent.visible and reads == before)
+  sample()
+  check(
+    "old partial scan is replaced and filter choice survives the new snapshot",
+    reads > before and storage.network_data[force.index] ~= old_snapshot and row("item").provider_stock.caption == "17"
+  )
+  press()
   -- More viewers than ticks between age-label changes must all receive a snapshot.
   for i = 1, 61 do
     local viewer = {

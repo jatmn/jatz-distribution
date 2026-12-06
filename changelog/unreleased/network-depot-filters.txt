@@ -1,0 +1,4 @@
+  Changes:
+    - Click depot counts in the Freighter network window to filter stock and requests by depot type.
+  Bugfixes:
+    - Show Storage depot stock and counts in their own column on the Items tab.
