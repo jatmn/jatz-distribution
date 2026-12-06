@@ -1,4 +1,10 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.1.13
+Date: 2026-12-06
+  Bugfixes:
+    - Pasting a newly saved blueprint over a standing request or buffer depot applies its saved settings, including options that are off and the default buffer priority.
+    - Liquid request and buffer depots using freighter storage keep dispatching while freighters and eligible loads are available, with the usual loading and unloading stops.
+---------------------------------------------------------------------------------------------------
 Version: 0.1.12
 Date: 2026-12-06
   Features:
