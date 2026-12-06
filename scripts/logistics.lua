@@ -1469,6 +1469,7 @@ local function candidates(depot, from, full, passed, carries, fits)
   local floor = not buffers and logistics.buffer_floor(depot)
   local request = depot.request
   local size = full and not depot.fluid and transfer.stack_size_of(request.item)
+  local stacks = size and math.floor(carries / size)
   local stock_only = depot.fluid and suppliers_cache ~= nil and not routes.checking_depots
   local supplying = suppliers(entity.surface_index, entity.force_index, depot.fluid, request, stock_only)
   local ids, depots, places = supplying.ids, supplying.depots, supplying.positions
@@ -1476,17 +1477,16 @@ local function candidates(depot, from, full, passed, carries, fits)
   for index = 1, #ids do
     local id, provider = ids[index], depots[index]
     local role = provider.role
+    local unpromised_fluid = stock_only and provider.entity.valid and available(provider, request.item)
     -- (The one passed is neither ready nor waiting: the freighter goes on, or home.)
     if
       id ~= passed
       and (role ~= "buffer" or (buffers or (floor and (provider.priority or PRIORITY_DEFAULT) < floor)) and id ~= own)
-      and (not stock_only or (provider.entity.valid and enabled(provider, true)))
+      and (not stock_only or (unpromised_fluid and unpromised_fluid > 0 and enabled(provider, true)))
     then
       if fits and ledger.allocate(provider, request, math.huge, nil, fits.size, fits) <= 0 then
         cramped = true
-      elseif
-        full and ledger.allocate(provider, request, full, size and math.floor(carries / size), size, fits) < full
-      then
+      elseif full and (unpromised_fluid or ledger.allocate(provider, request, full, stacks, size, fits)) < full then
         short = true
       elseif (depot.cooldowns[id] or 0) > game.tick then
         waiting = true

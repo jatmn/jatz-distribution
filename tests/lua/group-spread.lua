@@ -287,6 +287,7 @@ function unrelated.get_fluid_count(name)
 end
 logistics.add(near)
 logistics.add(unrelated)
+local water_depots = {}
 for index = 1, 2 do
   local depot = harness.tank("jatz-liquid-request-depot", index * 4 + 0.5, 20.5)
   logistics.add(depot)
@@ -294,8 +295,25 @@ for index = 1, 2 do
   assert(logistics.set_full_loads(depot, true))
   assert(logistics.set_request(depot, "water", 25000))
   assert(logistics.put_freighters(depot, stack("jatz-quinityn-freighter", 4)) == 4)
+  water_depots[index] = depot
 end
 storage.check_phases = { ["1 fluid water"] = 37 }
 local _, _, burst_out = second(0)
 check("both follow-ups share one scan for water", burst_out[38] == 4 and water_reads[38] == 1)
 check("the fleets reserve only the five loads their supplier holds", burst_out[59] == 5)
+
+-- Both depots know the road and try for the same last load with neither fleet out.
+for _, trip in ipairs(trips()) do
+  for _ = 1, 4 do
+    harness.arrive(logistics, trip)
+  end
+end
+for _, depot in ipairs(water_depots) do
+  depot.held.amount = 0
+end
+near.held.amount = 750
+second(60)
+local last_load = trips()
+assert(#last_load == 1, "only one depot should get the last known load")
+local waiting = last_load[1].request == water_depots[1].unit_number and water_depots[2] or water_depots[1]
+check("a fully reserved tank does not report a partial load", logistics.get_status(waiting) == "no-provider")
