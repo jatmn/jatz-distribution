@@ -1,2 +1,0 @@
-  Features:
-    - Freighters can drive on plain and marked asphalt from the optional Asphalt Roads Patched mod.

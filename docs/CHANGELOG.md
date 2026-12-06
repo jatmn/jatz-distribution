@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.12](https://github.com/jatmn/jatz-distribution/compare/v0.1.11...v0.1.12) (2026-12-06)
+
+
+### Features
+
+* add storage depot logistic filters ([#163](https://github.com/jatmn/jatz-distribution/issues/163)) ([45dd7c8](https://github.com/jatmn/jatz-distribution/commit/45dd7c80778bf85a18f9b6d2d7e6df2479bca279))
+* support Asphalt Roads Patched for freighters ([#162](https://github.com/jatmn/jatz-distribution/issues/162)) ([c202bdc](https://github.com/jatmn/jatz-distribution/commit/c202bdc6219dc03e6ca69ea9c9cb048b9d9f98c0))
+
+
+### Bug Fixes
+
+* configure depot ghosts in remote view ([#161](https://github.com/jatmn/jatz-distribution/issues/161)) ([f4e5c12](https://github.com/jatmn/jatz-distribution/commit/f4e5c1238eb7e5337ce77744921b52521772503f))
+* **gui:** show storage stock and filter network depots ([#165](https://github.com/jatmn/jatz-distribution/issues/165)) ([d16f709](https://github.com/jatmn/jatz-distribution/commit/d16f7097d1514f305076b78a7a6796cbbe2b9188))
+
 ## [0.1.11](https://github.com/jatmn/jatz-distribution/compare/v0.1.10...v0.1.11) (2026-12-04)
 
 

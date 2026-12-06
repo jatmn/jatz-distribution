@@ -1,4 +1,15 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.1.12
+Date: 2026-12-06
+  Features:
+    - Freighters can drive on plain and marked asphalt from the optional Asphalt Roads Patched mod.
+    - Storage depots can filter freighter trash collection and optional logistic robot deliveries by up to four item and quality combinations.
+  Changes:
+    - Click depot counts in the Freighter network window to filter stock and requests by depot type.
+  Bugfixes:
+    - Delivery depot ghosts can be configured in remote view before construction, including how many freighters robots should bring.
+    - Show Storage depot stock and counts in their own column on the Items tab.
+---------------------------------------------------------------------------------------------------
 Version: 0.1.11
 Date: 2026-12-04
   Features:
