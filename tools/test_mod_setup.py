@@ -325,7 +325,9 @@ def blueprint_overlay_gaps(blueprints, depot_settings, fields):
             written.append(tag)
     exempt = {'jatz_request', 'jatz_freighters'}
     plan = _function_body(depot_settings, 'function depot_settings.plan')
-    copies_every_tag = 'local source = planned.tags' in plan and 'for key, value in pairs(source)' in plan
+    copies_every_tag = (
+        'local source = planned.tags' in plan and re.search(r'for \w+, \w+ in pairs\(source\)', plan)
+    )
     if copies_every_tag:
         skip_at = plan.find('local skip =')
         skip_body = plan[skip_at:skip_at + 300] if skip_at >= 0 else ''

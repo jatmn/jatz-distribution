@@ -57,9 +57,9 @@ function depot_settings.plan(entities, requests)
     local source = planned.tags
     if source then
       local skip = { [logistics.request_tag] = true, [logistics.freighters_tag] = true }
-      for key, value in pairs(source) do
-        if not skip[key] then
-          tags[key] = value
+      for tag, value in pairs(source) do
+        if not skip[tag] then
+          tags[tag] = value
         end
       end
     end
@@ -133,9 +133,9 @@ local function settings_of(entity, tags)
     [logistics.request_tag] = true,
     [logistics.freighters_tag] = true,
   }
-  for key, value in pairs(tags) do
-    if not skip[key] then
-      overlay[key] = value
+  for tag, value in pairs(tags) do
+    if not skip[tag] then
+      overlay[tag] = value
     end
   end
   return {
@@ -191,8 +191,8 @@ local function apply_to_ghost(entity, settings)
   if settings.freighters then
     tags[logistics.freighters_tag] = settings.freighters
   end
-  for key, value in pairs(settings.overlay or {}) do
-    tags[key] = value
+  for tag, value in pairs(settings.overlay or {}) do
+    tags[tag] = value
   end
   entity.tags = tags
 end
@@ -237,8 +237,8 @@ function depot_settings.built(entity, tags)
         return
       elseif found.name == settings.depot then
         local applied = {}
-        for key, value in pairs(settings.overlay or {}) do
-          applied[key] = value
+        for tag, value in pairs(settings.overlay or {}) do
+          applied[tag] = value
         end
         if request ~= nil then
           applied[logistics.request_tag] = request
