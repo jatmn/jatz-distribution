@@ -98,9 +98,7 @@ local BUFFER = "jatz-buffer-depot"
 -- Supplying depots have a priority from 1 to 10 within their dispatch tier (candidates).
 local PRIORITY_MIN, PRIORITY_MAX, PRIORITY_DEFAULT = 1, 10, 5
 logistics.priority = { min = PRIORITY_MIN, max = PRIORITY_MAX, default = PRIORITY_DEFAULT }
-local ROAD = "jatz-road"
--- The road a depot lays under its own loading zone (scripts/depot-road.lua).
-local DEPOT_ROAD = "jatz-depot-road"
+local ROAD = require("scripts.road-tiles").by_name
 -- The empty freighter; painted ones are paint.names() (scripts/freighter-paint.lua).
 local DRONE = paint.empty
 -- The freighter item: what a request depot's freighter slot holds.
@@ -452,7 +450,7 @@ local function loading_tile(entity)
   end
   local x, y = loading_zone.tile_centre(entity)
   local tile = entity.surface.get_tile(math.floor(x), math.floor(y))
-  local position, road = { x = x, y = y }, tile.valid and (tile.name == ROAD or tile.name == DEPOT_ROAD)
+  local position, road = { x = x, y = y }, tile.valid and (ROAD[tile.name] or false)
   if depot then
     depot.zone = { position = position, road = road, direction = direction, version = version, tick = game.tick }
   end
@@ -4015,6 +4013,7 @@ function logistics.add_all()
     lifecycle.upgrade(trip)
   end
   for id, depot in pairs(storage.depots) do
+    depot.zone = nil -- A mod change can change which tiles count as road.
     lifecycle.upgrade_search(depot)
     cancel_search(depot)
     if not depot.entity.valid then

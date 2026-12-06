@@ -274,6 +274,7 @@ local filters = {}
 -- control.lua's on_init and on_configuration_changed handlers.
 local lifecycle = {}
 script = {
+  active_mods = {},
   on_event = function(event, handler, filter)
     handlers[event] = handler
     filters[event] = filter

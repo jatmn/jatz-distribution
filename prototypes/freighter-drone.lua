@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: LGPL-3.0-only
 -- The freighter as it drives itself between depots: a unit, so the engine's pathfinder steers
--- it. Its only collision layer is "jatz_off_road", which every tile but the road has
--- (prototypes/off-road.lua), so every path it finds stays on roads. It collides with no
--- buildings, players or other freighters. It has no burner: scripts/logistics.lua keeps its fuel,
+-- it. The "jatz_off_road" layer keeps it on road. With Asphalt Roads Patched it also
+-- collides with structures that can stand on asphalt (prototypes/off-road.lua). Players
+-- and other freighters can pass it. It has no burner: scripts/logistics.lua keeps its fuel,
 -- burns it by the tile and refuels it at Fuel depots. Enemies can attack and destroy it; it never
 -- fights back, and construction robots repair it. Destroyed, it explodes and leaves a wreck, as
 -- the drivable freighter does.
@@ -55,6 +55,8 @@ local function headlights()
 end
 local HEADLIGHTS = headlights()
 
+local asphalt = mods.AsphaltRoadsPatched ~= nil
+
 -- The freighter drone `name`, its cargo painted `cargo` (nil: the artwork's own slate blue).
 local function drone(name, cargo)
   local animation = art.animation(cargo and { cargo = cargo } or nil)
@@ -88,8 +90,9 @@ local function drone(name, cargo)
     -- doesn't follow it (IMPACT_REACH in scripts/impact.lua).
     collision_box = { { -0.2, -0.2 }, { 0.2, 0.2 } },
     collision_mask = {
-      layers = { [constants.off_road_layer] = true },
-      colliding_with_tiles_only = true,
+      layers = { [constants.off_road_layer] = true, [constants.road_obstacle_layer] = asphalt or nil },
+      colliding_with_tiles_only = not asphalt,
+      not_colliding_with_itself = asphalt,
     },
     -- The middle of the body, so it is easy to point at while it turns.
     selection_box = art.box(0.8, 0.8),

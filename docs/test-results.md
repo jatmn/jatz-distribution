@@ -2,6 +2,15 @@
 
 The latest test result for each area of the mod. When you test an area again, replace its entry rather than adding another; superseded rounds stay in git history. Screenshots and reports from before November 3, 2026 are kept in the private `jatz-distribution-archive` repository.
 
+## Asphalt Roads Patched compatibility (December 5, 2026)
+
+Factorio 2.1.25 headless on Linux. The check mod reproduced the off-road collision on `c442d7e`. The packaged change passed the base game and Space Age suites with Asphalt Roads Patched absent, with its 1.6.0 source build, and with that build's marking groups disabled through startup settings.
+
+- The checks cover plain and marked asphalt collision masks, loading-zone tiles left in place by depots, deliveries along mixed roads and through asphalt tunnel mouths, and road monitor readings across asphalt.
+- The road cut and repair fixtures use marked asphalt when available. Freighters returned cargo after the cut and resumed service after the repair.
+- A wall across the only lane blocks dispatch. Dispatch resumes after silent destruction of a wall built on asphalt or paved under later, and after raised destruction of a wall created without a build event. The silent-removal checks failed with the original obstacle handlers. Updating a save containing the blocked lanes also restored dispatch on removal.
+- The Lua 5.2 setup suite, emulator tests, release and portal tests, package verification, and static checks passed.
+
 ## Depot ghost configuration (December 5, 2026)
 
 Branch `fix/configure-depot-ghosts` based on `c442d7e`. Factorio 2.1.26 headless on Linux and Lua 5.2.4.

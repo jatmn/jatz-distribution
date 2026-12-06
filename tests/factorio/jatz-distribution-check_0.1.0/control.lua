@@ -16,6 +16,12 @@ local HEADINGS = { defines.direction.north, defines.direction.east, defines.dire
 local VECTORS = { [0] = { 0, -1 }, [4] = { 1, 0 }, [8] = { 0, 1 }, [12] = { -1, 0 } }
 local DRIVE_TICKS = 120
 local ROAD = "jatz-road"
+local ASPHALT = "Arci-asphalt"
+local function marked_asphalt()
+  -- Basic and line markings can be disabled in Asphalt Roads Patched's startup settings.
+  return prototypes.tile["Arci-marking-white-straight-horizontal"] and "Arci-marking-white-straight-horizontal"
+    or ASPHALT
+end
 -- The delivering freighter, empty; loaded ones are its painted twins (scripts/freighter-paint.lua),
 -- so finding freighters looks for every one of them.
 local DRONE = "jatz-freighter-drone"
@@ -391,6 +397,14 @@ local function check_road(result)
   result.road_stack_size = item.stack_size
   result.road_rocket_capacity = prototypes.utility_constants.default_rocket_lift_weight / item.weight
   assert(not prototypes.tile[ROAD].collision_mask.layers.jatz_off_road, "road: must not be off-road")
+  if script.active_mods.AsphaltRoadsPatched then
+    assert(prototypes.tile[ASPHALT], "asphalt: base tile missing")
+    for name, tile in pairs(prototypes.tile) do
+      if name:match("^Arci%-") then
+        assert(not tile.collision_mask.layers.jatz_off_road, "asphalt: freighters collide with " .. name)
+      end
+    end
+  end
   assert(prototypes.tile.concrete.collision_mask.layers.jatz_off_road, "concrete: must be off-road")
   -- Players run on both road tiles as fast as on Transport Drones' road.
   for _, tile in ipairs({ ROAD, "jatz-depot-road" }) do
@@ -531,6 +545,43 @@ local function depot(surface, role, x, y, trucks, force)
     assert(added == (trucks or 3), "cannot stock freighters")
   end
   return entity
+end
+
+-- An asphalt lane may have buildings. Give a request depot only one route through a real wall.
+local function setup_asphalt_obstacle(mode)
+  local area = game.create_surface("jatz-asphalt-obstacle-" .. mode, { width = 32, height = 32 })
+  area.request_to_generate_chunks({ 0, 0 }, 1)
+  area.force_generate_chunk_requests()
+  for _, entity in pairs(area.find_entities()) do
+    entity.destroy()
+  end
+  local tiles = {}
+  for x = -7, 7 do
+    tiles[#tiles + 1] = { name = ASPHALT, position = { x, 2 } }
+  end
+  area.set_tiles(tiles)
+  local position = { 0, 2 }
+  if mode == "paved" then
+    area.set_tiles({ { name = "concrete", position = position } })
+  end
+  local wall_spec = {
+    name = "stone-wall",
+    position = { 0.5, 2.5 },
+    force = "player",
+    raise_built = mode ~= "raised",
+  }
+  assert(area.can_place_entity(wall_spec), "asphalt: native placement must allow a wall")
+  local wall = assert(area.create_entity(wall_spec), "asphalt: cannot create wall")
+  if mode == "paved" then
+    local marking = marked_asphalt()
+    area.set_tiles({ { name = marking, position = position } }, true, "abort_on_collision", true, true)
+    assert(area.get_tile(position).name == marking and wall.valid, "asphalt: cannot pave under an existing wall")
+  end
+  local provider = depot(area, "provider", -6.5, 0.5)
+  local request = depot(area, "request", 7.5, 0.5, 1)
+  assert(provider.insert({ name = "iron-plate", count = 10 }) == 10)
+  assert(remote.call("jatz-distribution", "set_request", request, "iron-plate", 10))
+  return { surface = area, request = request, wall = wall, mode = mode }
 end
 
 local function setup_storage_delivery()
@@ -880,7 +931,8 @@ local function setup_deliveries(surface, result)
   -- The request depot is filled some other way (here by script) while its freighter is on its way
   -- out: it lets its promise go and the freighter turns home, never reaching the provider 48 tiles
   -- away, which keeps its stock.
-  deliveries.handfilled = pair(60, -40, 48, "stone-furnace", 20, 10)
+  -- Keep this lane clear of the liquid fuel delivery's depot footprints to the south.
+  deliveries.handfilled = pair(60, -41, 48, "stone-furnace", 20, 10)
   -- The request depot is marked for deconstruction while its freighter is on its way out: it
   -- fetches nothing more, so the freighter turns home, never reaching the provider 48 tiles away,
   -- and no other is sent (freighters refilled what robots emptied: the owner's report, November
@@ -892,6 +944,9 @@ local function setup_deliveries(surface, result)
   deliveries.sticky.road = { { -10, 3 }, { 14, 6 } }
   -- The road is cut behind a loaded freighter: it brings the cargo back to the provider, at once.
   deliveries.cut = pair(20, 20, 24, "iron-gear-wheel", 30, 20)
+  if script.active_mods.AsphaltRoadsPatched then
+    surface.set_tiles({ { name = marked_asphalt(), position = { 32, 22 } } })
+  end
   -- A road with a gap: the first trip fails; mending the road sends a freighter at once, without
   -- waiting for the retry cooldown.
   deliveries.mended = pair(-66, 20, 12, "pipe", 20, 20)
@@ -935,6 +990,12 @@ local function setup_deliveries(surface, result)
   }
   lay_road(surface, -71, -49, -63, -49)
   lay_road(surface, -54, -49, -45, -49)
+  if script.active_mods.AsphaltRoadsPatched then
+    surface.set_tiles({
+      { name = ASPHALT, position = { -63, -49 } },
+      { name = marked_asphalt(), position = { -54, -49 } },
+    })
+  end
   for x = -60, -57 do
     for y = -51, -47 do
       surface.create_entity({ name = "stone-wall", position = { x + 0.5, y + 0.5 }, force = "player" })
@@ -1362,6 +1423,13 @@ local function setup_deliveries(surface, result)
     lamp_provider = depot(surface, "provider", 40.5, 37.5),
   }
   lay_road(surface, 0, 39, 20, 39)
+  if script.active_mods.AsphaltRoadsPatched then
+    surface.set_tiles({
+      { name = ASPHALT, position = { 0, 39 } },
+      { name = ASPHALT, position = { 5, 39 } },
+      { name = marked_asphalt(), position = { 8, 39 } },
+    })
+  end
   lay_road(surface, 30, 39, 40, 39)
   assert(circuit.gated.insert({ name = "stone-wall", count = 20 }) == 20, "walls: cannot stock")
   assert(circuit.water.insert_fluid({ name = "water", amount = 1000 }) == 1000, "water: cannot stock")
@@ -2237,7 +2305,7 @@ local function check_freighters_on_road(surface)
     }) do
       local tile = surface.get_tile(math.floor(corner[1]), math.floor(corner[2]))
       assert(
-        tile.name == ROAD or tile.name == "jatz-depot-road",
+        tile.name == ROAD or tile.name == "jatz-depot-road" or tile.name:match("^Arci%-"),
         string.format("freighter off road on %s at (%.2f, %.2f)", tile.name, drone.position.x, drone.position.y)
       )
     end
@@ -2686,6 +2754,27 @@ local function status(entity)
   return remote.call("jatz-distribution", "get_status", entity)
 end
 
+local function watch_asphalt_obstacle(lane, tick)
+  if lane.done then
+    return
+  end
+  if not lane.cleared then
+    assert(lane.surface.count_entities_filtered({ name = DRONES }) == 0, "asphalt: dispatched through a wall")
+    assert(tick < 300, "asphalt: occupied lane never reported itself unreachable")
+    if status(lane.request) == "unreachable" then
+      assert(lane.wall.destroy({ raise_destroy = lane.mode == "raised" }), "asphalt: could not destroy wall")
+      lane.cleared = tick
+    end
+  else
+    lane.sent = lane.sent or lane.surface.count_entities_filtered({ name = DRONES }) > 0
+    assert(
+      lane.sent or tick - lane.cleared < 180,
+      ("asphalt (%s): wall removal did not restore dispatch (%s)"):format(lane.mode, status(lane.request))
+    )
+    lane.done = count(lane.request, "iron-plate") == 10
+  end
+end
+
 -- What a road network monitor puts on its red wire: stone walls, water and small lamps.
 -- What each of the reading monitors shows, by reading: "name=count" for each of its signals (from
 -- its sections), sorted and comma-separated ("" for none).
@@ -2999,7 +3088,7 @@ local function interfere(surface)
     handfilled.done = true
   end
   if handfilled.done and not handfilled.reached then
-    -- Anywhere near the provider's loading zone (x 60, y -38).
+    -- Anywhere near the provider's loading zone (x 60, y -39).
     local near = surface.count_entities_filtered({ name = DRONES, area = { { 57, -41 }, { 66, -35 } } })
     handfilled.reached = near > 0 or nil
   end
@@ -3024,7 +3113,8 @@ local function interfere(surface)
   end
   local mended = deliveries.mended
   if not mended.done and status(mended.request) == "unreachable" then
-    surface.set_tiles({ { name = ROAD, position = { -60, 22 } } }, true, false, true, true)
+    local pavement = script.active_mods.AsphaltRoadsPatched and marked_asphalt() or ROAD
+    surface.set_tiles({ { name = pavement, position = { -60, 22 } } }, true, false, true, true)
     mended.done = game.tick
   end
   if mended.done and not mended.delivered and count(mended.request, mended.item) == 20 then
@@ -3087,6 +3177,7 @@ local function deliveries_finished(surface, tick, result)
   end
   -- A depot's status updates at its next dispatch, up to a second after the last unload.
   local done = upward
+    and not storage.asphalt_obstacles
     and result.storage_delivery ~= nil
     and result.storage_stack_fit ~= nil
     and result.storage_promises ~= nil
@@ -3613,10 +3704,27 @@ script.on_init(function()
     result.status_lights = result.status_lights + 1
   end
   setup_depot_roads(surface, result)
+  if script.active_mods.AsphaltRoadsPatched then
+    local position = { -35, 11 }
+    local marking = marked_asphalt()
+    surface.set_tiles({ { name = marking, position = position } })
+    local entity = depot(surface, "provider", -34.5, 9.5)
+    assert(surface.get_tile(position).name == marking, "asphalt: depot paved over its loading zone")
+    entity.destroy()
+    assert(surface.get_tile(position).name == marking, "asphalt: removing the depot replaced the asphalt")
+    surface.set_tiles({ { name = ROAD, position = position } })
+  end
   check_menu_placement(result)
   check_trash_unrequested(surface)
   setup_deliveries(surface, result)
   setup_storage_delivery()
+  if script.active_mods.AsphaltRoadsPatched then
+    storage.asphalt_obstacles = {
+      setup_asphalt_obstacle("built"),
+      setup_asphalt_obstacle("paved"),
+      setup_asphalt_obstacle("raised"),
+    }
+  end
   setup_storage_charged()
   setup_storage_promises()
   setup_mining(surface)
@@ -3659,6 +3767,16 @@ script.on_event(defines.events.on_tick, function(event)
     check_freighters_on_road(surface)
   end
   watch_researched(surface)
+  if storage.asphalt_obstacles then
+    local done = true
+    for _, lane in ipairs(storage.asphalt_obstacles) do
+      watch_asphalt_obstacle(lane, event.tick)
+      done = done and lane.done
+    end
+    if done then
+      storage.asphalt_obstacles = nil
+    end
+  end
   watch_storage_delivery(result)
   watch_circuit_outputs(result)
   interfere(surface)

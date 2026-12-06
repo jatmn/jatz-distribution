@@ -13,7 +13,7 @@
 --   freighters are bringing, none for one marked for deconstruction (logistics.missing).
 -- Request depots are the item and liquid request depots, never buffer depots.
 --
--- Its road network is the road (road and depot road, the tiles freighters drive on) joined, side
+-- Its road network is the road (the tiles freighters drive on) joined, side
 -- by side, to one of the four tiles beside it (or the one under it, should a script have put it on
 -- road); a depot is on it when its loading zone tile is. Depots disabled by their circuit
 -- condition are left out of every reading, since no freighter comes to or goes from them;
@@ -35,9 +35,8 @@ local road_monitor = {}
 
 local NAME = "jatz-road-monitor"
 road_monitor.name = NAME
--- The tiles freighters drive on (prototypes/off-road.lua gives every other tile the off-road layer).
-local ROADS = { "jatz-road", "jatz-depot-road" }
-local ROAD = { ["jatz-road"] = true, ["jatz-depot-road"] = true }
+local road_tiles = require("scripts.road-tiles")
+local ROADS, ROAD = road_tiles.names, road_tiles.by_name
 local NEIGHBOURS = { { 0, 0 }, { 0, -1 }, { 1, 0 }, { 0, 1 }, { -1, 0 } }
 -- A constant combinator section holds up to this many signals.
 local SECTION_SIZE = 1000

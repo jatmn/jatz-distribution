@@ -24,7 +24,7 @@ The Storage depot uses the Provider depot's geometry and sprite layers with yell
 
 ## Depot road
 
-Every depot lays `jatz-depot-road` under its loading zone (`scripts/depot-road.lua`), so road a tile away connects. This hidden copy of `jatz-road` mines to nothing, so it can't be farmed; being its own tile marks it as the depot's. Laying and lifting it counts as road laid and removed ([roads and deliveries](roads-and-deliveries.md), [road tunnels](road-tunnels.md)).
+A depot lays `jatz-depot-road` under its loading zone when the tile needs road (`scripts/depot-road.lua`), so road a tile away connects. Existing road, including supported asphalt, stays in place. This hidden copy of `jatz-road` mines to nothing, so it can't be farmed; being its own tile marks it as the depot's. Laying and lifting it counts as road laid and removed ([roads and deliveries](roads-and-deliveries.md), [road tunnels](road-tunnels.md)).
 
 - Nothing is laid over existing road, on water, on `out-of-map`, or on space platforms.
 - When the depot goes or turns, the covered ground comes back, but only if its road is still there and no other depot loads from that tile. Depots sharing a tile share the road until the last goes.
