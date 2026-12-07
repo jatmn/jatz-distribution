@@ -68,6 +68,24 @@ return function(h)
     constant.text == "7" and saved.condition.constant == 42 and saved.condition.comparator == "<"
   )
 
+  -- The game reads an item signal back with no type, and normal quality left out. The stored
+  -- signal has type "item". Refresh must not write the chooser again for that same signal.
+  local shown = { name = "iron-plate" }
+  local first = circuit.condition_row.jatz_circuit_first
+  first.elem_value = shown
+  assert(logistics.set_circuit(entity, true, {
+    first_signal = { type = "item", name = "iron-plate" },
+    comparator = "<",
+    constant = 42,
+  }, "network"))
+  nth[30]()
+  nth[30]()
+  check("an item signal read back without a type is not written again", first.elem_value == shown)
+  shown = { name = "iron-plate", quality = "normal" }
+  first.elem_value = shown
+  nth[30]()
+  check("normal quality filled in by the game matches a stored signal without one", first.elem_value == shown)
+
   local saved_counts = logistics.freighter_counts
   logistics.freighter_counts = function()
     return 0, 4, 100

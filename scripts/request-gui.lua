@@ -522,8 +522,9 @@ local function show_circuit_status(inner, entity)
   light.tooltip = { "jatz-circuit-status." .. state }
 end
 
--- Two circuit signals are the same when type, name and quality match. A missing signal matches only
--- itself, so refresh writes a button only when the depot's signal changed.
+-- Two circuit signals are the same signal the game would show. An item is read back with no type,
+-- and normal quality is left out (SignalID); the depot stores type "item" and no quality. A missing
+-- signal matches only itself, so refresh writes a button only when the depot's signal changed.
 local function same_signal(left, right)
   if left == right then
     return true
@@ -533,7 +534,9 @@ local function same_signal(left, right)
   end
   local left_quality = type(left.quality) == "table" and left.quality.name or left.quality
   local right_quality = type(right.quality) == "table" and right.quality.name or right.quality
-  return left.type == right.type and left.name == right.name and left_quality == right_quality
+  return (left.type or "item") == (right.type or "item")
+    and left.name == right.name
+    and (left_quality or quality.normal) == (right_quality or quality.normal)
 end
 
 -- Show the depot's condition in its editor, as stored (anything unusable was dropped).
