@@ -228,6 +228,35 @@ end
 """
 
 
+class PanelRefreshTests(unittest.TestCase):
+    def test_refresh_writes_every_control_the_panel_shows(self):
+        # #94 refreshed the quality row and left the item chooser. #159 stopped stale load
+        # controls writing the old rule back, and left the circuit editor as the status light.
+        # #161 added ghost panels and refresh skipped them. The freighter line stays in refresh
+        # so a zero count (a real count) is still written.
+        source = (ROOT / 'scripts/request-gui.lua').read_text()
+        start = source.index('local function refresh()')
+        body = []
+        for line in source[start:].splitlines():
+            if body and (line.startswith('function ') or line.startswith('local function ')):
+                break
+            body.append(line)
+        refresh = '\n'.join(body)
+        self.assertNotIn(
+            'entity.type ~= "entity-ghost"',
+            refresh,
+            'refresh() must update ghost panels too (#161). Write each control from the depot '
+            'in refresh(), including a ghost\'s tags.',
+        )
+        for name in ('show_request_item', 'show_condition', 'show_freighters', 'show_ghost_freighters'):
+            self.assertIn(
+                name,
+                refresh,
+                f'refresh() must call {name}. A control drawn once and never written again stays '
+                'stale, and the next edit puts that stale value back (#94, #159, #161).',
+            )
+
+
 class LocalsLimitTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('lua5.2'), 'the Mod CI job installs Lua 5.2')
     def test_runtime_scripts_have_room_for_more_top_level_locals(self):

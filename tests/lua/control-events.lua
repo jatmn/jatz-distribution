@@ -5227,5 +5227,6 @@ require("tests.lua.network-events")({
 })
 
 require("tests.lua.depot-sections")({ depot = depot, fire = fire, check = check, element = element, nth = nth })
+require("tests.lua.panel-refresh")({ depot = depot, fire = fire, check = check, element = element, nth = nth })
 
 print("all control event checks passed")

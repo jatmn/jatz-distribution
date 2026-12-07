@@ -2,6 +2,10 @@
 
 The latest test result for each area of the mod. When you test an area again, replace its entry rather than adding another; superseded rounds stay in git history. Screenshots and reports from before November 3, 2026 are kept in the private `jatz-distribution-archive` repository.
 
+## Depot panel refresh (December 7, 2026)
+
+Lua 5.2.4. `tests/lua/panel-refresh.lua` fails on `main`'s `scripts/request-gui.lua`: the item chooser stays on the item chosen at open (#94 refreshed quality and left the chooser), and an open ghost panel does not follow a priority changed outside it (#161 skipped ghosts). The circuit editor is the same gap (#159 updated the status light and left the checkbox, signal and constant). With refresh writing those controls, an open request panel follows an item and a circuit set from outside, leaves a half-typed circuit constant, then shows the saved number. A zero freighter count still updates how many are out. Provider and request ghosts follow priority, request, buffer and fleet tags without the panel being rebuilt. No Factorio binary in this environment, so the headless GUI scenario was not re-run.
+
 ## Liquid freighter storage dispatch (December 6, 2026)
 
 Factorio 2.1.26 headless and Lua 5.2.4 on Linux. With 75 freighters and enough demand and supply for the whole fleet, the capped PR head `148b6b5` sent 12 freighters per depot in three seconds. Both the base game and Space Age checks dispatched all 75 per depot after removing the cap. The liquid request and buffer depots each received 56,250 fluid from two suppliers.

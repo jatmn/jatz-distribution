@@ -1,0 +1,2 @@
+  Bugfixes:
+    - An open depot panel, including a depot ghost, follows changes made elsewhere: the requested item or fluid, the circuit condition, and a ghost's settings.
