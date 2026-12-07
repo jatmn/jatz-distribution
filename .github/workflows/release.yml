@@ -113,13 +113,13 @@ jobs:
             git show "$GITHUB_SHA:$path" > "$notes/$path"
           done < <(git ls-tree -r "$GITHUB_SHA" -- changelog/unreleased)
           git checkout -B "$branch" FETCH_HEAD
-          python3 tools/release_metadata.py --date "$(date -u +%F)" --notes-from "$notes"
+          python3 tools/release_metadata.py --notes-from "$notes"
           python3 tools/package_mod.py
           python3 tools/validate_package.py
-          if git diff --quiet -- changelog.txt changelog/unreleased; then exit 0; fi
+          if git diff --quiet -- info.json changelog.txt changelog/unreleased; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- changelog.txt
+          git add -- info.json changelog.txt
           if git ls-files -- changelog/unreleased | grep -q .; then
             git add -A -- changelog/unreleased
           fi
