@@ -291,8 +291,10 @@ def package_metadata(root, layout=None):
         if stamped != info['date']:
             raise ValueError('info.json date does not match the newest changelog section')
     if notes is not None:
+        # The snapshot section has no Date line, so it must not keep the previous release's day.
         major, minor, patch = version_parts(info['version'])
-        info = {**info, 'version': f'{major}.{minor}.{patch + 1}'}
+        info = {key: value for key, value in info.items() if key != 'date'}
+        info['version'] = f'{major}.{minor}.{patch + 1}'
         version_parts(info['version'])
         validate_notes(SEPARATOR + f'Version: {info["version"]}\n' + notes + history, info['version'])
         text = SEPARATOR + f'Version: {info["version"]}\n  Info:\n    - Development snapshot.\n' + notes + history
@@ -312,8 +314,13 @@ def finalize(root, day=None, source=None, now=None, layout=None):
     fragment_files(notes_dir(root, layout))  # Reject a symlink note directory before writing.
     if source is None and notes is None and text.startswith(header):
         validate_notes(text, info['version'])
+        # A retry after a failed info.json write copies the prepared section's day. It does not pick a new one.
+        section = text[len(header):].split(SEPARATOR)[0]
+        stamped = next((line[6:] for line in section.splitlines() if line.startswith('Date: ')), None)
+        if stamped:
+            write_info_date(root, date.fromisoformat(stamped).isoformat(), layout)
         clear_fragments(root, layout)
-        return  # No new source: a local retry keeps the prepared section and its date.
+        return
     # An explicit source is authoritative, including when its last note was withdrawn.
     # `history` is every older section, unchanged. Only this newest section gets `day`.
     body = notes if notes and notes.strip() else '  Info:\n    - No player-facing changes.\n'

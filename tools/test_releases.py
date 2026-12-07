@@ -198,6 +198,31 @@ class Releases(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'date'):
             package_metadata(self.root)
 
+    def test_snapshot_after_a_dated_release_omits_that_date(self):
+        source = self.note_source('  Bugfixes:\n    - Keep delivered cargo.\n')
+        released = self.bump()
+        finalize(self.root, '2031-02-03', source)
+        notes = self.root / 'changelog' / 'unreleased'
+        notes.mkdir(parents=True, exist_ok=True)
+        (notes / 'next.txt').write_text('  Features:\n    - Next change.\n')
+        info, text = package_metadata(self.root)
+        self.assertNotIn('date', info)
+        self.assertNotEqual(info['version'], released)
+        newest = text.split(SEPARATOR)[1]
+        self.assertIn('Development snapshot.', newest)
+        self.assertNotIn('Date:', newest)
+        self.assertIn('Date: 2031-02-03', text.split(SEPARATOR, 2)[2])
+        self.assertEqual(json.loads((self.root / 'info.json').read_text())['date'], '2031-02-03')
+        archive, _ = build(self.output, self.root)
+        folder = f'jatz-distribution_{info["version"]}'
+        with zipfile.ZipFile(archive) as zipped:
+            zipped_info = json.loads(zipped.read(folder + '/info.json'))
+            zipped_notes = zipped.read(folder + '/changelog.txt').decode()
+        self.assertNotIn('date', zipped_info)
+        self.assertEqual(zipped_info['version'], info['version'])
+        self.assertNotIn('Date:', zipped_notes.split(SEPARATOR)[1])
+        self.assertIn('Date: 2031-02-03', zipped_notes)
+
     def test_wrong_tag_corrupt_checksum_and_extra_zip_content_are_rejected(self):
         archive, _ = build(self.output, self.root)
         with self.assertRaisesRegex(ValueError, 'tag'):
@@ -491,6 +516,19 @@ class ReleaseDateStamp(unittest.TestCase):
         pending, older = self.pending_and_history()
         self.assertIn('Date: 2026-11-04\n', pending)
         self.assertIn('Date: 2020-01-15\n', older)
+
+    def test_local_retry_copies_the_prepared_date_into_info_json(self):
+        finalize(self.root, '2026-11-04', self.source)
+        changelog = (self.root / 'changelog.txt').read_text()
+        info = json.loads((self.root / 'info.json').read_text())
+        del info['date']
+        (self.root / 'info.json').write_text(json.dumps(info, indent=2) + '\n')
+        finalize(self.root, '2026-12-01')
+        self.assertEqual((self.root / 'changelog.txt').read_text(), changelog)
+        self.assertEqual(json.loads((self.root / 'info.json').read_text())['date'], '2026-11-04')
+        pending, older = self.pending_and_history()
+        self.assertIn('Date: 2026-11-04\n', pending)
+        self.assertEqual(older, 'Date: 2020-01-15\n  Info:\n    - First release.\n')
 
     def test_injected_clock_stamps_the_pacific_day(self):
         from release_metadata import pacific_today
