@@ -69,6 +69,20 @@ def load_layout(path=None):
 LAYOUT = load_layout()
 
 
+def _copyable_day(value):
+    """True when `value` is a real calendar day already written as YYYY-MM-DD.
+
+    Factorio accepts any other date text. A parse failure is that text, not an error.
+    """
+    if not isinstance(value, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', value):
+        return False
+    try:
+        parsed = date.fromisoformat(value)
+    except ValueError:
+        return False
+    return parsed.isoformat() == value
+
+
 def pacific_today(now=None, zone=None):
     """YYYY-MM-DD for an aware instant. The default zone is America/Los_Angeles."""
     if now is None:
@@ -318,7 +332,7 @@ def finalize(root, day=None, source=None, now=None, layout=None):
         # Factorio allows any date text. Only YYYY-MM-DD is copied, and the changelog string is kept as written.
         section = text[len(header):].split(SEPARATOR)[0]
         stamped = next((line[6:] for line in section.splitlines() if line.startswith('Date: ')), None)
-        if stamped and re.fullmatch(r'\d{4}-\d{2}-\d{2}', stamped) and date.fromisoformat(stamped).isoformat() == stamped:
+        if _copyable_day(stamped):
             write_info_date(root, stamped, layout)
         clear_fragments(root, layout)
         return
