@@ -530,6 +530,20 @@ class ReleaseDateStamp(unittest.TestCase):
         self.assertIn('Date: 2026-11-04\n', pending)
         self.assertEqual(older, 'Date: 2020-01-15\n  Info:\n    - First release.\n')
 
+    def test_local_retry_keeps_a_legacy_changelog_date(self):
+        for legacy in ('03. 02. 2031', '20310203'):
+            with self.subTest(legacy=legacy):
+                self.write_release('0.1.1')
+                text = (SEPARATOR + 'Version: 0.1.1\nDate: ' + legacy
+                        + '\n  Info:\n    - No player-facing changes.\n' + self.history)
+                (self.root / 'changelog.txt').write_text(text)
+                finalize(self.root, '2026-12-01')
+                self.assertEqual((self.root / 'changelog.txt').read_text(), text)
+                self.assertNotIn('date', json.loads((self.root / 'info.json').read_text()))
+                info, notes = package_metadata(self.root)
+                self.assertNotIn('date', info)
+                self.assertIn('Date: ' + legacy, notes)
+
     def test_injected_clock_stamps_the_pacific_day(self):
         from release_metadata import pacific_today
         # 07:30 UTC is still the previous evening in Pacific, both in winter (PST) and summer (PDT).

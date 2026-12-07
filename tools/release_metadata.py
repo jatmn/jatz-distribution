@@ -315,10 +315,11 @@ def finalize(root, day=None, source=None, now=None, layout=None):
     if source is None and notes is None and text.startswith(header):
         validate_notes(text, info['version'])
         # A retry after a failed info.json write copies the prepared section's day. It does not pick a new one.
+        # Factorio allows any date text. Only YYYY-MM-DD is copied, and the changelog string is kept as written.
         section = text[len(header):].split(SEPARATOR)[0]
         stamped = next((line[6:] for line in section.splitlines() if line.startswith('Date: ')), None)
-        if stamped:
-            write_info_date(root, date.fromisoformat(stamped).isoformat(), layout)
+        if stamped and re.fullmatch(r'\d{4}-\d{2}-\d{2}', stamped) and date.fromisoformat(stamped).isoformat() == stamped:
+            write_info_date(root, stamped, layout)
         clear_fragments(root, layout)
         return
     # An explicit source is authoritative, including when its last note was withdrawn.
