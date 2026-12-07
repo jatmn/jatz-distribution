@@ -702,36 +702,38 @@ local function add_circuit(section, entity)
   end
 end
 
--- Save just the changed field on a ghost so independent edits from other players survive.
+-- Save just the changed field. The other controls can still show an older draft (a constant being
+-- typed, a signal already replaced elsewhere), and reading them back would overwrite the newer
+-- value. An unfinished "-" is not a number yet: a ghost keeps its saved constant, and a built
+-- depot stores 0.
 local function apply_condition(entity, element, text)
-  local row = element.parent
   local depot_settings = editor(entity)
   local circuit = depot_settings.get_circuit(entity)
-  if not circuit then
+  local field = circuit and CIRCUIT_FIELDS[element.name]
+  if not field then
     return
   end
-  local typing = element.name == CIRCUIT_CONSTANT
-  local constant = tonumber(typing and text or row[CIRCUIT_CONSTANT].text)
-  local ghost = entity.type == "entity-ghost"
-  if ghost and typing and constant == nil then
-    return
-  end
-  local condition = {
-    first_signal = row[CIRCUIT_FIRST].elem_value,
-    comparator = COMPARATORS[row[CIRCUIT_COMPARATOR].selected_index],
-    second_signal = row[CIRCUIT_SECOND].elem_value,
-    constant = constant or 0,
-  }
-  if ghost then
-    local field = CIRCUIT_FIELDS[element.name]
-    circuit.condition[field] = condition[field]
-    condition = circuit.condition
-  end
-  depot_settings.set_circuit(entity, circuit.enabled, condition)
-  if typing then
-    show_circuit_status(row.parent, entity)
+  local value
+  if field == "constant" then
+    value = tonumber(text)
+    if value == nil then
+      if entity.type == "entity-ghost" then
+        return
+      end
+      value = 0
+    end
+  elseif field == "comparator" then
+    value = COMPARATORS[element.selected_index]
   else
-    show_condition(row.parent, entity)
+    value = element.elem_value
+  end
+  circuit.condition[field] = value
+  depot_settings.set_circuit(entity, circuit.enabled, circuit.condition)
+  local section = element.parent.parent
+  if field == "constant" then
+    show_circuit_status(section, entity)
+  else
+    show_condition(section, entity)
   end
 end
 

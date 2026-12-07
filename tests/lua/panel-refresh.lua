@@ -51,6 +51,23 @@ return function(h)
   nth[30]()
   check("after typing stops the circuit constant shows the saved number", constant.text == "0")
 
+  constant.text = "7"
+  fire("on_gui_text_changed", { player_index = 42, element = constant, text = "7" })
+  assert(logistics.set_circuit(entity, true, {
+    first_signal = { type = "virtual", name = "signal-A" },
+    comparator = ">",
+    constant = 42,
+  }, "network"))
+  nth[30]()
+  local comparator = circuit.condition_row.jatz_circuit_comparator
+  comparator.selected_index = 1
+  fire("on_gui_selection_state_changed", { player_index = 42, element = comparator })
+  local saved = logistics.get_circuit(entity)
+  check(
+    "editing the comparator keeps a constant saved while the old draft is still showing",
+    constant.text == "7" and saved.condition.constant == 42 and saved.condition.comparator == "<"
+  )
+
   local saved_counts = logistics.freighter_counts
   logistics.freighter_counts = function()
     return 0, 4, 100
