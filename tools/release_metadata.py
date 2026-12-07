@@ -7,9 +7,11 @@ file per change, so ordinary pull requests do not edit changelog.txt. The releas
 workflow folds those files into changelog.txt and then removes them.
 
 Each refresh stamps the same calendar day on the newest changelog section and on
-info.json's top-level "date". The day is today in America/Los_Angeles. A later
-refresh overwrites that pending day. Older sections are copied through unchanged,
-and the published zip uses the committed files with no second date at merge time.
+info.json's top-level "date". The day is today in the configured timezone,
+America/Los_Angeles unless tools/release-metadata.json or --config sets another.
+A later refresh overwrites that pending day. Older sections are copied through
+unchanged, and the published zip uses the committed files with no second date
+at merge time.
 
 Copy this file into another mod as-is. Override paths or the timezone with
 tools/release-metadata.json, or pass --config. Keys: timezone, info, changelog,
@@ -18,8 +20,10 @@ notes, version_file, manifest. Values are paths inside the repository.
 import argparse
 from datetime import date, datetime, timezone
 import json
+import os
 from pathlib import Path
 import re
+import tempfile
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -270,6 +274,29 @@ def read_info(root, layout=None):
     return info
 
 
+def _replace_text(path, text):
+    """Write `text` beside `path`, then replace the file. A failed write leaves the original."""
+    descriptor, temporary = tempfile.mkstemp(prefix=f'.{path.name}.', dir=path.parent)
+    try:
+        with os.fdopen(descriptor, 'w', encoding='utf-8', newline='\n') as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        umask = os.umask(0)
+        os.umask(umask)
+        os.chmod(temporary, 0o666 & ~umask)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def _render_info(info):
+    if not isinstance(info, dict):
+        raise ValueError('info.json must be a JSON object')
+    return json.dumps(info, indent=2, ensure_ascii=False) + '\n'
+
+
 def write_info_date(root, day, layout=None):
     """Set info.json's top-level date, keeping every other field. The key sits after version."""
     layout = layout or LAYOUT
@@ -286,9 +313,22 @@ def write_info_date(root, day, layout=None):
             ordered['date'] = day
     if 'date' not in ordered:
         ordered['date'] = day
-    rendered = json.dumps(ordered, indent=2, ensure_ascii=False) + '\n'
+    rendered = _render_info(ordered)
     if path.read_text() != rendered:
-        path.write_text(rendered)
+        _replace_text(path, rendered)
+
+
+def clear_info_date(root, layout=None):
+    """Remove info.json's top-level date when a prepared section has none to copy."""
+    layout = layout or LAYOUT
+    path = root / layout['info']
+    info = json.loads(path.read_text())
+    if not isinstance(info, dict):
+        raise ValueError('info.json must be a JSON object')
+    if 'date' not in info:
+        return
+    rendered = _render_info({key: value for key, value in info.items() if key != 'date'})
+    _replace_text(path, rendered)
 
 
 def package_metadata(root, layout=None):
@@ -298,11 +338,16 @@ def package_metadata(root, layout=None):
     history = released_history(text)
     notes = collect_notes(notes_dir(root, layout))
     validate_notes(history, info['version'])
-    # A stable package ships the committed date. It does not invent one, and it rejects a mismatch.
-    if notes is None and 'date' in info:
+    # A stable package ships the committed date. It does not invent one.
+    # A real YYYY-MM-DD on the newest section must be in info.json and match.
+    # Other date text stays in the changelog and must not be paired with an info.json date.
+    if notes is None:
         section = history.split(SEPARATOR, 2)[1]
         stamped = next((line[6:] for line in section.splitlines() if line.startswith('Date: ')), None)
-        if stamped != info['date']:
+        if _copyable_day(stamped):
+            if info.get('date') != stamped:
+                raise ValueError('info.json date does not match the newest changelog section')
+        elif 'date' in info:
             raise ValueError('info.json date does not match the newest changelog section')
     if notes is not None:
         # The snapshot section has no Date line, so it must not keep the previous release's day.
@@ -317,7 +362,7 @@ def package_metadata(root, layout=None):
 
 
 def finalize(root, day=None, source=None, now=None, layout=None):
-    """Write the pending section. `day` wins; otherwise `now` (or the current instant) supplies the Pacific day."""
+    """Write the pending section. `day` wins; otherwise `now` (or the current instant) supplies the configured day."""
     layout = layout or LAYOUT
     info = read_info(root, layout)
     day = pacific_today(now, layout['timezone']) if day is None else date.fromisoformat(day).isoformat()
@@ -328,12 +373,14 @@ def finalize(root, day=None, source=None, now=None, layout=None):
     fragment_files(notes_dir(root, layout))  # Reject a symlink note directory before writing.
     if source is None and notes is None and text.startswith(header):
         validate_notes(text, info['version'])
-        # A retry after a failed info.json write copies the prepared section's day. It does not pick a new one.
-        # Factorio allows any date text. Only YYYY-MM-DD is copied, and the changelog string is kept as written.
+        # A retry copies a prepared YYYY-MM-DD into info.json and does not pick a new day.
+        # Any other date text stays in the changelog. A stale info.json date is removed so packaging agrees.
         section = text[len(header):].split(SEPARATOR)[0]
         stamped = next((line[6:] for line in section.splitlines() if line.startswith('Date: ')), None)
         if _copyable_day(stamped):
             write_info_date(root, stamped, layout)
+        else:
+            clear_info_date(root, layout)
         clear_fragments(root, layout)
         return
     # An explicit source is authoritative, including when its last note was withdrawn.
@@ -341,7 +388,7 @@ def finalize(root, day=None, source=None, now=None, layout=None):
     body = notes if notes and notes.strip() else '  Info:\n    - No player-facing changes.\n'
     result = header + f'Date: {day}\n' + body + history
     validate_notes(result, info['version'])
-    path.write_text(result)
+    _replace_text(path, result)
     write_info_date(root, day, layout)
     clear_fragments(root, layout)
 
@@ -349,7 +396,7 @@ def finalize(root, day=None, source=None, now=None, layout=None):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=ROOT, help='Mod repository root')
-    parser.add_argument('--date', help='Release day YYYY-MM-DD. Default: today in America/Los_Angeles')
+    parser.add_argument('--date', help='Release day YYYY-MM-DD. Default: today in the configured timezone')
     parser.add_argument('--now', help='Timezone-aware ISO-8601 instant used when --date is omitted')
     parser.add_argument('--notes-from', type=Path,
                         help='Directory with the trusted changelog and unreleased note files')

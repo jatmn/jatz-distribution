@@ -113,7 +113,7 @@ jobs:
             git show "$GITHUB_SHA:$path" > "$notes/$path"
           done < <(git ls-tree -r "$GITHUB_SHA" -- changelog/unreleased)
           git checkout -B "$branch" FETCH_HEAD
-          python3 tools/release_metadata.py --date "$(TZ=America/Los_Angeles date +%F)" --notes-from "$notes"
+          python3 tools/release_metadata.py --notes-from "$notes"
           python3 tools/package_mod.py
           python3 tools/validate_package.py
           if git diff --quiet -- info.json changelog.txt changelog/unreleased; then exit 0; fi
