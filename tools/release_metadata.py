@@ -1,27 +1,81 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LGPL-3.0-only
-"""Keep release versions and Factorio notes consistent without changing gameplay.
+"""Assemble Factorio release notes and stamp the pending release date.
 
 Player-facing notes for the next release live in changelog/unreleased/*.txt, one
 file per change, so ordinary pull requests do not edit changelog.txt. The release
 workflow folds those files into changelog.txt and then removes them.
+
+Each refresh stamps the same calendar day on the newest changelog section and on
+info.json's top-level "date". The day is today in America/Los_Angeles. A later
+refresh overwrites that pending day. Older sections are copied through unchanged,
+and the published zip uses the committed files with no second date at merge time.
+
+Copy this file into another mod as-is. Override paths or the timezone with
+tools/release-metadata.json, or pass --config. Keys: timezone, info, changelog,
+notes, version_file, manifest. Values are paths inside the repository.
 """
 import argparse
-from datetime import date
+from datetime import date, datetime, timezone
 import json
 from pathlib import Path
 import re
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 SEPARATOR = '-' * 99 + '\n'
 PENDING = SEPARATOR + 'Version: Unreleased\n'
-NOTES = Path('changelog/unreleased')
+# Release Please's simple manifest layout. A copied repo can replace these.
+DEFAULT_CONFIG = {
+    'timezone': 'America/Los_Angeles',
+    'info': 'info.json',
+    'changelog': 'changelog.txt',
+    'notes': 'changelog/unreleased',
+    'version_file': '.github/version.txt',
+    'manifest': '.github/release-please-manifest.json',
+}
 # Factorio shows categories in this order. Names outside it follow, alphabetically.
 CATEGORY_ORDER = (
     'Major Features', 'Features', 'Minor Features', 'Graphics', 'Sounds', 'Optimizations',
     'Balancing', 'Combat', 'Circuit Network', 'Changes', 'Bugfixes', 'Modding', 'Scripting',
     'Gui', 'Info',
 )
+
+
+def load_layout(path=None):
+    """Default paths, plus tools/release-metadata.json or an explicit config file."""
+    layout = dict(DEFAULT_CONFIG)
+    if path is None:
+        bundled = Path(__file__).resolve().parent / 'release-metadata.json'
+        path = bundled if bundled.is_file() else None
+    if path is not None:
+        overrides = json.loads(Path(path).read_text())
+        if not isinstance(overrides, dict):
+            raise ValueError('Release metadata config must be a JSON object')
+        unknown = sorted(set(overrides) - set(DEFAULT_CONFIG))
+        if unknown:
+            raise ValueError('Unknown release metadata setting: ' + ', '.join(unknown))
+        layout.update(overrides)
+    for key in ('info', 'changelog', 'notes', 'version_file', 'manifest'):
+        value = layout[key]
+        if (not isinstance(value, str) or not value or Path(value).is_absolute() or '..' in Path(value).parts):
+            raise ValueError(f'Release metadata path must stay inside the repository: {key}')
+    if not isinstance(layout['timezone'], str) or not layout['timezone']:
+        raise ValueError('Release metadata timezone must be a zone name')
+    ZoneInfo(layout['timezone'])
+    return layout
+
+
+LAYOUT = load_layout()
+
+
+def pacific_today(now=None, zone=None):
+    """YYYY-MM-DD for an aware instant. The default zone is America/Los_Angeles."""
+    if now is None:
+        now = datetime.now(timezone.utc)
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError('Clock instant must be timezone-aware')
+    return now.astimezone(ZoneInfo(zone or LAYOUT['timezone'])).date().isoformat()
 
 
 def version_parts(value):
@@ -42,8 +96,8 @@ def split_notes(text):
     return notes, separator + history
 
 
-def notes_dir(root):
-    return root / NOTES
+def notes_dir(root, layout=None):
+    return root / (layout or LAYOUT)['notes']
 
 
 def fragment_files(directory):
@@ -121,26 +175,28 @@ def collect_notes(directory):
     return assemble(files)
 
 
-def has_pending_notes(root):
-    if split_notes((root / 'changelog.txt').read_text())[0] is not None:
+def has_pending_notes(root, layout=None):
+    layout = layout or LAYOUT
+    if split_notes((root / layout['changelog']).read_text())[0] is not None:
         return True
-    return bool(fragment_files(notes_dir(root)))
+    return bool(fragment_files(notes_dir(root, layout)))
 
 
-def load_pending(root, source):
+def load_pending(root, source, layout=None):
+    layout = layout or LAYOUT
     if source is None:
-        return collect_notes(notes_dir(root)), released_history((root / 'changelog.txt').read_text())
+        return collect_notes(notes_dir(root, layout)), released_history((root / layout['changelog']).read_text())
     source = Path(source)
     if source.is_symlink() or not source.is_dir():
         raise ValueError('--notes-from must be a directory')
-    changelog = source / 'changelog.txt'
+    changelog = source / layout['changelog']
     if changelog.is_symlink() or not changelog.is_file():
         raise ValueError('--notes-from must contain changelog.txt')
-    return collect_notes(source / NOTES), released_history(changelog.read_text())
+    return collect_notes(source / layout['notes']), released_history(changelog.read_text())
 
 
-def clear_fragments(root):
-    for path in fragment_files(notes_dir(root)):
+def clear_fragments(root, layout=None):
+    for path in fragment_files(notes_dir(root, layout)):
         path.unlink()
 
 
@@ -184,23 +240,56 @@ def validate_notes(text, expected):
                 raise ValueError('Invalid changelog line')
 
 
-def read_info(root):
-    info = json.loads((root / 'info.json').read_text())
+def read_info(root, layout=None):
+    layout = layout or LAYOUT
+    info = json.loads((root / layout['info']).read_text())
     version_parts(info['version'])
     if not re.fullmatch(r'[A-Za-z0-9_-]+', info['name']):
         raise ValueError('Invalid mod name')
-    manifest = json.loads((root / '.github/release-please-manifest.json').read_text())
-    if manifest.get('.') != info['version'] or (root / '.github/version.txt').read_text().strip() != info['version']:
+    if 'date' in info:
+        if not isinstance(info['date'], str) or date.fromisoformat(info['date']).isoformat() != info['date']:
+            raise ValueError('info.json date must be YYYY-MM-DD')
+    manifest = json.loads((root / layout['manifest']).read_text())
+    recorded = (root / layout['version_file']).read_text().strip()
+    if manifest.get('.') != info['version'] or recorded != info['version']:
         raise ValueError('Release version records must match info.json')
     return info
 
 
-def package_metadata(root):
-    info = read_info(root)
-    text = (root / 'changelog.txt').read_text()
+def write_info_date(root, day, layout=None):
+    """Set info.json's top-level date, keeping every other field. The key sits after version."""
+    layout = layout or LAYOUT
+    path = root / layout['info']
+    info = json.loads(path.read_text())
+    if not isinstance(info, dict):
+        raise ValueError('info.json must be a JSON object')
+    ordered = {}
+    for key, value in info.items():
+        if key == 'date':
+            continue
+        ordered[key] = value
+        if key == 'version':
+            ordered['date'] = day
+    if 'date' not in ordered:
+        ordered['date'] = day
+    rendered = json.dumps(ordered, indent=2, ensure_ascii=False) + '\n'
+    if path.read_text() != rendered:
+        path.write_text(rendered)
+
+
+def package_metadata(root, layout=None):
+    layout = layout or LAYOUT
+    info = read_info(root, layout)
+    text = (root / layout['changelog']).read_text()
     history = released_history(text)
-    notes = collect_notes(notes_dir(root))
+    notes = collect_notes(notes_dir(root, layout))
     validate_notes(history, info['version'])
+    # A stable package ships the committed date. It does not invent one, and it rejects a mismatch.
+    if notes is None and 'date' in info:
+        section = history.split(SEPARATOR, 2)[1]
+        stamped = next((line[6:] for line in section.splitlines() if line.startswith('Date: ')), None)
+        if stamped != info['date']:
+            raise ValueError('info.json date does not match the newest changelog section')
     if notes is not None:
         major, minor, patch = version_parts(info['version'])
         info = {**info, 'version': f'{major}.{minor}.{patch + 1}'}
@@ -211,35 +300,43 @@ def package_metadata(root):
     return info, text
 
 
-def finalize(root, day, source=None):
-    info = read_info(root)
-    day = date.fromisoformat(day).isoformat()
-    path = root / 'changelog.txt'
+def finalize(root, day=None, source=None, now=None, layout=None):
+    """Write the pending section. `day` wins; otherwise `now` (or the current instant) supplies the Pacific day."""
+    layout = layout or LAYOUT
+    info = read_info(root, layout)
+    day = pacific_today(now, layout['timezone']) if day is None else date.fromisoformat(day).isoformat()
+    path = root / layout['changelog']
     text = path.read_text()
     header = SEPARATOR + f'Version: {info["version"]}\n'
-    notes, history = load_pending(root, source)
-    fragment_files(notes_dir(root))  # Reject a symlink note directory before writing.
-    if source is not None and text.startswith(header):
-        prior_date = next((line[6:] for line in text[len(header):].split(SEPARATOR)[0].splitlines()
-                           if line.startswith('Date: ')), None)
-        if prior_date:
-            day = date.fromisoformat(prior_date).isoformat()
+    notes, history = load_pending(root, source, layout)
+    fragment_files(notes_dir(root, layout))  # Reject a symlink note directory before writing.
     if source is None and notes is None and text.startswith(header):
         validate_notes(text, info['version'])
-        clear_fragments(root)
+        clear_fragments(root, layout)
         return  # No new source: a local retry keeps the prepared section and its date.
     # An explicit source is authoritative, including when its last note was withdrawn.
+    # `history` is every older section, unchanged. Only this newest section gets `day`.
     body = notes if notes and notes.strip() else '  Info:\n    - No player-facing changes.\n'
     result = header + f'Date: {day}\n' + body + history
     validate_notes(result, info['version'])
     path.write_text(result)
-    clear_fragments(root)
+    write_info_date(root, day, layout)
+    clear_fragments(root, layout)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--date', required=True, help='UTC release preparation date, YYYY-MM-DD')
+    parser.add_argument('--root', type=Path, default=ROOT, help='Mod repository root')
+    parser.add_argument('--date', help='Release day YYYY-MM-DD. Default: today in America/Los_Angeles')
+    parser.add_argument('--now', help='Timezone-aware ISO-8601 instant used when --date is omitted')
     parser.add_argument('--notes-from', type=Path,
-                        help='Directory with main changelog.txt and changelog/unreleased notes')
+                        help='Directory with the trusted changelog and unreleased note files')
+    parser.add_argument('--config', type=Path, help='JSON overrides for paths and timezone')
     args = parser.parse_args()
-    finalize(ROOT, args.date, args.notes_from)
+    layout = load_layout(args.config) if args.config is not None else LAYOUT
+    instant = None
+    if args.now is not None:
+        instant = datetime.fromisoformat(args.now.replace('Z', '+00:00'))
+        if instant.tzinfo is None or instant.utcoffset() is None:
+            raise SystemExit('--now must include a timezone offset')
+    finalize(args.root, args.date, args.notes_from, now=instant, layout=layout)
