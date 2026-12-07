@@ -607,6 +607,18 @@ class ReleaseDateStamp(unittest.TestCase):
         self.assertFalse(any(name.startswith('.changelog.txt.') or name.startswith('.info.json.')
                              for name in os.listdir(self.root)))
 
+    def test_atomic_replace_keeps_existing_permissions(self):
+        info_path = self.root / 'info.json'
+        changelog_path = self.root / 'changelog.txt'
+        os.chmod(info_path, 0o640)
+        os.chmod(changelog_path, 0o640)
+        finalize(self.root, '2026-11-04', self.source)
+        self.assertEqual(info_path.stat().st_mode & 0o777, 0o640)
+        self.assertEqual(changelog_path.stat().st_mode & 0o777, 0o640)
+        finalize(self.root, '2026-11-20', self.source)
+        self.assertEqual(info_path.stat().st_mode & 0o777, 0o640)
+        self.assertEqual(changelog_path.stat().st_mode & 0o777, 0o640)
+
     def test_local_retry_clears_a_stale_info_date_without_a_copyable_day(self):
         cases = (
             ('missing', ''),

@@ -6,8 +6,8 @@ The latest test result for each area of the mod. When you test an area again, re
 
 Branch `cursor/stamp-pacific-release-date-6b49`. Python 3.12.3 on Linux. No Factorio run: the change is release metadata and its documentation. `info.json`'s `date` is not read while the game runs.
 
-- The new release-date checks failed on `9e29d5b` and pass with this change. An interrupted write leaves `changelog.txt` and `info.json` as they were. A retry clears a stale `info.json` date when the prepared section has no real `YYYY-MM-DD`. A stable package rejects a missing or different `info.json` date when that section has one. An omitted date follows the configured timezone, and an explicit `--date` still wins. The prepare job's metadata command is executed with the clock held at 07:30 UTC on 2026-12-08 and stamps 2026-12-07.
-- `tools/test_releases.py`: 29 tests passed. `tools/test_ci_changes.py ReleaseNotesHoldTests`: 3 tests passed. `tools/test_portal_page.py`: 7 tests passed.
+- The new release-date checks failed on `9e29d5b` and pass with this change. An interrupted write leaves `changelog.txt` and `info.json` as they were. A retry clears a stale `info.json` date when the prepared section has no real `YYYY-MM-DD`. A stable package rejects a missing or different `info.json` date when that section has one. An omitted date follows the configured timezone, and an explicit `--date` still wins. The prepare job's metadata command is executed with the clock held at 07:30 UTC on 2026-12-08 and stamps 2026-12-07. Replacing those files keeps a `0640` mode; that check failed while the replacement applied the umask.
+- `tools/test_releases.py`: 30 tests passed. `tools/test_ci_changes.py ReleaseNotesHoldTests`: 3 tests passed. `tools/test_portal_page.py`: 7 tests passed.
 - Ruff 0.17.3 on `tools/release_metadata.py` and `tools/test_releases.py` passed. `git diff --check` passed.
 
 ## Liquid freighter storage dispatch (December 6, 2026)
