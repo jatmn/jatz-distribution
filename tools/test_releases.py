@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -1318,10 +1319,34 @@ class ReleaseDateStamp(unittest.TestCase):
         text = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-11-04\n  Info:\n'
                 '    - Pending.\n' + self.history)
         (self.root / 'changelog.txt').write_text(text)
-        with patch.dict(os.environ, {'PATH': '/usr/bin:/bin'}):
+        with patch.dict(os.environ, {'PATH': '/usr/bin:/bin'}, clear=False):
             with patch('release_metadata.shutil.which', return_value=None):
                 finalize(self.root, '2026-12-08')
         self.assertIn('Date: 2026-12-08\n', (self.root / 'changelog.txt').read_text())
+
+    def test_explicit_date_restamp_requires_git_when_git_dir_is_set(self):
+        self.write_release('0.1.1', info_date='2026-11-04')
+        text = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-11-04\n  Info:\n'
+                '    - Pending.\n' + self.history)
+        (self.root / 'changelog.txt').write_text(text)
+        self._commit_release()
+        self._git('tag', 'v0.1.1')
+        git_dir = self.root / '.git'
+        work = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, work)
+        for name in ('info.json', 'changelog.txt', '.github'):
+            source = self.root / name
+            if source.is_dir():
+                shutil.copytree(source, work / name)
+            else:
+                shutil.copy2(source, work)
+        before = (work / 'changelog.txt').read_text()
+        env = {'PATH': '/usr/bin:/bin', 'GIT_DIR': str(git_dir), 'GIT_WORK_TREE': str(work)}
+        with patch.dict(os.environ, env, clear=False):
+            with patch('release_metadata.shutil.which', return_value=None):
+                with self.assertRaisesRegex(ValueError, 'git is required'):
+                    finalize(work, '2026-12-08')
+        self.assertEqual((work / 'changelog.txt').read_text(), before)
 
     def test_date_restamp_refuses_a_broken_worktree(self):
         self.write_release('0.1.1', info_date='2026-11-04')

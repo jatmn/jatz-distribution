@@ -865,6 +865,13 @@ def _git_metadata_on_path(path):
         current = parent
 
 
+def _git_metadata_present(path):
+    """True when git metadata is on disk or configured through the environment."""
+    if os.environ.get('GIT_DIR', '').strip():
+        return True
+    return _git_metadata_on_path(path)
+
+
 def _release_tag_name(root, version):
     """Tag for `version` from release-please config.
 
@@ -987,7 +994,7 @@ def _assert_date_may_restamp(root, version, *, require_git=True):
     has no tag to check, even for an explicit ``--date`` restamp. A nested ``--root``
     inside a work tree still sees local and remote tags.
     """
-    if not _git_metadata_on_path(root):
+    if not _git_metadata_present(root):
         if shutil.which('git') is None:
             return
         inside = _git(root, 'rev-parse', '--is-inside-work-tree')
