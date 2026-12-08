@@ -214,6 +214,10 @@ local function wrap(value)
 end
 depot_circuit.wrap = wrap
 
+function depot_circuit.compare(comparator, a, b)
+  return (COMPARE[comparator] or COMPARE["<"])(wrap(a), wrap(b))
+end
+
 -- The non-zero signals of `totals` (values by key) in `order`, wrapped.
 local function nonzero(totals, order)
   local signals = {}

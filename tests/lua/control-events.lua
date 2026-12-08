@@ -43,6 +43,7 @@ for _, name in ipairs({
   "on_player_main_inventory_changed",
   "on_player_mined_entity",
   "on_player_mined_tile",
+  "on_player_removed",
   "on_player_rotated_entity",
   "on_player_setup_blueprint",
   "on_pre_build",
@@ -62,6 +63,8 @@ for _, name in ipairs({
   "on_space_platform_mined_entity",
   "on_space_platform_mined_tile",
   "on_space_platform_pre_mined",
+  "on_surface_cleared",
+  "on_surface_deleted",
   "on_technology_effects_reset",
   "on_tick",
   "on_undo_applied",
@@ -3336,8 +3339,17 @@ do -- The road network monitor shows what the provider and buffer depots on its 
   local function holding(entity, contents)
     entity.get_inventory = function()
       return {
-        get_item_count = function()
-          return 0
+        valid = true,
+        get_item_count = function(id)
+          local name = type(id) == "table" and id.name or id
+          local grade = type(id) == "table" and id.quality or "normal"
+          local total = 0
+          for _, item in ipairs(contents) do
+            if item.name == name and (item.quality or "normal") == grade then
+              total = total + item.count
+            end
+          end
+          return total
         end,
         get_contents = function()
           return contents
@@ -5213,6 +5225,81 @@ do -- Undoing a request depot replaced by a buffer depot by hand (one undo item:
   fire("on_undo_applied", { player_index = 20, actions = { action(930, "removed-entity", "jatz-request-depot") } })
   check("a removal undone alone is left as the game made it", calls.cancelled == nil and calls.upgrade == nil)
   surface.find_entities_filtered = search
+end
+
+do -- Deleting or clearing a surface and removing a player clean up their storage entries.
+  storage.road_lengths = { [99] = { lengths = { a = 1 }, ticks = { a = 0 } } }
+  storage.road_versions = { [99] = 3 }
+  storage.road_cuts = { [99] = 10 }
+  storage.depot_index = { [99] = { provider = { [1] = true } } }
+  storage.check_phases = { ["99 item iron-plate"] = 5, ["1 item iron-plate"] = 7 }
+  storage.tunnel_portals = { [9991] = { surface_index = 99 } }
+  storage.tunnel_surfaces = { [99] = 1 }
+  storage.tunnel_nets = { [99] = { count = 1 } }
+  storage.tunnel_legs = { [99] = { lengths = {} } }
+  storage.tunnel_waiters = { [99] = { a = {} } }
+  storage.tunnel_leg_asks = { [9992] = { surface_index = 99 } }
+  storage.road_monitor_dirty = { [99] = true }
+  storage.depot_roads[9993] = { phase = "owned", surface = 99, x = 1, y = 1 }
+  storage.asphalt_obstacles = { [9994] = { surface_index = 99, area = {} } }
+  storage.searches = { [9995] = { surface_index = 99 } }
+  storage.road_answers = { { search = { surface_index = 99 } }, { search = { surface_index = 1 } } }
+  fire("on_surface_deleted", { surface_index = 99 })
+  check(
+    "on_surface_deleted cleans surface-keyed logistics, tunnel, monitor, depot-road and obstacle state",
+    storage.road_lengths[99] == nil
+      and storage.road_versions[99] == nil
+      and storage.road_cuts[99] == nil
+      and storage.depot_index[99] == nil
+      and storage.check_phases["99 item iron-plate"] == nil
+      and storage.check_phases["1 item iron-plate"] == 7
+      and storage.tunnel_portals[9991] == nil
+      and storage.tunnel_surfaces[99] == nil
+      and storage.tunnel_nets[99] == nil
+      and storage.tunnel_legs[99] == nil
+      and storage.tunnel_waiters[99] == nil
+      and storage.tunnel_leg_asks[9992] == nil
+      and storage.road_monitor_dirty[99] == nil
+      and storage.depot_roads[9993] == nil
+      and storage.asphalt_obstacles[9994] == nil
+      and storage.searches[9995] == nil
+      and #storage.road_answers == 1
+      and storage.road_answers[1].search.surface_index == 1
+  )
+  storage.road_lengths[98] = { lengths = { b = 2 }, ticks = { b = 0 } }
+  storage.road_versions[98] = 1
+  fire("on_surface_cleared", { surface_index = 98 })
+  check(
+    "on_surface_cleared cleans cleared-surface caches",
+    storage.road_lengths[98] == nil and storage.road_versions[98] == nil
+  )
+
+  storage.depot_builds = { [77] = { tick = 1 } }
+  storage.depot_swap_hands = { [77] = { unit_number = 1, tick = 1 } }
+  storage.undo_pending = { [77] = { { key = "a" } } }
+  storage.undo_mining = { [77] = { unit_number = 1 } }
+  storage.undo_marked = { [9996] = { player_index = 77 } }
+  storage.request_gui = { [77] = { valid = false } }
+  storage.slot_hovered = { [77] = true }
+  storage.pocket_freighters = { [77] = 2 }
+  storage.monitor_gui = { [77] = { valid = false } }
+  storage.network_gui = { [77] = { tab = 1 } }
+  storage.network_data = { [1] = { tick = 1 } }
+  fire("on_player_removed", { player_index = 77 })
+  check(
+    "on_player_removed cleans all per-player storage entries",
+    storage.depot_builds == nil
+      and storage.depot_swap_hands == nil
+      and storage.undo_pending == nil
+      and storage.undo_mining == nil
+      and storage.undo_marked == nil
+      and storage.request_gui[77] == nil
+      and storage.slot_hovered[77] == nil
+      and storage.pocket_freighters[77] == nil
+      and storage.monitor_gui[77] == nil
+      and storage.network_gui[77] == nil
+      and storage.network_data == nil
+  )
 end
 
 require("tests.lua.network-events")({

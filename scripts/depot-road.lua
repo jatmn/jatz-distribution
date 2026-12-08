@@ -209,4 +209,16 @@ function depot_road.lay_all(names)
   return laid
 end
 
+function depot_road.on_surface_removed(surface_index)
+  local all = storage.depot_roads
+  if not all then
+    return
+  end
+  for id, record in pairs(all) do
+    if type(record) == "table" and record.surface == surface_index then
+      all[id] = nil
+    end
+  end
+end
+
 return depot_road

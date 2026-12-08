@@ -9,6 +9,7 @@ local quality = require("scripts.quality")
 local IDS = quality.ids
 
 local ledger = {}
+local EMPTY = {}
 
 -- scripts/logistics.lua's helpers, from ledger.install.
 local inventory, trips_of, upgrade, TO_PROVIDER, TO_REQUEST
@@ -74,12 +75,15 @@ end
 
 -- Whether two tables of amounts by key (either may be nil, for none) are the same.
 local function same(a, b)
-  for k, amount in pairs(a or {}) do
+  if a == b then
+    return true
+  end
+  for k, amount in pairs(a or EMPTY) do
     if not b or b[k] ~= amount then
       return false
     end
   end
-  for k in pairs(b or {}) do
+  for k in pairs(b or EMPTY) do
     if not a or a[k] == nil then
       return false
     end
@@ -179,10 +183,12 @@ local function file_coming_one(trip, ended)
       items[trip.item] = spoil_tick
     end
   end
-  if (trip.coming or 0) == amount then
+  local old = trip.coming or 0
+  if old == amount then
     return true
   end
   local coming = storage.coming
+  local coming_totals = not trip.fluid and storage.coming_totals
   local items = coming[trip.request]
   if amount ~= 0 then
     if not items then
@@ -195,16 +201,39 @@ local function file_coming_one(trip, ended)
       items[trip.item] = trips
     end
     trips[trip.key] = amount
+    if coming_totals then
+      local sums = coming_totals[trip.request]
+      if not sums then
+        sums = {}
+        coming_totals[trip.request] = sums
+      end
+      sums[trip.item] = (sums[trip.item] or 0) + amount - old
+    end
     trip.coming = amount
     return true
   end
   local trips = items and items[trip.item]
   if trips then
     trips[trip.key] = nil
-    if next(trips) == nil then
+    local empty_item = next(trips) == nil
+    if coming_totals then
+      local sums = coming_totals[trip.request]
+      if sums then
+        if empty_item then
+          sums[trip.item] = nil
+        else
+          local total = (sums[trip.item] or 0) - old
+          sums[trip.item] = total ~= 0 and total or nil
+        end
+      end
+    end
+    if empty_item then
       items[trip.item] = nil
       if next(items) == nil then
         coming[trip.request] = nil
+        if coming_totals then
+          coming_totals[trip.request] = nil
+        end
       end
       -- Nothing of the item is coming (in any quality): no cargo of it left to spoil.
       local spoiling = storage.spoiling[trip.request]
@@ -250,33 +279,52 @@ local function file_coming(trip, ended)
     return
   end
   local coming = storage.coming
+  local coming_totals = not trip.fluid and storage.coming_totals
   local items = coming[trip.request]
+  local sums = coming_totals and coming_totals[trip.request]
   -- What it filed and no longer brings goes.
-  for k in pairs(filed or {}) do
+  for k, old in pairs(filed or EMPTY) do
     local trips = items and items[k]
     if trips and not (amounts and amounts[k]) then
       trips[trip.key] = nil
-      if next(trips) == nil then
+      local empty_k = next(trips) == nil
+      if sums then
+        if empty_k then
+          sums[k] = nil
+        else
+          local total = (sums[k] or 0) - old
+          sums[k] = total ~= 0 and total or nil
+        end
+      end
+      if empty_k then
         items[k] = nil
       end
     end
   end
-  for k, amount in pairs(amounts or {}) do
+  for k, amount in pairs(amounts or EMPTY) do
     items = items or {}
     coming[trip.request] = items
     local trips = items[k] or {}
     items[k] = trips
     trips[trip.key] = amount
+    if coming_totals then
+      sums = sums or {}
+      coming_totals[trip.request] = sums
+      sums[k] = (sums[k] or 0) + amount - (filed and filed[k] or 0)
+    end
   end
   trip.coming = amounts
   if items and next(items) == nil then
     coming[trip.request] = nil
+    if coming_totals then
+      coming_totals[trip.request] = nil
+    end
     items = nil
   end
   -- Nothing of the item is coming, in any quality: no cargo of it left to spoil.
   local spoiling = not amounts and storage.spoiling[trip.request]
   if spoiling and spoiling[trip.item] then
-    for k in pairs(items or {}) do
+    for k in pairs(items or EMPTY) do
       if quality.split(k) == trip.item then
         return
       end
@@ -313,15 +361,32 @@ do
   end
 
   local function sum(trips, skipped)
+    if not trips then
+      return 0
+    end
     local total = 0
-    for key, amount in pairs(trips or {}) do
+    for key, amount in pairs(trips) do
       if key ~= skipped then
         total = total + amount
       end
     end
     return total
   end
-  local NO_TRIPS = {}
+
+  local function total_of(items, totals, stock, skipped)
+    if totals then
+      local total = totals[stock] or 0
+      if skipped and total ~= 0 then
+        local trips = items[stock]
+        local mine = trips and trips[skipped]
+        if mine then
+          total = total - mine
+        end
+      end
+      return total
+    end
+    return sum(items[stock], skipped)
+  end
 
   function committed(depot, except, only)
     if not (storage.coming and storage.spoiling) then
@@ -329,32 +394,40 @@ do
     end
     local request = depot.request
     local item = request and request.item
-    local spoiling = item and storage.spoiling[depot.entity.unit_number]
+    local unit = depot.unit_number or depot.entity.unit_number
+    local spoiling = item and storage.spoiling[unit]
     local due = spoiling and spoiling[item]
     if due and game.tick >= due then
       file_spoiled(depot, item)
     end
-    local items = item and storage.coming[depot.entity.unit_number]
+    local items = item and storage.coming[unit]
     if not items then
       return 0
     end
     local skipped = except and storage.trips[except]
     skipped = skipped and skipped.key
+    local totals = not depot.fluid and storage.coming_totals and storage.coming_totals[unit]
     if only then
-      return sum(items[only], skipped)
+      return total_of(items, totals, only, skipped)
+    end
+    if depot.fluid or (request.quality == nil and request.comparator == nil) then
+      -- One key, the item's (normal quality, or a fluid): the most common case, O(1) for items.
+      if totals then
+        local total = totals[item] or 0
+        if skipped and total ~= 0 then
+          local trips = items[item]
+          local mine = trips and trips[skipped]
+          if mine then
+            total = total - mine
+          end
+        end
+        return total
+      end
+      return sum(items[item], skipped)
     end
     local total = 0
-    if depot.fluid or (request.quality == nil and request.comparator == nil) then
-      -- One key, the item's (normal quality, or a fluid): the most common case, inlined.
-      for key, amount in pairs(items[item] or NO_TRIPS) do
-        if key ~= skipped then
-          total = total + amount
-        end
-      end
-      return total
-    end
     for _, grade in ipairs(quality.matching(request)) do
-      total = total + sum(items[quality.key(item, grade)], skipped)
+      total = total + total_of(items, totals, quality.key(item, grade), skipped)
     end
     return total
   end
@@ -408,7 +481,16 @@ end
 -- depot is filed again too (`file_coming`), so call it whenever that may have changed: its state,
 -- promise or cargo.
 local function promise(trip, ended)
-  if not (storage.promised and storage.promise_totals and storage.coming and storage.spoiling and trip.key) then
+  if
+    not (
+      storage.promised
+      and storage.promise_totals
+      and storage.coming
+      and storage.coming_totals
+      and storage.spoiling
+      and trip.key
+    )
+  then
     -- A save from before promises were filed: file every trip's (this one's too, if still out).
     return file_promises()
   end
@@ -460,7 +542,7 @@ local function promise(trip, ended)
   local promised, totals = storage.promised, storage.promise_totals
   if filed then
     local items = promised[filed.provider]
-    for k, part in pairs(had or {}) do
+    for k, part in pairs(had or EMPTY) do
       local trips = items and items[k]
       if trips and trips[trip.key] then
         trips[trip.key] = nil
@@ -496,7 +578,8 @@ end
 -- File every trip's promise, and what it is bringing, afresh: on first use in a save from before
 -- they were filed, and after trips were checked against the game as loaded (add_all).
 function file_promises()
-  storage.promised, storage.promise_totals, storage.coming, storage.spoiling = {}, {}, {}, {}
+  storage.promised, storage.promise_totals = {}, {}
+  storage.coming, storage.coming_totals, storage.spoiling = {}, {}, {}
   for id, trip in pairs(storage.trips) do
     trip.key = trip.key or id
     trip.promise, trip.coming = nil, nil
@@ -535,7 +618,7 @@ local function available(provider, item, gross)
   if not (storage.promised and storage.promise_totals) then
     file_promises()
   end
-  local unit_number = provider.entity.unit_number
+  local unit_number = provider.unit_number or provider.entity.unit_number
   if not provider.fluid then
     -- Whole items: their kept total is exact.
     local totals = storage.promise_totals[unit_number]
@@ -543,8 +626,11 @@ local function available(provider, item, gross)
   end
   -- Fluid promises can be fractions: added up afresh, as exact as they are.
   local items = storage.promised[unit_number]
-  for _, amount in pairs(items and items[item] or {}) do
-    count = count - amount
+  local trips = items and items[item]
+  if trips then
+    for _, amount in pairs(trips) do
+      count = count - amount
+    end
   end
   return count
 end

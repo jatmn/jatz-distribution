@@ -133,4 +133,16 @@ function asphalt_obstacles.handle(handler, filters, roads_changed, built)
     expanded
 end
 
+function asphalt_obstacles.on_surface_removed(surface_index)
+  local watched = storage.asphalt_obstacles
+  if not watched then
+    return
+  end
+  for id, obstacle in pairs(watched) do
+    if obstacle.surface_index == surface_index then
+      watched[id] = nil
+    end
+  end
+end
+
 return asphalt_obstacles

@@ -112,6 +112,10 @@ end
 -- Bring the depot's combinator up to date: made once a player's wire reaches the depot, wired to
 -- it on the colours it sends on, its signals set; removed once no player's wire does.
 function output.refresh(depot, logistics)
+  if depot.role == "provider" and not depot.fluid then
+    -- Its contents are all it sends, and the game sends those.
+    return
+  end
   local entity = depot.entity
   -- A depot's control behavior exists once it has been wired: most depots never are.
   local behavior = entity.get_control_behavior()

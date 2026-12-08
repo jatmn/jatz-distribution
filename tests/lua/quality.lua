@@ -672,6 +672,7 @@ do -- Room by quality, not in all (Claude's review): a depot taking rare and bet
     return chest
   end
   local depot = storage.depots[request.unit_number]
+  depot.stock_inventory = nil
   local _, room, _, _, fits = logistics.graded_need(depot, chest, depot.request)
   check("setup: room for 20, all of it rare", room == 20 and fits.partial.rare == 20 and fits.empty == 0)
   for second = 0, 2 do
@@ -746,6 +747,7 @@ do -- Cargo of a quality its request no longer takes still comes home, and keeps
     request.get_inventory = function()
       return chest
     end
+    storage.depots[request.unit_number].stock_inventory = nil
     logistics.on_tick()
     answer(logistics, 1, "route")
     local trip = trips_from(request)[1]

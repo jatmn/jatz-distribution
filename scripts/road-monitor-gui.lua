@@ -337,4 +337,10 @@ function monitor_gui.on_configuration_changed()
   end
 end
 
+function monitor_gui.on_player_removed(player_index)
+  if storage.monitor_gui then
+    storage.monitor_gui[player_index] = nil
+  end
+end
+
 return monitor_gui

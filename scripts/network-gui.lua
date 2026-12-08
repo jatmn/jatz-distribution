@@ -1043,4 +1043,13 @@ function network_gui.refresh(tick)
   end
 end
 
+function network_gui.on_player_removed(player_index)
+  if storage.network_gui then
+    storage.network_gui[player_index] = nil
+    if next(storage.network_gui) == nil then
+      storage.network_scan, storage.network_data, storage.network_next, storage.network_viewer = nil, nil, nil, nil
+    end
+  end
+end
+
 return network_gui

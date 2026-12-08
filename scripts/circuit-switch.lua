@@ -11,17 +11,18 @@ local quality = require("scripts.quality")
 local output = require("scripts.circuit-output")
 
 local switching = {}
+local EMPTY = {}
 
 local function combinator_valid(depot)
   return depot.circuit_output and depot.circuit_output.valid
 end
 
 -- scripts/logistics.lua, and its helpers, from switching.install.
-local logistics, inventory, file_promises
+local logistics, inventory, file_promises, available
 
 function switching.install(owner, shared)
   logistics = owner
-  inventory, file_promises = shared.inventory, shared.file_promises
+  inventory, file_promises, available = shared.inventory, shared.file_promises, shared.available
 end
 
 -- What a depot holds, as circuit signal counts by key (depot_circuit.key): its items by quality,
@@ -93,19 +94,119 @@ end
 -- taken and not now, and a switched-off depot gives nothing. Without it, what it holds now: its
 -- status, its panel, road network monitors. `held`: its own_signals, if the caller has read them
 -- already this tick (check_depot reads them once for its status and its promises).
+-- Single non-wildcard signal read by a "contents" condition, or nil for multi-signal/wildcard.
+local function single_signal(condition)
+  local first = condition and condition.first_signal
+  if not first or condition.second_signal then
+    return nil
+  end
+  if first.type == "virtual" and (first.name == "signal-everything" or first.name == "signal-anything") then
+    return nil
+  end
+  return first
+end
+
+-- Read the single signal a "contents" condition compares on directly (no get_contents() or table).
+-- Returns the raw amount (float for fluids, integer for items), and its promises key (nil if the
+-- depot cannot hold signals of that type).
+local function single_amount(depot, first)
+  if depot.fluid then
+    if first.type == "fluid" then
+      return depot.entity.get_fluid_count(first.name), first.name
+    end
+    return 0, nil
+  end
+  if first.type == nil or first.type == "item" then
+    local item_key = quality.key(first.name, first.quality)
+    return available(depot, item_key, true), item_key
+  end
+  return 0, nil
+end
+
+-- Snapshot for a depot's "contents" condition: a single number when the condition reads one
+-- ordinary signal, or own_signals(depot) for wildcards and signal-vs-signal conditions.
+function switching.condition_held(depot)
+  local first = single_signal(depot.circuit_condition)
+  if first then
+    return (single_amount(depot, first))
+  end
+  return own_signals(depot)
+end
+
+-- Whether a depot's "contents" condition is monotonically non-decreasing in its single signal
+-- (> or ≥), so holding with all promises subtracted guarantees every prefix of promises also holds.
+function switching.monotonic_contents(depot)
+  local condition = depot.circuit_condition
+  if not (depot.circuit_enabled and depot.circuit_mode == depot_circuit.contents and single_signal(condition)) then
+    return false
+  end
+  local comparator = condition.comparator
+  return comparator == ">" or comparator == "≥"
+end
+
 local function enabled(depot, claims, held)
   if not depot.circuit_enabled then
     -- No condition in effect (most depots): nothing to read.
     return true
+  end
+  local condition = depot.circuit_condition
+  if depot.circuit_mode == depot_circuit.contents then
+    if not (condition and condition.first_signal) then
+      return false
+    end
+    local first = single_signal(condition)
+    if first then
+      local constant = condition.constant or 0
+      local raw, item_key
+      if type(held) == "number" then
+        raw = held
+        if depot.fluid then
+          item_key = first.type == "fluid" and first.name or nil
+        elseif first.type == nil or first.type == "item" then
+          item_key = quality.key(first.name, first.quality)
+        end
+      elseif type(held) == "table" then
+        raw = held[depot_circuit.key(first)] or 0
+        if depot.fluid then
+          item_key = first.type == "fluid" and first.name or nil
+        elseif first.type == nil or first.type == "item" then
+          item_key = quality.key(first.name, first.quality)
+        end
+      else
+        raw, item_key = single_amount(depot, first)
+      end
+      local current = depot.fluid and math.floor(raw) or raw
+      if not depot_circuit.compare(condition.comparator, current, constant) then
+        return false
+      end
+      if not claims or not item_key then
+        return true
+      end
+      if claims == true then
+        claims = logistics.claims_ahead(depot.unit_number or depot.entity.unit_number)
+      end
+      local claimed = claims[item_key]
+      if not claimed or claimed == 0 then
+        return true
+      end
+      local after
+      if depot.fluid then
+        local exact = type(held) == "number" and raw or depot.entity.get_fluid_count(item_key)
+        after = math.floor(exact - claimed)
+      else
+        after = raw - claimed
+      end
+      return depot_circuit.compare(condition.comparator, after, constant)
+    end
   end
   local counted = logistics.monitor_counts
   -- What it put on its wires: this tick's sample, or (not sampled this tick: its condition was set
   -- since) what it holds now.
   local sample = depot.circuit_sample
   sample = sample and sample.tick == game.tick and sample or nil
-  local live = held
+  local live = type(held) == "table" and held or nil
   if
-    not depot_circuit.allows(depot.entity, depot.circuit_enabled, depot.circuit_condition, depot.circuit_mode, {
+    not depot_circuit.allows(depot.entity, depot.circuit_enabled, condition, depot.circuit_mode, {
       -- (Its combinator destroyed by another mod: no wire of its own until its next check.)
       wires = combinator_valid(depot) and depot.output_wires,
       output = depot.output_wires and function(colour)
@@ -133,21 +234,47 @@ local function enabled(depot, claims, held)
     return true
   end
   if claims == true then
-    claims = logistics.claims_ahead(depot.entity.unit_number)
+    claims = logistics.claims_ahead(depot.unit_number or depot.entity.unit_number)
   end
   return logistics.holds_less(depot, claims, live or own_signals(depot))
 end
 switching.enabled = enabled
 
 -- Whether a depot's condition, reading its own contents, holds with `claims` (amounts by key, an
--- item at one quality or a fluid: scripts/quality.lua) taken out of `live` (own_signals, read once
--- by the caller; not changed): freighters load the qualities promised, each its own signal.
+-- item at one quality or a fluid: scripts/quality.lua) taken out of `live` (own_signals or
+-- condition_held, read once by the caller; not changed): freighters load the qualities promised,
+-- each its own signal.
 -- Promises of fluid can be fractions: taken from the exact amount, then floored once, as the tank
 -- would send what is left (own_signals has floored it already). (A field, not a local: this file
 -- has as many locals as Lua allows.)
 function switching.holds_less(depot, claims, live)
   if next(claims) == nil then
     return true
+  end
+  local condition = depot.circuit_condition
+  local first = single_signal(condition)
+  if first then
+    local item_key
+    if depot.fluid then
+      item_key = first.type == "fluid" and first.name or nil
+    elseif first.type == nil or first.type == "item" then
+      item_key = quality.key(first.name, first.quality)
+    end
+    local claimed = item_key and claims[item_key] or 0
+    local value
+    if depot.fluid then
+      if item_key then
+        local exact = type(live) == "number" and live or depot.entity.get_fluid_count(item_key)
+        value = math.floor(exact - claimed)
+      else
+        value = 0
+      end
+    elseif type(live) == "number" then
+      value = live - claimed
+    else
+      value = (live[depot_circuit.key(first)] or 0) - claimed
+    end
+    return depot_circuit.compare(condition.comparator, value, condition.constant or 0)
   end
   local counts = {}
   for signal, count in pairs(live) do
@@ -161,7 +288,7 @@ function switching.holds_less(depot, claims, live)
       counts[signal] = (counts[signal] or 0) - claimed
     end
   end
-  return depot_circuit.allows(depot.entity, true, depot.circuit_condition, depot.circuit_mode, {
+  return depot_circuit.allows(depot.entity, true, condition, depot.circuit_mode, {
     held = function()
       return counts
     end,
@@ -180,17 +307,20 @@ function switching.claims_ahead(unit_number, trip)
     if not (storage.promised and storage.promise_totals) then
       file_promises()
     end
-    return storage.promise_totals[unit_number] or {}
+    return storage.promise_totals[unit_number] or EMPTY
   end
   local claims = {}
-  for item, trips in pairs(storage.promised and storage.promised[unit_number] or {}) do
-    local claimed = 0
-    for key, amount in pairs(trips) do
-      if not trip or logistics.ahead(key, trip) then
-        claimed = claimed + amount
+  local promised = storage.promised and storage.promised[unit_number]
+  if promised then
+    for item, trips in pairs(promised) do
+      local claimed = 0
+      for key, amount in pairs(trips) do
+        if not trip or logistics.ahead(key, trip) then
+          claimed = claimed + amount
+        end
       end
+      claims[item] = claimed
     end
-    claims[item] = claimed
   end
   return claims
 end

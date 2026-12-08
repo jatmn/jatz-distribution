@@ -1769,4 +1769,18 @@ function request_gui.register()
   script.on_nth_tick(30, refresh)
 end
 
+function request_gui.on_player_removed(player_index)
+  if storage.request_gui then
+    storage.request_gui[player_index] = nil
+  end
+  if storage.slot_hovered then
+    storage.slot_hovered[player_index] = nil
+  end
+  if storage.pocket_freighters then
+    storage.pocket_freighters[player_index] = nil
+  end
+  monitor_gui.on_player_removed(player_index)
+  network_gui.on_player_removed(player_index)
+end
+
 return request_gui
