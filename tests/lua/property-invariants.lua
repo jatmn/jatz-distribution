@@ -754,14 +754,21 @@ do
   end
 end
 
--- Property 6: Circuit minimum enforcement (#67) across randomized stock/threshold/fleet sizes.
+-- Property 6: Circuit minimum enforcement (#67) across exact-cutoff and randomized cases.
 do
   local r = new_rng(6001)
-  for case = 1, 20 do
+  local cases = {
+    { stock = 100, min = 100 }, -- starts on exact cutoff: 0 trips admitted
+    { stock = 200, min = 100 }, -- one 100-item promise lands on exact cutoff: 2nd trip rejected
+  }
+  for _ = 1, 20 do
+    local stock_n = r.int(20, 300)
+    cases[#cases + 1] = { stock = stock_n, min = r.int(10, stock_n) }
+  end
+  for case, cfg in ipairs(cases) do
     local logistics = reset()
     h.SETTINGS["jatz-freighter-fuel-per-tile"] = 0
-    local stock_n = r.int(20, 300)
-    local min_n = r.int(10, stock_n)
+    local stock_n, min_n = cfg.stock, cfg.min
     local prov = entity("jatz-provider-depot", 20.5, 0.5)
     local prov_inv = attach_chest(prov, 12)
     prov_inv.insert({ name = "a", count = stock_n })
