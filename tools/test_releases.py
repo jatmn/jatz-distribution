@@ -15,7 +15,6 @@ import zipfile
 
 from package_mod import REPO, build, mod_files
 import publish_mod
-import release_metadata
 from release_metadata import SEPARATOR, finalize, package_metadata, split_notes
 from validate_package import validate
 
@@ -1227,9 +1226,9 @@ class ReleaseDateStamp(unittest.TestCase):
                 raise OSError('disk full')
             return real_replace(src, dst)
 
-        with patch.object(release_metadata.os, 'replace', side_effect=fail_info_replace):
+        with patch('release_metadata.os.replace', side_effect=fail_info_replace):
             with self.assertRaises(OSError):
-                release_metadata.finalize(self.root)
+                finalize(self.root)
         self.assertEqual(changelog.read_bytes(), before_changelog)
         self.assertEqual(info_path.read_bytes(), before_info)
 
@@ -1356,6 +1355,21 @@ class ReleaseDateStamp(unittest.TestCase):
                 '    - Kept.\n' + self.history)
         with self.assertRaisesRegex(ValueError, 'no date'):
             require_stable_dates({'name': 'example-mod', 'version': '0.1.1'}, text)
+
+    def test_date_restamp_accepts_slash_separated_release_tag(self):
+        self.write_release('0.1.1', info_date='2026-11-04')
+        text = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-11-04\n  Info:\n'
+                '    - Pending.\n' + self.history)
+        (self.root / 'changelog.txt').write_text(text)
+        config = {
+            'include-component-in-tag': True,
+            'tag-separator': '/',
+            'packages': {'.': {'component': 'jatz-distribution', 'tag-separator': None}},
+        }
+        (self.root / '.github' / 'release-please-config.json').write_text(json.dumps(config) + '\n')
+        self._commit_release()
+        finalize(self.root, '2026-12-01')
+        self.assertIn('Date: 2026-12-01\n', (self.root / 'changelog.txt').read_text())
 
     def test_release_tag_null_package_separator_inherits_top_level(self):
         config = {

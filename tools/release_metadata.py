@@ -41,7 +41,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 ROOT = Path(__file__).resolve().parents[1]
 SEPARATOR = '-' * 99 + '\n'
 _GitRun = namedtuple('_GitRun', ('args', 'returncode', 'stdout', 'stderr'))
-_TAG_REF_RE = re.compile(r'^refs/tags/[A-Za-z0-9._-]+$')
+# Used only when git is unavailable. Release Please allows hierarchical tag names.
+_TAG_REF_FALLBACK_RE = re.compile(r'^refs/tags/[^\s]+$')
 PENDING = SEPARATOR + 'Version: Unreleased\n'
 _GIT_REMOTE_TIMEOUT = 30
 # Release Please's simple manifest layout. A copied repo can replace these.
@@ -907,6 +908,18 @@ def _release_tag_name(root, version):
     return f'{component.strip()}{tag_separator}v{version}'
 
 
+def _valid_tag_ref(root, ref):
+    """True when `ref` is a well-formed refs/tags/... name Git can look up."""
+    if not isinstance(ref, str) or not ref.startswith('refs/tags/') or ref != ref.strip():
+        return False
+    checked = _git(root, 'check-ref-format', ref)
+    if checked.returncode == 0:
+        return True
+    if checked.returncode == 127:
+        return bool(_TAG_REF_FALLBACK_RE.fullmatch(ref))
+    return False
+
+
 def _git(root, *args, timeout=None):
     argv = ('git',) + args
     if shutil.which('git') is None:
@@ -930,9 +943,18 @@ def _git(root, *args, timeout=None):
         except subprocess.TimeoutExpired:
             return _GitRun(('git', 'rev-parse', '--is-inside-work-tree'), 124, '', 'git command timed out')
         return _GitRun(completed.args, completed.returncode, completed.stdout, completed.stderr)
+    if len(args) == 2 and args[0] == 'check-ref-format':
+        ref = args[1]
+        if not isinstance(ref, str) or '\n' in ref or ref != ref.strip():
+            return _GitRun(argv, 128, '', 'invalid tag ref')
+        try:
+            completed = subprocess.run(('git', 'check-ref-format', ref), **run_kw)
+        except subprocess.TimeoutExpired:
+            return _GitRun(('git', 'check-ref-format', ref), 124, '', 'git command timed out')
+        return _GitRun(completed.args, completed.returncode, completed.stdout, completed.stderr)
     if len(args) == 4 and args[:3] == ('show-ref', '--verify', '--quiet'):
         ref = args[3]
-        if not _TAG_REF_RE.fullmatch(ref):
+        if not _valid_tag_ref(root, ref):
             return _GitRun(argv, 128, '', 'invalid tag ref')
         try:
             completed = subprocess.run(('git', 'show-ref', '--verify', '--quiet', ref), **run_kw)
@@ -941,7 +963,7 @@ def _git(root, *args, timeout=None):
         return _GitRun(completed.args, completed.returncode, completed.stdout, completed.stderr)
     if len(args) == 4 and args[:3] == ('ls-remote', '--exit-code', 'origin'):
         ref = args[3]
-        if not _TAG_REF_RE.fullmatch(ref):
+        if not _valid_tag_ref(root, ref):
             return _GitRun(argv, 128, '', 'invalid tag ref')
         try:
             completed = subprocess.run(('git', 'ls-remote', '--exit-code', 'origin', ref), **run_kw)
