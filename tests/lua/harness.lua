@@ -740,6 +740,7 @@ local function reset()
   package.loaded["scripts.depot-lifecycle"] = nil
   package.loaded["scripts.depot-gui-circuit"] = nil
   package.loaded["scripts.depot-gui-fleet"] = nil
+  package.loaded["scripts.request-gui"] = nil
   package.loaded["scripts.circuit-switch"] = nil
   package.loaded["scripts.logistics"] = nil
   package.loaded["scripts.impact"] = nil
