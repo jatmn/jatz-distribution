@@ -461,6 +461,78 @@ class ReleaseBranchGuard(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0, result.stdout)
             self.assertEqual(git('rev-parse', 'HEAD'), base)
 
+    def test_note_copy_keeps_a_non_ascii_fragment_name(self):
+        workflow = (REPO / '.github/workflows/release.yml').read_text()
+        self.assertIn('git ls-tree -r -z "$GITHUB_SHA" -- changelog/unreleased', workflow)
+        self.assertNotIn('git ls-tree -r "$GITHUB_SHA" -- changelog/unreleased', workflow)
+        self.assertIn("'100644 blob '* | '100755 blob '*)", workflow)
+        step = workflow.split('      - name: Finalize player notes on the verified release branch\n', 1)[1]
+        step = step.split('\n      - name:', 1)[0]
+        start = '          notes="$RUNNER_TEMP/player-notes"\n'
+        script = '\n'.join(
+            line[10:] for line in (start + step.split(start, 1)[1].split('          git checkout', 1)[0]).splitlines()
+        ) + '\n'
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            repo = root / 'repo'
+            notes_dir = repo / 'changelog' / 'unreleased'
+            notes_dir.mkdir(parents=True)
+            (repo / 'changelog.txt').write_text('main notes\n')
+            (notes_dir / 'café.txt').write_text('  Info:\n    - Café note.\n')
+            executable = notes_dir / 'run.txt'
+            executable.write_text('  Info:\n    - Executable note.\n')
+            executable.chmod(0o755)
+            (notes_dir / 'README.md').write_text('not a player note\n')
+            (notes_dir / '.gitkeep').write_text('\n')
+
+            def git(*args):
+                return subprocess.check_output(['git', '-C', str(repo), *args], stderr=subprocess.DEVNULL)
+
+            git('init', '-q', '-b', 'main')
+            git('config', 'user.name', 'Release fixture')
+            git('config', 'user.email', 'release@example.invalid')
+            git('add', '.')
+            git('commit', '-qm', 'notes')
+            sha = git('rev-parse', 'HEAD').decode().strip()
+            quoted = subprocess.check_output(
+                ['git', '-c', 'core.quotepath=true', '-C', str(repo), 'ls-tree', '-r', sha, '--', 'changelog/unreleased'],
+                text=True)
+            self.assertIn('\\303\\251', quoted)
+            self.assertIn('100755 blob', quoted)
+            runner = root / 'runner-notes'
+            runner.mkdir()
+            env = {
+                **os.environ, 'GITHUB_SHA': sha, 'RUNNER_TEMP': str(runner),
+                'GIT_CONFIG_COUNT': '1', 'GIT_CONFIG_KEY_0': 'core.quotePath', 'GIT_CONFIG_VALUE_0': 'true',
+            }
+            result = subprocess.run(
+                ['bash', '-e', '-c', script + 'printf %s "$notes"\n'],
+                cwd=repo, env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            copied = Path(result.stdout.strip()) / 'changelog' / 'unreleased'
+            self.assertEqual((copied / 'café.txt').read_text(), '  Info:\n    - Café note.\n')
+            copied_exec = copied / 'run.txt'
+            self.assertEqual(copied_exec.read_text(), '  Info:\n    - Executable note.\n')
+            self.assertEqual(copied_exec.stat().st_mode & 0o111, 0)
+            self.assertFalse((copied / 'README.md').exists())
+            self.assertFalse((copied / '.gitkeep').exists())
+            wrapper = root / 'git-wrappers'
+            wrapper.mkdir()
+            stub = wrapper / 'git'
+            stub.write_text(
+                '#!/bin/sh\n'
+                'if [ "$1" = ls-tree ]; then exit 128; fi\n'
+                'PATH="${PATH#*:}"\n'
+                'exec git "$@"\n')
+            stub.chmod(0o755)
+            failed = subprocess.run(
+                ['bash', '-e', '-c', script + 'printf %s "$notes"\n'],
+                cwd=repo, capture_output=True, text=True,
+                env={**env, 'PATH': str(wrapper) + os.pathsep + env['PATH']})
+            self.assertNotEqual(failed.returncode, 0, failed.stdout + failed.stderr)
+            self.assertIn('git ls-tree failed', failed.stderr)
+            self.assertNotIn('player-notes', failed.stdout)
+
 
 class ReleaseDateStamp(unittest.TestCase):
     """Refresh dates for the pending release. These fail while the first UTC day is kept and info.json is untouched."""
@@ -497,6 +569,19 @@ class ReleaseDateStamp(unittest.TestCase):
         pending, marker, older = text.partition(SEPARATOR + 'Version: 0.1.0\n')
         self.assertEqual(marker, SEPARATOR + 'Version: 0.1.0\n')
         return pending, older
+
+    def _git(self, *args, check=True):
+        result = subprocess.run(['git', *args], cwd=self.root, capture_output=True, text=True)
+        if check and result.returncode != 0:
+            raise AssertionError(result.stderr or result.stdout)
+        return result
+
+    def _commit_release(self):
+        self._git('init', '-q')
+        self._git('config', 'user.email', 'release@example.invalid')
+        self._git('config', 'user.name', 'Release test')
+        self._git('add', '-A')
+        self._git('commit', '-qm', 'fixture')
 
     def test_later_refresh_overwrites_pending_date_in_changelog_and_info(self):
         finalize(self.root, '2026-11-04', self.source)
@@ -699,6 +784,10 @@ class ReleaseDateStamp(unittest.TestCase):
             require_stable_dates(plain, SEPARATOR + 'Version: 0.1.1\n  Info:\n    - No player-facing changes.\n')
         with self.assertRaisesRegex(ValueError, 'not a real calendar day'):
             require_stable_dates(plain, SEPARATOR + 'Version: 0.1.1\nDate: 2026-02-30\n  Info:\n    - Kept.\n')
+        with self.assertRaisesRegex(ValueError, 'not a real calendar day'):
+            require_stable_dates(
+                {'name': 'example-mod', 'version': '0.1.1', 'date': '2026-11-04'},
+                SEPARATOR + 'Version: 0.1.1\nDate: 2026-11-04\nDate: 2026-02-30\n  Info:\n    - Kept.\n')
         require_stable_dates(plain, SEPARATOR + 'Version: 0.1.1\nDate: 06. 12. 2026\n  Info:\n    - Kept.\n')
         require_stable_dates(
             {**plain, 'date': '2026-12-06'},
@@ -911,40 +1000,58 @@ class ReleaseDateStamp(unittest.TestCase):
         self.assertNotIn('Bugfixes:', kept)
         self.assertIn('Date: 2026-12-08\n', kept)
 
-    def test_shared_continuation_is_rejected_before_notes_are_removed(self):
+    def test_shared_continuation_finalizes_and_exact_duplicate_does_not(self):
+        from release_metadata import validate_notes
         shared = '      in the same building.\n'
         older = self.history
-        before_info = (self.root / 'info.json').read_text()
-
-        def write_pair(directory):
-            notes = directory / 'changelog' / 'unreleased'
-            notes.mkdir(parents=True, exist_ok=True)
-            (directory / 'changelog.txt').write_text(older)
-            (notes / 'one.txt').write_text('  Changes:\n    - First recipe.\n' + shared)
-            (notes / 'two.txt').write_text('  Changes:\n    - Second recipe.\n' + shared)
-            return notes
-
-        source_notes = write_pair(self.root / 'prepend-notes')
-        local_notes = write_pair(self.root)
+        source = self.root / 'prepend-notes'
+        notes = source / 'changelog' / 'unreleased'
+        notes.mkdir(parents=True)
+        (source / 'changelog.txt').write_text(older)
+        (notes / 'one.txt').write_text('  Changes:\n    - First recipe.\n' + shared)
+        (notes / 'two.txt').write_text('  Changes:\n    - Second recipe.\n' + shared)
+        finalize(self.root, '2026-12-07', source)
+        written = (self.root / 'changelog.txt').read_text()
+        self.assertEqual(written.count(shared), 2)
+        self.assertIn('    - First recipe.\n', written)
+        self.assertIn('    - Second recipe.\n', written)
+        accepted = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-12-07\n  Changes:\n'
+                    '    - First recipe.\n' + shared
+                    + '    - Second recipe.\n' + shared + older)
+        validate_notes(accepted, '0.1.1')
+        duplicated = accepted.replace('    - Second recipe.\n', '    - First recipe.\n')
         with self.assertRaisesRegex(ValueError, 'Duplicate changelog entry'):
-            finalize(self.root, '2026-12-07', self.root / 'prepend-notes')
-        self.assertEqual((self.root / 'changelog.txt').read_text(), older)
+            validate_notes(duplicated, '0.1.1')
+        empty = SEPARATOR + 'Version: 0.1.1\nDate: 2026-12-07\n  Changes:\n' + older
+        with self.assertRaisesRegex(ValueError, 'Changelog category has no entry'):
+            validate_notes(empty, '0.1.1')
+
+        (notes / 'one.txt').write_text('  Changes:\n    - Same recipe.\n' + shared)
+        (notes / 'two.txt').write_text('  Changes:\n    - Same recipe.\n' + shared)
+        before = (self.root / 'changelog.txt').read_text()
+        before_info = (self.root / 'info.json').read_text()
+        with self.assertRaisesRegex(ValueError, 'Duplicate changelog line'):
+            finalize(self.root, '2026-12-08', source)
+        self.assertEqual((self.root / 'changelog.txt').read_text(), before)
         self.assertEqual((self.root / 'info.json').read_text(), before_info)
-        self.assertTrue((local_notes / 'one.txt').is_file())
-        self.assertTrue((source_notes / 'two.txt').is_file())
+        self.assertTrue((notes / 'one.txt').is_file())
+        self.assertTrue((notes / 'two.txt').is_file())
 
         current = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-10-09\n  Changes:\n'
                    '    - Existing note.\n' + older)
         self.history = current
         self.write_release('0.1.1', info_date='2026-10-09')
-        folded_notes = write_pair(self.root / 'fold-notes')
-        (self.root / 'fold-notes' / 'changelog.txt').write_text(current)
-        before = (self.root / 'changelog.txt').read_text()
-        before_info = (self.root / 'info.json').read_text()
-        with self.assertRaisesRegex(ValueError, 'Duplicate changelog entry'):
-            finalize(self.root, '2026-12-07', self.root / 'fold-notes')
-        self.assertEqual((self.root / 'changelog.txt').read_text(), before)
-        self.assertEqual((self.root / 'info.json').read_text(), before_info)
+        folded = self.root / 'fold-notes'
+        folded_notes = folded / 'changelog' / 'unreleased'
+        folded_notes.mkdir(parents=True)
+        (folded / 'changelog.txt').write_text(current)
+        (folded_notes / 'one.txt').write_text('  Changes:\n    - First recipe.\n' + shared)
+        (folded_notes / 'two.txt').write_text('  Changes:\n    - Second recipe.\n' + shared)
+        finalize(self.root, '2026-12-07', folded)
+        folded_text = (self.root / 'changelog.txt').read_text()
+        self.assertEqual(folded_text.count(shared), 2)
+        self.assertIn('    - Second recipe.\n', folded_text)
+        self.assertIn('    - Existing note.\n', folded_text)
         self.assertTrue((folded_notes / 'one.txt').is_file())
 
     def test_separator_like_entry_is_not_a_section_boundary(self):
@@ -1018,33 +1125,157 @@ class ReleaseDateStamp(unittest.TestCase):
         self.assertNotIn('not based on this main commit', broken.stdout)
         self.assertEqual(step.count('main="$(read_main_tip)"'), 2)
         self.assertNotIn('ls-remote --exit-code origin refs/heads/main | cut', step)
-        function = '\n'.join(line[10:] for line in step[step.index('          read_main_tip()'):].splitlines())
-        function = function.split('\n}\n', 1)[0] + '\n}\n'
-        check = 'main="$(read_main_tip)"\nif [ "$main" != "$GITHUB_SHA" ]; then\n'
-        check += '  echo "::notice::Main advanced. The newer main run will prepare its notes."\n  exit 0\nfi\n'
-        git.write_text('#!/bin/sh\nif [ "$1" = ls-remote ]; then exit 2; fi\nexit 0\n')
+
+        def workflow_comparisons(block):
+            function_at = block.index('          read_main_tip() {')
+            function_tail = block[function_at:]
+            function_end = function_tail.find('\n          }\n')
+            self.assertGreaterEqual(function_end, 0)
+            function = '\n'.join(
+                line[10:] for line in function_tail[:function_end + len('\n          }\n')].splitlines()) + '\n'
+            checks = []
+            marker = '          main="$(read_main_tip)"\n'
+            start = 0
+            while True:
+                index = block.find(marker, start)
+                if index < 0:
+                    break
+                tail = block[index:]
+                end = tail.find('\n          fi\n')
+                self.assertGreaterEqual(end, 0)
+                chunk = tail[:end + len('\n          fi\n')]
+                checks.append('\n'.join(line[10:] for line in chunk.splitlines()) + '\n')
+                start = index + len(marker)
+            self.assertGreaterEqual(len(checks), 1)
+            return [function + check for check in checks]
+
+        git.write_text(
+            '#!/bin/sh\n'
+            'if [ "$1" = ls-remote ]; then\n'
+            '  if [ -n "$LS_REMOTE_STATUS" ]; then exit "$LS_REMOTE_STATUS"; fi\n'
+            '  printf "%s\\trefs/heads/main\\n" "$LS_REMOTE_SHA"\n'
+            '  exit 0\n'
+            'fi\n'
+            'exit 0\n')
         env['GITHUB_SHA'] = 'a' * 40
-        for _occurrence in range(step.count('main="$(read_main_tip)"')):
-            failed = subprocess.run(['bash', '-e', '-c', function + check],
-                                    capture_output=True, text=True, env=env)
-            self.assertNotEqual(failed.returncode, 0, failed.stdout)
+        for script in workflow_comparisons(step):
+            failed = subprocess.run(
+                ['bash', '-e', '-c', script], capture_output=True, text=True,
+                env={**env, 'LS_REMOTE_STATUS': '2'})
+            self.assertNotEqual(failed.returncode, 0, failed.stdout + failed.stderr)
             self.assertNotIn('Main advanced', failed.stdout)
             self.assertIn('git ls-remote failed', failed.stderr)
+            moved = subprocess.run(
+                ['bash', '-e', '-c', script + 'echo continued\n'],
+                capture_output=True, text=True,
+                env={**env, 'LS_REMOTE_STATUS': '', 'LS_REMOTE_SHA': 'b' * 40})
+            self.assertEqual(moved.returncode, 0, moved.stderr)
+            self.assertIn('Main advanced', moved.stdout)
+            self.assertNotIn('continued', moved.stdout)
+            current = subprocess.run(
+                ['bash', '-e', '-c', script + 'echo continued\n'],
+                capture_output=True, text=True,
+                env={**env, 'LS_REMOTE_STATUS': '', 'LS_REMOTE_SHA': 'a' * 40})
+            self.assertEqual(current.returncode, 0, current.stderr)
+            self.assertIn('continued', current.stdout)
+            self.assertNotIn('Main advanced', current.stdout)
 
     def test_committed_changelog_date_stamp_keeps_older_bytes(self):
         import re
         from release_metadata import _section_slice, require_stable_dates, stamp_current_section
         original = (REPO / 'changelog.txt').read_text()
         head, older = _section_slice(original)
+        match = re.search(r'(?m)^Date:[^\r\n]*', head)
+        self.assertIsNotNone(match)
         day = '2031-02-03'
+        # A committed date on the sentinel day must still prove the stamp moved.
+        if match.group(0) == f'Date: {day}':
+            day = '2031-02-04'
         stamped = stamp_current_section(original, None, day)
         self.assertTrue(stamped.endswith(older))
         pending = stamped[:-len(older)] if older else stamped
-        match = re.search(r'(?m)^Date:[^\r\n]*', head)
-        self.assertIsNotNone(match)
+        self.assertNotEqual(match.group(0), f'Date: {day}')
         self.assertEqual(pending, head[:match.start()] + f'Date: {day}' + head[match.end():])
         info = json.loads((REPO / 'info.json').read_text())
         require_stable_dates(info, original)
+
+    def test_local_retry_rejects_invalid_notes_before_updating_info(self):
+        self.write_release('0.1.1', info_date='2020-01-15')
+        text = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-11-04\n  Info:\n'
+                '    - Kept. \n' + self.history)
+        (self.root / 'changelog.txt').write_text(text)
+        before_info = (self.root / 'info.json').read_text()
+        with self.assertRaisesRegex(ValueError, 'whitespace'):
+            finalize(self.root)
+        self.assertEqual((self.root / 'changelog.txt').read_text(), text)
+        self.assertEqual((self.root / 'info.json').read_text(), before_info)
+
+    def test_date_restamp_refuses_a_released_tag(self):
+        self.write_release('0.1.1', info_date='2026-11-04')
+        text = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-11-04\n  Info:\n'
+                '    - Pending.\n' + self.history)
+        (self.root / 'changelog.txt').write_text(text)
+        self._commit_release()
+        before_info = (self.root / 'info.json').read_text()
+        finalize(self.root, '2026-12-01')
+        self.assertIn('Date: 2026-12-01\n', (self.root / 'changelog.txt').read_text())
+        (self.root / 'changelog.txt').write_text(text)
+        (self.root / 'info.json').write_text(before_info)
+        self._git('tag', 'v0.1.1')
+        with self.assertRaisesRegex(ValueError, 'Release tag v0.1.1 already exists'):
+            finalize(self.root, '2031-04-05')
+        self.assertEqual((self.root / 'changelog.txt').read_text(), text)
+        self.assertEqual((self.root / 'info.json').read_text(), before_info)
+        finalize(self.root)
+        self.assertEqual((self.root / 'changelog.txt').read_text(), text)
+        self._git('tag', 'v0.1.10')
+        self._git('tag', '-d', 'v0.1.1')
+        finalize(self.root, '2026-12-08')
+        self.assertIn('Date: 2026-12-08\n', (self.root / 'changelog.txt').read_text())
+
+    def test_date_restamp_refuses_a_tag_on_origin(self):
+        self.write_release('0.1.1', info_date='2026-11-04')
+        text = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-11-04\n  Info:\n'
+                '    - Pending.\n' + self.history)
+        (self.root / 'changelog.txt').write_text(text)
+        self._commit_release()
+        remote = self.root / 'origin.git'
+        subprocess.run(['git', 'init', '-q', '--bare', str(remote)], check=True)
+        self._git('remote', 'add', 'origin', str(remote))
+        self._git('tag', 'v0.1.1')
+        self._git('push', '-q', 'origin', 'v0.1.1')
+        self._git('tag', '-d', 'v0.1.1')
+        before_info = (self.root / 'info.json').read_text()
+        with self.assertRaisesRegex(ValueError, 'exists on origin'):
+            finalize(self.root, '2026-12-01')
+        self.assertEqual((self.root / 'changelog.txt').read_text(), text)
+        self.assertEqual((self.root / 'info.json').read_text(), before_info)
+        self._git('remote', 'set-url', 'origin', str(self.root / 'missing.git'))
+        with self.assertRaisesRegex(ValueError, 'Could not check origin for release tag v0.1.1'):
+            finalize(self.root, '2026-12-01')
+        self.assertEqual((self.root / 'changelog.txt').read_text(), text)
+        self.assertEqual((self.root / 'info.json').read_text(), before_info)
+
+    def test_date_restamp_uses_the_release_please_tag_format(self):
+        self.write_release('0.1.1', info_date='2026-11-04')
+        text = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-11-04\n  Info:\n'
+                '    - Pending.\n' + self.history)
+        (self.root / 'changelog.txt').write_text(text)
+        config = {
+            'packages': {
+                '.': {'include-component-in-tag': True, 'component': 'jatz-distribution'},
+            },
+        }
+        (self.root / '.github' / 'release-please-config.json').write_text(json.dumps(config) + '\n')
+        self._commit_release()
+        self._git('tag', 'v0.1.1')
+        finalize(self.root, '2026-12-01')
+        self.assertIn('Date: 2026-12-01\n', (self.root / 'changelog.txt').read_text())
+        (self.root / 'changelog.txt').write_text(text)
+        self._git('tag', 'jatz-distribution-v0.1.1')
+        with self.assertRaisesRegex(ValueError, 'Release tag jatz-distribution-v0.1.1 already exists'):
+            finalize(self.root, '2031-04-05')
+        self.assertIn('Date: 2026-11-04\n', (self.root / 'changelog.txt').read_text())
 
 
 if __name__ == '__main__':
