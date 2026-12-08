@@ -106,21 +106,33 @@ local function single_signal(condition)
   return first
 end
 
+-- Promises key for a single-signal "contents" condition, or nil if the depot cannot hold that
+-- signal (fluids have no non-normal quality).
+local function single_key(depot, first)
+  if depot.fluid then
+    if first.type == "fluid" and (first.quality == nil or first.quality == quality.normal) then
+      return first.name
+    end
+    return nil
+  end
+  if first.type == nil or first.type == "item" then
+    return quality.key(first.name, first.quality)
+  end
+  return nil
+end
+
 -- Read the single signal a "contents" condition compares on directly (no get_contents() or table).
 -- Returns the raw amount (float for fluids, integer for items), and its promises key (nil if the
 -- depot cannot hold signals of that type).
 local function single_amount(depot, first)
-  if depot.fluid then
-    if first.type == "fluid" and (first.quality == nil or first.quality == quality.normal) then
-      return depot.entity.get_fluid_count(first.name), first.name
-    end
+  local item_key = single_key(depot, first)
+  if not item_key then
     return 0, nil
   end
-  if first.type == nil or first.type == "item" then
-    local item_key = quality.key(first.name, first.quality)
-    return available(depot, item_key, true), item_key
+  if depot.fluid then
+    return depot.entity.get_fluid_count(item_key), item_key
   end
-  return 0, nil
+  return available(depot, item_key, true), item_key
 end
 
 -- Snapshot for a depot's "contents" condition: a single number when the condition reads one
@@ -159,19 +171,9 @@ local function enabled(depot, claims, held)
       local constant = condition.constant or 0
       local raw, item_key
       if type(held) == "number" then
-        raw = held
-        if depot.fluid then
-          item_key = first.type == "fluid" and first.name or nil
-        elseif first.type == nil or first.type == "item" then
-          item_key = quality.key(first.name, first.quality)
-        end
+        raw, item_key = held, single_key(depot, first)
       elseif type(held) == "table" then
-        raw = held[depot_circuit.key(first)] or 0
-        if depot.fluid then
-          item_key = first.type == "fluid" and first.name or nil
-        elseif first.type == nil or first.type == "item" then
-          item_key = quality.key(first.name, first.quality)
-        end
+        raw, item_key = held[depot_circuit.key(first)] or 0, single_key(depot, first)
       else
         raw, item_key = single_amount(depot, first)
       end
@@ -254,13 +256,7 @@ function switching.holds_less(depot, claims, live)
   local condition = depot.circuit_condition
   local first = single_signal(condition)
   if first then
-    local item_key
-    if depot.fluid then
-      item_key = first.type == "fluid" and (first.quality == nil or first.quality == quality.normal) and first.name
-        or nil
-    elseif first.type == nil or first.type == "item" then
-      item_key = quality.key(first.name, first.quality)
-    end
+    local item_key = single_key(depot, first)
     local claimed = item_key and claims[item_key] or 0
     local value
     if depot.fluid then

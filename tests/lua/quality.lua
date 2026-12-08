@@ -1082,6 +1082,18 @@ do -- Single-signal fluid contents condition with non-normal quality reads zero,
   local switching = require("scripts.circuit-switch")
   local live = switching.condition_held(depot)
   check("rare water > 0 stays false in holds_less with claims", not switching.holds_less(depot, { water = 100 }, live))
+  assert(
+    logistics.set_circuit(
+      provider,
+      true,
+      { first_signal = { type = "fluid", name = "water", quality = "rare" }, comparator = "=", constant = 0 },
+      "contents"
+    )
+  )
+  check(
+    "rare water = 0 ignores normal water claims in enabled",
+    switching.enabled(depot, { water = 100 }, 0) and switching.enabled(depot, { water = 100 }, {})
+  )
 end
 
 do -- Fuel shortcut revalidates a cached fuel item after a mod update changes its prototype.
