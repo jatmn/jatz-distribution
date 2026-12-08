@@ -554,6 +554,10 @@ class ReleaseDateStamp(unittest.TestCase):
                 finalize(self.root)
                 self.assertEqual((self.root / 'changelog.txt').read_text(), text)
                 self.assertNotIn('date', json.loads((self.root / 'info.json').read_text()))
+                if legacy == '2031-02-31':
+                    with self.assertRaisesRegex(ValueError, 'not a real calendar day'):
+                        package_metadata(self.root)
+                    continue
                 info, notes = package_metadata(self.root)
                 self.assertNotIn('date', info)
                 self.assertIn('Date: ' + legacy, notes)
@@ -669,10 +673,13 @@ class ReleaseDateStamp(unittest.TestCase):
                 finalize(self.root)
                 self.assertEqual((self.root / 'changelog.txt').read_text(), text)
                 self.assertNotIn('date', json.loads((self.root / 'info.json').read_text()))
+                if name in {'missing', 'impossible'}:
+                    with self.assertRaisesRegex(ValueError, 'date'):
+                        package_metadata(self.root)
+                    continue
                 packaged, notes = package_metadata(self.root)
                 self.assertNotIn('date', packaged)
-                if date_line:
-                    self.assertIn(date_line.strip(), notes)
+                self.assertIn(date_line.strip(), notes)
 
     def test_stable_package_requires_a_matching_info_date(self):
         text = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-11-04\n  Info:\n'
@@ -686,6 +693,16 @@ class ReleaseDateStamp(unittest.TestCase):
         packaged, notes = package_metadata(self.root)
         self.assertEqual(packaged['date'], '2026-11-04')
         self.assertIn('Date: 2026-11-04\n', notes)
+        from release_metadata import require_stable_dates
+        plain = {'name': 'example-mod', 'version': '0.1.1'}
+        with self.assertRaisesRegex(ValueError, 'no date'):
+            require_stable_dates(plain, SEPARATOR + 'Version: 0.1.1\n  Info:\n    - No player-facing changes.\n')
+        with self.assertRaisesRegex(ValueError, 'not a real calendar day'):
+            require_stable_dates(plain, SEPARATOR + 'Version: 0.1.1\nDate: 2026-02-30\n  Info:\n    - Kept.\n')
+        require_stable_dates(plain, SEPARATOR + 'Version: 0.1.1\nDate: 06. 12. 2026\n  Info:\n    - Kept.\n')
+        require_stable_dates(
+            {**plain, 'date': '2026-12-06'},
+            SEPARATOR + 'Version: 0.1.1\nDate: 2026-12-06\n  Info:\n    - Kept.\n')
         info['date'] = '1999-01-01'
         (self.root / 'info.json').write_text(json.dumps(info, indent=2) + '\n')
         with self.assertRaisesRegex(ValueError, 'date'):
@@ -999,6 +1016,20 @@ class ReleaseDateStamp(unittest.TestCase):
         self.assertIn('git merge-base exited 128', broken.stdout)
         self.assertNotIn('continued', broken.stdout)
         self.assertNotIn('not based on this main commit', broken.stdout)
+        self.assertEqual(step.count('main="$(read_main_tip)"'), 2)
+        self.assertNotIn('ls-remote --exit-code origin refs/heads/main | cut', step)
+        function = '\n'.join(line[10:] for line in step[step.index('          read_main_tip()'):].splitlines())
+        function = function.split('\n}\n', 1)[0] + '\n}\n'
+        check = 'main="$(read_main_tip)"\nif [ "$main" != "$GITHUB_SHA" ]; then\n'
+        check += '  echo "::notice::Main advanced. The newer main run will prepare its notes."\n  exit 0\nfi\n'
+        git.write_text('#!/bin/sh\nif [ "$1" = ls-remote ]; then exit 2; fi\nexit 0\n')
+        env['GITHUB_SHA'] = 'a' * 40
+        for _occurrence in range(step.count('main="$(read_main_tip)"')):
+            failed = subprocess.run(['bash', '-e', '-c', function + check],
+                                    capture_output=True, text=True, env=env)
+            self.assertNotEqual(failed.returncode, 0, failed.stdout)
+            self.assertNotIn('Main advanced', failed.stdout)
+            self.assertIn('git ls-remote failed', failed.stderr)
 
     def test_committed_changelog_date_stamp_keeps_older_bytes(self):
         import re

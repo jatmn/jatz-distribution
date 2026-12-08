@@ -504,18 +504,23 @@ def clear_info_date(root, layout=None):
 
 
 def require_stable_dates(info, text):
-    """A stable package's info.json date must agree with its newest changelog section.
+    """A stable package's newest changelog date must be publishable.
 
-    A real YYYY-MM-DD on that section must be in info.json and match. Other date
-    text Factorio accepts stays in the changelog and must not be paired with an
-    info.json date. Older sections are not rewritten or relinted.
+    The newest section needs a Date line. A YYYY-MM-DD value must be a real
+    calendar day and must equal info.json's date. Other date text Factorio
+    accepts, such as 06. 12. 2026, stays in the changelog and must not be
+    paired with an info.json date. Older sections are not rewritten or relinted.
     """
     normalized = _as_lf(text) if isinstance(text, str) else ''
     if not isinstance(text, str) or not normalized.startswith(SEPARATOR):
         raise ValueError('Changelog must begin with the Factorio 99-dash separator')
     section, _separator, _older = _split_on_separator(normalized[len(SEPARATOR):])
     stamped = _section_day(section)
-    if _copyable_day(stamped):
+    if not stamped:
+        raise ValueError('Stable release newest changelog section has no date')
+    if re.fullmatch(r'\d{4}-\d{2}-\d{2}', stamped):
+        if not _copyable_day(stamped):
+            raise ValueError('Stable release date is not a real calendar day')
         if info.get('date') != stamped:
             raise ValueError('info.json date does not match the newest changelog section')
     elif 'date' in info:

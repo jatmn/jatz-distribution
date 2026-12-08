@@ -55,7 +55,18 @@ jobs:
           branch=release-please--branches--main
           # An older run for a main commit that is no longer the tip must not
           # copy that commit's notes onto a release branch refreshed from later main.
-          main="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
+          # This step's shell is bash -e, without pipefail, so a failed ls-remote
+          # must be checked before its output is cut. Only a successful lookup
+          # whose SHA differs from this run is the stale-run notice.
+          read_main_tip() {
+            local output
+            if ! output="$(git ls-remote --exit-code origin refs/heads/main)"; then
+              echo "::error::Could not read origin/main (git ls-remote failed)." >&2
+              exit 1
+            fi
+            printf '%s\n' "${output%%$'\t'*}"
+          }
+          main="$(read_main_tip)"
           if [ "$main" != "$GITHUB_SHA" ]; then
             echo "::notice::Main advanced. The newer main run will prepare its notes."
             exit 0
@@ -154,7 +165,7 @@ jobs:
             git add -A -- changelog/unreleased
           fi
           git commit -m 'chore: finalize player release notes'
-          main="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
+          main="$(read_main_tip)"
           if [ "$main" != "$GITHUB_SHA" ]; then
             echo "::notice::Main advanced. The newer main run will prepare its notes."
             exit 0
