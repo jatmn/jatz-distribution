@@ -771,11 +771,14 @@ def _git(root, *args):
 def _assert_date_may_restamp(root, version):
     """Refuse a local --date restamp once this version's release tag exists.
 
-    The release workflow never passes --date. A checkout that is not its own
-    git work tree has no tag to check.
+    The release workflow never passes --date. A directory with no .git entry
+    has no tag to check. A checkout that has one but cannot be read refuses.
     """
     probe = _git(root, 'rev-parse', '--show-toplevel')
     if probe.returncode != 0:
+        git_entry = Path(root) / '.git'
+        if git_entry.is_symlink() or git_entry.exists():
+            raise ValueError('Could not read this checkout as a git work tree; --date cannot restamp')
         return
     if Path(probe.stdout.strip()).resolve() != Path(root).resolve():
         return
