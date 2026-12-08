@@ -26,6 +26,21 @@ local function stack_size_of(item)
   return size
 end
 
+local load_filters = {}
+local function load_filter(item, wanted)
+  local by_item = load_filters[item]
+  if not by_item then
+    by_item = {}
+    load_filters[item] = by_item
+  end
+  local filter = by_item[wanted]
+  if not filter then
+    filter = wanted == true and { name = item } or { name = item, quality = wanted, comparator = "=" }
+    by_item[wanted] = filter
+  end
+  return filter
+end
+
 -- Move up to `limit` items of `item` from one inventory into another, stack by stack, keeping each
 -- stack's data. Returns how many moved.
 -- `leave`, if given, maps `from` stack indices to how many items to leave in that stack. `grade`:
@@ -33,8 +48,11 @@ end
 -- true for every quality (freighters into a depot's slot).
 function load(from, to, item, limit, leave, grade)
   local wanted = grade == nil and QUALITY or grade
-  local moved = 0
   local size = stack_size_of(item)
+  if not leave and from ~= to and limit >= #to * size and to.transfer_from_inventory then
+    return to.transfer_from_inventory(from, load_filter(item, wanted))
+  end
+  local moved = 0
   -- Each `to` stack looked at is an object for Lua to collect, so later stacks start after the
   -- leading ones that can take nothing more: full, or holding another item. A stack of `item` with
   -- room is looked at again, though it refused one stack: stacks merge only when their quality and
@@ -69,6 +87,10 @@ end
 
 -- Insert all cargo into an inventory, keeping each stack's data; what doesn't fit stays aboard.
 local function unload(cargo, into)
+  if cargo ~= into and into.transfer_from_inventory then
+    into.transfer_from_inventory(cargo)
+    return
+  end
   for index = 1, #cargo do
     local stack = cargo[index]
     if stack.valid_for_read then

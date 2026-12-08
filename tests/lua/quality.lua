@@ -1126,4 +1126,39 @@ do -- Fuel shortcut revalidates a cached fuel item after a mod update changes it
   prototypes.item.coal.fuel_value = saved_coal
 end
 
+do -- Factorio 2.1 transfer_from_inventory fast path in scripts/cargo.lua: full loads and unloads.
+  reset()
+  local cargo = require("scripts.cargo")
+  local from, to = script_inventory(4), script_inventory(2)
+  local calls = {}
+  function to.transfer_from_inventory(source, filter)
+    calls[#calls + 1] = { source = source, filter = filter }
+    return 100
+  end
+  check(
+    "full-capacity load uses transfer_from_inventory with exact quality filter",
+    cargo.load(from, to, "a", 100, nil, "rare") == 100
+  )
+  check(
+    "filter matches item and quality '='",
+    #calls == 1
+      and calls[1].source == from
+      and calls[1].filter.name == "a"
+      and calls[1].filter.quality == "rare"
+      and calls[1].filter.comparator == "="
+  )
+  -- Partial limit (< #to * stack_size) must fall back to stack-by-stack loop to respect limit.
+  from[1].name, from[1].count, from[1].valid_for_read, from[1].quality = "a", 50, true, { name = "rare" }
+  check(
+    "partial load skips transfer_from_inventory and caps at limit",
+    cargo.load(from, to, "a", 20, nil, "rare") == 20 and #calls == 1
+  )
+  -- Unload uses transfer_from_inventory directly.
+  cargo.unload(from, to)
+  check(
+    "unload uses transfer_from_inventory without filter",
+    #calls == 2 and calls[2].source == from and calls[2].filter == nil
+  )
+end
+
 print("all quality checks passed")
