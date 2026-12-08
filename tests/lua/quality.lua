@@ -1165,6 +1165,23 @@ do -- Factorio 2.1 transfer_from_inventory fast path in scripts/cargo.lua: full 
     "partial load skips transfer_from_inventory and caps at limit",
     cargo.load(from, to, "a", 20, nil, "rare") == 20 and #calls == 1
   )
+  -- Ammo (magazine_size) and tools (get_durability) skip bulk load so merged partials cannot overdraw.
+  prototypes.item["test-ammo"] = { stack_size = 50, magazine_size = 10, fuel_value = 0 }
+  prototypes.item["test-tool"] = {
+    stack_size = 50,
+    fuel_value = 0,
+    get_durability = function()
+      return 300
+    end,
+  }
+  local to_ammo, to_tool = script_inventory(2), script_inventory(2)
+  to_ammo.transfer_from_inventory = to.transfer_from_inventory
+  to_tool.transfer_from_inventory = to.transfer_from_inventory
+  from[1].name, from[1].count, from[1].valid_for_read, from[1].quality = "test-ammo", 50, true, { name = "normal" }
+  check("ammo skips bulk load", cargo.load(from, to_ammo, "test-ammo", 100) == 50 and #calls == 1)
+  from[1].name, from[1].count, from[1].valid_for_read, from[1].quality = "test-tool", 50, true, { name = "normal" }
+  check("durability tool skips bulk load", cargo.load(from, to_tool, "test-tool", 100) == 50 and #calls == 1)
+  prototypes.item["test-ammo"], prototypes.item["test-tool"] = nil, nil
   -- Unload uses transfer_from_inventory directly.
   cargo.unload(from, to)
   check(

@@ -41,6 +41,22 @@ local function load_filter(item, wanted)
   return filter
 end
 
+-- Items whose partly used stacks can merge on bulk transfer (ammo with magazine_size, tools and
+-- repair packs with durability) can pull more source items than the slot count implies. Keep them on
+-- the per-stack loop so provider allowances stay exact.
+local bulk_safe = {}
+local function is_bulk_safe(item)
+  local safe = bulk_safe[item]
+  if safe == nil then
+    local prototype = prototypes.item[item]
+    safe = prototype ~= nil
+      and prototype.magazine_size == nil
+      and not (prototype.get_durability and prototype.get_durability())
+    bulk_safe[item] = safe
+  end
+  return safe
+end
+
 -- Move up to `limit` items of `item` from one inventory into another, stack by stack, keeping each
 -- stack's data. Returns how many moved.
 -- `leave`, if given, maps `from` stack indices to how many items to leave in that stack. `grade`:
@@ -49,7 +65,7 @@ end
 function load(from, to, item, limit, leave, grade)
   local wanted = grade == nil and QUALITY or grade
   local size = stack_size_of(item)
-  if not leave and from ~= to and limit >= #to * size and to.transfer_from_inventory then
+  if not leave and from ~= to and limit >= #to * size and to.transfer_from_inventory and is_bulk_safe(item) then
     return to.transfer_from_inventory(from, load_filter(item, wanted))
   end
   local moved = 0
