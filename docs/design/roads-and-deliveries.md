@@ -7,7 +7,7 @@ Trip, search, undo and road states: [runtime state](../runtime-state.md). Relate
 ## Code
 
 - `prototypes/`: `roads.lua`, `off-road.lua` (from `data-final-fixes.lua`), `freighter-drone.lua`, `truck-chest.lua`.
-- `scripts/`: `logistics.lua`, `routes.lua`, `promises.lua`, `trash.lua`, `storage-depot.lua`, `cargo.lua`, `trip-state.lua`, `freighter-requests.lua`, `blueprints.lua`, `depot-settings.lua`, `undo.lua`, `impact.lua`, `request-gui.lua`.
+- `scripts/`: `logistics.lua`, `depot-config.lua`, `fleet.lua`, `depot-lifecycle.lua`, `routes.lua`, `promises.lua`, `trash.lua`, `storage-depot.lua`, `cargo.lua`, `trip-state.lua`, `freighter-requests.lua`, `blueprints.lua`, `depot-settings.lua`, `undo.lua`, `impact.lua`, `request-gui.lua`, `depot-gui-circuit.lua`, `depot-gui-fleet.lua`.
 - `control.lua`: every event registration (Factorio keeps one handler per event).
 
 ## Road tiles and collision layers
