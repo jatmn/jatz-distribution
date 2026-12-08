@@ -193,6 +193,14 @@ class LogisticsSearchTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('all control event checks passed', result.stdout)
 
+    @unittest.skipUnless(shutil.which('lua5.2'), 'the Mod CI job installs Lua 5.2')
+    def test_property_invariants_hold_under_randomized_interleavings(self):
+        # tests/lua/property-invariants.lua runs deterministic stateful property fuzzers across the
+        # core historical bug classes and asserts conservation and structural invariants at every step.
+        result = subprocess.run(['lua5.2', 'tests/lua/property-invariants.lua'], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('all property invariant checks passed', result.stdout)
+
 
 # Lua 5.2 compiles at most 200 active locals in one function, and a file's main chunk is one: every
 # top-level local stays active to the end of the file. Each runtime script must still compile with
