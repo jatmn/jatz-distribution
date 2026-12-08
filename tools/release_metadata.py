@@ -688,6 +688,16 @@ def stamp_current_section(text, notes, day):
     return SEPARATOR + version_line + '\n' + f'Date: {day}\n' + body + older
 
 
+def _commit_validated_notes(path, text, info, write_info, root, layout):
+    """Apply the package grammar before replacing either file or deleting fragments.
+
+    A rejection leaves changelog.txt, info.json, and the note files as they were.
+    """
+    validate_notes(text, info['version'])
+    _commit_changelog_and_info(path, text, write_info)
+    clear_fragments(root, layout)
+
+
 def finalize(root, day=None, source=None, now=None, layout=None):
     """Write the pending section. `day` wins; otherwise `now` (or the current instant) supplies the configured day."""
     layout = layout or LAYOUT
@@ -709,10 +719,9 @@ def finalize(root, day=None, source=None, now=None, layout=None):
     if source is None and notes is None and normalized.startswith(header):
         if explicit_day:
             # `--date` wins over a date already written on the pending section.
-            _commit_changelog_and_info(
-                path, stamp_current_section(text, None, day),
-                lambda: write_info_date(root, day, layout))
-            clear_fragments(root, layout)
+            _commit_validated_notes(
+                path, stamp_current_section(text, None, day), info,
+                lambda: write_info_date(root, day, layout), root, layout)
             return
         # A retry with no explicit day copies a prepared YYYY-MM-DD into info.json
         # and does not pick a new day. Any other date text stays in the changelog.
@@ -733,18 +742,17 @@ def finalize(root, day=None, source=None, now=None, layout=None):
     # A newer release version still prepends.
     if source is not None and _newest_version(history) == info['version']:
         _source_version(history, source, layout)
-        _commit_changelog_and_info(
-            path, stamp_current_section(history, notes, day),
-            lambda: write_info_date(root, day, layout))
-        clear_fragments(root, layout)
+        _commit_validated_notes(
+            path, stamp_current_section(history, notes, day), info,
+            lambda: write_info_date(root, day, layout), root, layout)
         return
     # An explicit source is authoritative, including when its last note was withdrawn.
     # `history` is every older section, unchanged. Only this newest section gets `day`.
     _assert_newer(info['version'], history, source, layout)
     body = notes if notes and notes.strip() else '  Info:\n    - No player-facing changes.\n'
     result = header + f'Date: {day}\n' + body + history
-    _commit_changelog_and_info(path, result, lambda: write_info_date(root, day, layout))
-    clear_fragments(root, layout)
+    _commit_validated_notes(
+        path, result, info, lambda: write_info_date(root, day, layout), root, layout)
 
 
 if __name__ == '__main__':

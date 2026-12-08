@@ -119,6 +119,7 @@ jobs:
             mode="${entry%%$'\t'*}"
             path="${entry#*$'\t'}"
             case "$path" in
+              changelog/unreleased/README.md | changelog/unreleased/.gitkeep) continue ;;
               changelog/unreleased/*.txt) ;;
               *) echo "::error::Unexpected player-note path: $path"; exit 1 ;;
             esac

@@ -323,9 +323,11 @@ class ReleaseBranchGuard(unittest.TestCase):
                 (repo / 'info.json').write_text('{"version":"0.1.0"}')
                 (repo / 'changelog.txt').write_text('main notes')
                 (repo / 'tool.py').write_text('trusted code')
+                notes = repo / 'changelog' / 'unreleased'
+                notes.mkdir(parents=True)
+                (notes / 'README.md').write_text('placeholder\n')
+                (notes / '.gitkeep').write_text('')
                 if scenario == 'note symlink':
-                    notes = repo / 'changelog' / 'unreleased'
-                    notes.mkdir(parents=True)
                     (notes / 'bad.txt').symlink_to('tool.py')
                 git('add', '.')
                 git('commit', '-m', 'base')
@@ -357,6 +359,9 @@ class ReleaseBranchGuard(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertEqual(git('rev-parse', 'HEAD'), head)
                     self.assertEqual((root / 'player-notes' / 'changelog.txt').read_text(), 'main notes')
+                    staged = root / 'player-notes' / 'changelog' / 'unreleased'
+                    self.assertFalse((staged / 'README.md').exists())
+                    self.assertFalse((staged / '.gitkeep').exists())
                 else:
                     self.assertNotEqual(result.returncode, 0)
                     self.assertEqual(git('rev-parse', 'HEAD'), base)
@@ -879,6 +884,42 @@ class ReleaseDateStamp(unittest.TestCase):
         self.assertTrue(kept.endswith(older))
         self.assertNotIn('Bugfixes:', kept)
         self.assertIn('Date: 2026-12-08\n', kept)
+
+    def test_shared_continuation_is_rejected_before_notes_are_removed(self):
+        shared = '      in the same building.\n'
+        older = self.history
+        before_info = (self.root / 'info.json').read_text()
+
+        def write_pair(directory):
+            notes = directory / 'changelog' / 'unreleased'
+            notes.mkdir(parents=True, exist_ok=True)
+            (directory / 'changelog.txt').write_text(older)
+            (notes / 'one.txt').write_text('  Changes:\n    - First recipe.\n' + shared)
+            (notes / 'two.txt').write_text('  Changes:\n    - Second recipe.\n' + shared)
+            return notes
+
+        source_notes = write_pair(self.root / 'prepend-notes')
+        local_notes = write_pair(self.root)
+        with self.assertRaisesRegex(ValueError, 'Duplicate changelog entry'):
+            finalize(self.root, '2026-12-07', self.root / 'prepend-notes')
+        self.assertEqual((self.root / 'changelog.txt').read_text(), older)
+        self.assertEqual((self.root / 'info.json').read_text(), before_info)
+        self.assertTrue((local_notes / 'one.txt').is_file())
+        self.assertTrue((source_notes / 'two.txt').is_file())
+
+        current = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-10-09\n  Changes:\n'
+                   '    - Existing note.\n' + older)
+        self.history = current
+        self.write_release('0.1.1', info_date='2026-10-09')
+        folded_notes = write_pair(self.root / 'fold-notes')
+        (self.root / 'fold-notes' / 'changelog.txt').write_text(current)
+        before = (self.root / 'changelog.txt').read_text()
+        before_info = (self.root / 'info.json').read_text()
+        with self.assertRaisesRegex(ValueError, 'Duplicate changelog entry'):
+            finalize(self.root, '2026-12-07', self.root / 'fold-notes')
+        self.assertEqual((self.root / 'changelog.txt').read_text(), before)
+        self.assertEqual((self.root / 'info.json').read_text(), before_info)
+        self.assertTrue((folded_notes / 'one.txt').is_file())
 
     def test_separator_like_entry_is_not_a_section_boundary(self):
         from release_metadata import require_stable_dates, stamp_current_section
