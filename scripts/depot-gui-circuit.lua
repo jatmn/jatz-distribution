@@ -22,15 +22,18 @@ local FIELDS = {
 local MODE = "jatz_circuit_mode_"
 local COMPARATORS = depot_circuit.comparators
 
-local logistics, ghost_settings, editor, section_of, edited_depot, FLEET
+local logistics, ghost_settings, quality, editor, section_of, edited_depot, depot_name, FLEET, TYPING_TICKS
 
 function circuit_gui.install(helpers)
   logistics = helpers.logistics
   ghost_settings = helpers.ghost_settings
+  quality = helpers.quality
   editor = helpers.editor
   section_of = helpers.section_of
   edited_depot = helpers.edited_depot
+  depot_name = helpers.depot_name
   FLEET = logistics.fleet
+  TYPING_TICKS = helpers.typing_ticks
 end
 
 -- The light beside "Enable/disable": green while the condition holds, red while it disables the
@@ -53,6 +56,23 @@ function circuit_gui.show_status(inner, entity)
   light.tooltip = { "jatz-circuit-status." .. state }
 end
 
+-- Two circuit signals are the same signal the game would show. An item is read back with no type,
+-- and normal quality is left out (SignalID); the depot stores type "item" and no quality. A missing
+-- signal matches only itself, so refresh writes a button only when the depot's signal changed.
+local function same_signal(left, right)
+  if left == right then
+    return true
+  end
+  if type(left) ~= "table" or type(right) ~= "table" then
+    return false
+  end
+  local left_quality = type(left.quality) == "table" and left.quality.name or left.quality
+  local right_quality = type(right.quality) == "table" and right.quality.name or right.quality
+  return (left.type or "item") == (right.type or "item")
+    and left.name == right.name
+    and (left_quality or quality.normal) == (right_quality or quality.normal)
+end
+
 -- Show the depot's condition in its editor, as stored (anything unusable was dropped).
 function circuit_gui.show_condition(inner, entity)
   local section = section_of(inner, SECTION)
@@ -63,16 +83,38 @@ function circuit_gui.show_condition(inner, entity)
     return
   end
   local condition = circuit.condition
-  row[FIRST].elem_value = condition.first_signal
-  row[SECOND].elem_value = condition.second_signal
+  -- Write a signal or comparator only when it differs, so refresh does not reset a chooser the
+  -- player still has open.
+  local first, second = row[FIRST], row[SECOND]
+  if not same_signal(first.elem_value, condition.first_signal) then
+    first.elem_value = condition.first_signal
+  end
+  if not same_signal(second.elem_value, condition.second_signal) then
+    second.elem_value = condition.second_signal
+  end
   for index, comparator in ipairs(COMPARATORS) do
     if comparator == condition.comparator then
-      row[COMPARATOR].selected_index = index
+      local drop = row[COMPARATOR]
+      if drop.selected_index ~= index then
+        drop.selected_index = index
+      end
     end
   end
-  row[CONSTANT].text = tostring(condition.constant or 0)
+  local constant = row[CONSTANT]
+  local typed_at = constant.tags and constant.tags.typed_at
+  -- Leave a constant the player is still typing. Refresh would otherwise put the saved number
+  -- back under the cursor, the same way the request amount is left alone (TYPING_TICKS).
+  if not (typed_at and game.tick - typed_at < TYPING_TICKS) then
+    local text = tostring(condition.constant or 0)
+    if constant.text ~= text then
+      constant.text = text
+    end
+    if typed_at then
+      constant.tags = {}
+    end
+  end
   -- The constant counts only without a second signal, as in the game's own condition editor.
-  row[CONSTANT].enabled = condition.second_signal == nil
+  constant.enabled = condition.second_signal == nil
   section.circuit_row[ENABLED].state = circuit.enabled
   for _, mode in ipairs(depot_circuit.modes) do
     section.circuit_mode_row[MODE .. mode].state = circuit.mode == mode
@@ -86,7 +128,7 @@ end
 -- (`sends_more`): providers, Mining Drones' mining depot among them, send nothing more. Built again
 -- only when the signals change, so a tooltip being read stays.
 local function sends_more(entity)
-  return FLEET[entity.name]
+  return FLEET[depot_name(entity)]
 end
 
 function circuit_gui.show_outputs(inner, entity)
@@ -197,46 +239,50 @@ function circuit_gui.add(section, entity)
   end
 end
 
--- Save just the changed field on a ghost so independent edits from other players survive.
+-- Save just the changed field. The other controls can still show an older draft (a constant being
+-- typed, a signal already replaced elsewhere), and reading them back would overwrite the newer
+-- value. An unfinished "-" is not a number yet: a ghost keeps its saved constant, and a built
+-- depot stores 0.
 local function apply_condition(entity, element, text)
-  local row = element.parent
   local depot_settings = editor(entity)
   local circuit = depot_settings.get_circuit(entity)
-  if not circuit then
+  local field = circuit and FIELDS[element.name]
+  if not field then
     return
   end
-  local typing = element.name == CONSTANT
-  local constant = tonumber(typing and text or row[CONSTANT].text)
-  local ghost = entity.type == "entity-ghost"
-  if ghost and typing and constant == nil then
-    return
-  end
-  local condition = {
-    first_signal = row[FIRST].elem_value,
-    comparator = COMPARATORS[row[COMPARATOR].selected_index],
-    second_signal = row[SECOND].elem_value,
-    constant = constant or 0,
-  }
-  if ghost then
-    local field = FIELDS[element.name]
-    circuit.condition[field] = condition[field]
-    condition = circuit.condition
-  end
-  depot_settings.set_circuit(entity, circuit.enabled, condition)
-  if typing then
-    circuit_gui.show_status(row.parent, entity)
+  local value
+  if field == "constant" then
+    value = tonumber(text)
+    if value == nil then
+      if entity.type == "entity-ghost" then
+        return
+      end
+      value = 0
+    end
+  elseif field == "comparator" then
+    value = COMPARATORS[element.selected_index]
   else
-    circuit_gui.show_condition(row.parent, entity)
+    value = element.elem_value
+  end
+  circuit.condition[field] = value
+  depot_settings.set_circuit(entity, circuit.enabled, circuit.condition)
+  local section = element.parent.parent
+  if field == "constant" then
+    circuit_gui.show_status(section, entity)
+  else
+    circuit_gui.show_condition(section, entity)
   end
 end
 
 function circuit_gui.valid(inner, entity)
+  local ghost = entity.type == "entity-ghost"
   local circuit = inner[SECTION]
   return circuit ~= nil
     and circuit.circuit_row ~= nil
     and circuit.circuit_mode_row ~= nil
     and circuit.condition_row ~= nil
-    and (not sends_more(entity) or circuit.outputs_row ~= nil)
+    and (ghost or circuit.circuit_row[STATUS] ~= nil)
+    and (ghost or not sends_more(entity) or circuit.outputs_row ~= nil)
 end
 
 function circuit_gui.on_elem_changed(event)
@@ -259,6 +305,7 @@ function circuit_gui.on_text_changed(event)
   if entity then
     -- Not written back while typing ("-" alone is on its way to a number).
     apply_condition(entity, event.element, event.text)
+    event.element.tags = { typed_at = game.tick }
   end
   return true
 end

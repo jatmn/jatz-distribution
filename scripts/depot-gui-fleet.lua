@@ -21,7 +21,7 @@ local INVENTORY = "jatz_depot_inventory_slots"
 -- A character's inventory is ten slots wide.
 local INVENTORY_COLUMNS = 10
 
-local logistics, ghost_settings, quality, ROLES, LIQUID, LIQUID_NAMES, STATUS
+local logistics, ghost_settings, quality, ROLES, LIQUID, LIQUID_NAMES, STATUS, TYPING_TICKS
 local frame_of, section_of, show_status, edited_depot, opened_depot, account_carried
 
 function fleet_gui.install(helpers)
@@ -37,6 +37,7 @@ function fleet_gui.install(helpers)
   edited_depot = helpers.edited_depot
   opened_depot = helpers.opened_depot
   account_carried = helpers.account_carried
+  TYPING_TICKS = helpers.typing_ticks
   LIQUID_NAMES = {}
   for name in pairs(LIQUID) do
     LIQUID_NAMES[#LIQUID_NAMES + 1] = name
@@ -63,7 +64,8 @@ function fleet_gui.show_freighters(inner, entity)
   local in_slot, out, capacity = logistics.freighter_counts(entity)
   local section = section_of(inner, SECTION_FREIGHTERS)
   local row = section and section.freighter_row
-  if not (row and in_slot) then
+  -- Zero in the slot is a count (Lua treats 0 as present). Only a missing count skips the line.
+  if not row or in_slot == nil then
     return
   end
   local coming, leaving = logistics.requested_freighters(entity)
@@ -230,6 +232,25 @@ function fleet_gui.add_ghost_freighters(section, entity)
   field.style.width = 80
 end
 
+function fleet_gui.show_ghost_freighters(inner, entity)
+  local section = section_of(inner, SECTION_FREIGHTERS)
+  local field = section and section.freighter_row and section.freighter_row[GHOST_FREIGHTERS]
+  if not field then
+    return
+  end
+  local typed_at = field.tags and field.tags.typed_at
+  if typed_at and game.tick - typed_at < TYPING_TICKS then
+    return
+  end
+  local text = tostring(ghost_settings.get_freighters(entity))
+  if field.text ~= text then
+    field.text = text
+  end
+  if typed_at then
+    field.tags = {}
+  end
+end
+
 local function inventory_frame_of(player)
   return player.gui.relative[INVENTORY_FRAME]
 end
@@ -278,6 +299,7 @@ function fleet_gui.on_text_changed(event)
   local entity = edited_depot(game.get_player(event.player_index))
   if entity and entity.type == "entity-ghost" then
     ghost_settings.set_freighters(entity, tonumber(event.text) or 0)
+    event.element.tags = { typed_at = game.tick }
   end
   return true
 end

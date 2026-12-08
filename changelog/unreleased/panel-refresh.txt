@@ -1,0 +1,3 @@
+  Bugfixes:
+    - An open depot panel, including a depot ghost, follows changes made elsewhere: the requested item or fluid, the circuit condition, and a ghost's settings.
+    - Changing a circuit comparator or signal keeps a constant that was saved while that number was still being typed.

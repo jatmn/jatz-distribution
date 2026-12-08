@@ -71,6 +71,7 @@ local FREIGHTER_STORAGE = "jatz_request_freighter_storage"
 local PRIORITY = "jatz_depot_priority"
 local PRIORITY_VALUE = "jatz_depot_priority_value"
 local ROBOT_ACCESS = "jatz_depot_robot_access"
+local GHOST_FREIGHTERS = "jatz_ghost_freighters"
 local STORAGE_FILTER = "jatz_storage_filter_"
 -- The depots with a request, freighters and status: request and buffer depots, item and liquid.
 local REQUESTING = logistics.requesting
@@ -221,12 +222,18 @@ local function account_carried(player, move)
   end
 end
 
+-- How long after the last key a request amount being typed is left as typed.
+local TYPING_TICKS = 120
+
 circuit_gui.install({
   logistics = logistics,
   ghost_settings = ghost_settings,
+  quality = quality,
   editor = editor,
   section_of = section_of,
   edited_depot = edited_depot,
+  depot_name = depot_name,
+  typing_ticks = TYPING_TICKS,
 })
 
 fleet_gui.install({
@@ -240,10 +247,8 @@ fleet_gui.install({
   edited_depot = edited_depot,
   opened_depot = opened_depot,
   account_carried = account_carried,
+  typing_ticks = TYPING_TICKS,
 })
-
--- How long after the last key a request amount being typed is left as typed.
-local TYPING_TICKS = 120
 
 -- The request amount as the depot asks for it: an amount above what it can hold shows as what it
 -- can, and a liquid depot's follows its limit (logistics.fit_request). Not while a player is
@@ -260,6 +265,21 @@ local function show_request_count(field, entity, now)
     field.text = tostring(request.count)
   end
   field.tags = {}
+end
+
+-- The item or fluid the depot asks for. Written whenever the panel is refreshed, as the amount
+-- and the quality row are: another player, Copy and Paste settings or a mod can change it while
+-- the window stays open (#94 refreshed the quality row and left this chooser).
+local function show_request_item(row, entity)
+  local button = row and row[ITEM]
+  if not button then
+    return
+  end
+  local request = editor(entity).get_request(entity)
+  local item = request and request.item or nil
+  if button.elem_value ~= item then
+    button.elem_value = item
+  end
 end
 
 -- A saved minimum takes precedence over the full-load preference, including on pasted depots.
@@ -982,32 +1002,46 @@ local function panel_valid(frame, inner, entity)
   if not (frame.tags and frame.tags.layout == LAYOUT) then
     return false
   end
-  local role = ROLES[entity.name]
+  local name = depot_name(entity)
+  local ghost = entity.type == "entity-ghost"
+  local role = ROLES[name]
   if role == "fuel" then
     local fuel = inner[SECTION_FUEL]
     return fuel ~= nil and fuel.fuel_row ~= nil
   end
-  if REQUESTING[entity.name] then
+  if REQUESTING[name] then
     local request, rules = inner[SECTION_REQUEST], inner[SECTION_RULES]
-    if not (request and request.request_row and request.request_row[STATUS] and rules and rules[FULL_LOADS]) then
+    if not (request and request.request_row and rules and rules[FULL_LOADS]) then
+      return false
+    end
+    if not ghost and not request.request_row[STATUS] then
       return false
     end
     -- (Qualities came, or went, with a change of mods.)
-    if (request.quality_row ~= nil) ~= (not LIQUID[entity.name] and quality.available()) then
+    if (request.quality_row ~= nil) ~= (not LIQUID[name] and quality.available()) then
       return false
     end
     if role == "request" and not request[FROM_BUFFERS] then
       return false
     end
-    if LIQUID[entity.name] then
-      if not (rules[FREIGHTER_STORAGE] and rules.freighter_stored) then
+    if LIQUID[name] then
+      if not rules[FREIGHTER_STORAGE] then
+        return false
+      end
+      if not ghost and not rules.freighter_stored then
         return false
       end
     elseif not (rules[TRASH_UNREQUESTED] and rules.minimum_load_row) then
       return false
     end
   end
-  local needs_robot = robot_access.get(entity) ~= nil
+  local access
+  if ghost then
+    access = ghost_settings.get_robot_access(entity)
+  else
+    access = robot_access.get(entity)
+  end
+  local needs_robot = access ~= nil
   if role ~= "request" or needs_robot then
     local network = inner[SECTION_NETWORK]
     if not network then
@@ -1023,20 +1057,26 @@ local function panel_valid(frame, inner, entity)
       return false
     end
   end
-  if FLEET[entity.name] then
+  if FLEET[name] then
     local freighters = inner[SECTION_FREIGHTERS]
-    if not (freighters and freighters.freighter_row and freighters.freighter_fuel) then
+    local row = freighters and freighters.freighter_row
+    if ghost then
+      if not (row and row[GHOST_FREIGHTERS]) then
+        return false
+      end
+    elseif not (row and freighters.freighter_fuel) then
       return false
-    end
-    if role == "storage" and not freighters.freighter_row[STATUS] then
+    elseif role == "storage" and not row[STATUS] then
       return false
     end
   end
   return circuit_gui.valid(inner, entity)
 end
 
--- Keep the status line, the checkboxes, the quality row, priority and circuit light current while
--- the window is open: other players, Copy and Paste settings and mods change them too.
+-- Keep every control in step with the depot while the window is open, including a ghost's tags.
+-- Other players, Copy and Paste settings and mods change the depot without a GUI event. A control
+-- left out here stays wrong until the window is built again, and the next edit writes that stale
+-- value back (#94 quality row, #159 load rules, #161 ghost panels).
 local function refresh()
   monitor_gui.refresh()
   if not storage.request_gui then
@@ -1047,45 +1087,59 @@ local function refresh()
     local frame = player and player.valid and frame_of(player)
     if not (frame and entity.valid) then
       storage.request_gui[index] = nil
-    elseif entity.type ~= "entity-ghost" then
+    else
       local inner = frame.children[1]
       if not (inner and panel_valid(frame, inner, entity)) then
         -- A panel opened before an update that changed its layout: build it again.
         open(player, entity)
         inner = frame_of(player).children[1]
       end
-      local role = ROLES[entity.name]
+      local name = depot_name(entity)
+      local ghost = entity.type == "entity-ghost"
+      local role = ROLES[name]
+      local depot_settings = editor(entity)
       if role == "fuel" then
-        fleet_gui.show_fuel(inner, entity)
-      else
-        if FLEET[entity.name] then
-          fleet_gui.show_freighters(inner, entity)
-          fleet_gui.show_freighter_fuel(inner, entity)
+        if not ghost then
+          fleet_gui.show_fuel(inner, entity)
         end
-        if role == "storage" then
+      else
+        if FLEET[name] then
+          if ghost then
+            fleet_gui.show_ghost_freighters(inner, entity)
+          else
+            fleet_gui.show_freighters(inner, entity)
+            fleet_gui.show_freighter_fuel(inner, entity)
+          end
+        end
+        if role == "storage" and not ghost then
           show_status(inner[SECTION_FREIGHTERS].freighter_row[STATUS], entity)
         end
-        if REQUESTING[entity.name] then
+        if REQUESTING[name] then
           local request, rules = inner[SECTION_REQUEST], inner[SECTION_RULES]
-          show_status(request.request_row[STATUS], entity)
-          rules[FULL_LOADS].state = logistics.get_full_loads(entity)
+          if not ghost then
+            show_status(request.request_row[STATUS], entity)
+          end
+          rules[FULL_LOADS].state = depot_settings.get_full_loads(entity)
           show_minimum_load(inner, entity)
+          show_request_item(request.request_row, entity)
           -- With no request (the item was cleared), the row is as the player left it for the next item.
-          local graded, current = request.quality_row, logistics.get_request(entity)
+          local graded, current = request.quality_row, depot_settings.get_request(entity)
           if graded and current then
             show_quality(graded, current)
           end
           show_request_count(request.request_row[COUNT], entity)
           if rules[FREIGHTER_STORAGE] then
-            rules[FREIGHTER_STORAGE].state = logistics.get_freighter_storage(entity)
-            fleet_gui.show_freighter_stored(inner, entity)
+            rules[FREIGHTER_STORAGE].state = depot_settings.get_freighter_storage(entity)
+            if not ghost then
+              fleet_gui.show_freighter_stored(inner, entity)
+            end
           end
           if rules[TRASH_UNREQUESTED] then
-            rules[TRASH_UNREQUESTED].state = logistics.get_trash_unrequested(entity)
+            rules[TRASH_UNREQUESTED].state = depot_settings.get_trash_unrequested(entity)
           end
           local from_buffers = request[FROM_BUFFERS]
           if from_buffers then
-            from_buffers.state = logistics.get_from_buffers(entity)
+            from_buffers.state = depot_settings.get_from_buffers(entity)
           end
         end
         show_priority(inner, entity)
@@ -1096,8 +1150,10 @@ local function refresh()
         if role == "storage" then
           show_storage_filters(network.storage_filter_row, entity)
         end
-        circuit_gui.show_status(inner, entity)
-        circuit_gui.show_outputs(inner, entity)
+        circuit_gui.show_condition(inner, entity)
+        if not ghost then
+          circuit_gui.show_outputs(inner, entity)
+        end
       end
     end
   end

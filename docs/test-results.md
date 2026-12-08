@@ -2,6 +2,14 @@
 
 The latest test result for each area of the mod. When you test an area again, replace its entry rather than adding another; superseded rounds stay in git history. Screenshots and reports from before November 3, 2026 are kept in the private `jatz-distribution-archive` repository.
 
+## Depot panel refresh (December 8, 2026)
+
+Branch `cursor/panel-refresh-0a5a` (PR #170), rebased onto `main` after #177 split the depot GUI into `scripts/depot-gui-circuit.lua` and `scripts/depot-gui-fleet.lua`. Lua 5.2.4. No Factorio binary in this environment, so the headless GUI scenario was not re-run.
+
+- `tests/lua/panel-refresh.lua` (via `tests/lua/control-events.lua`) passes with refresh writing every open control from the depot, including ghost tags, while leaving circuit constants and ghost fleet counts alone during typing.
+- `python3 tools/test_mod_setup.py PanelRefreshTests` passes after updating the guard for the split modules.
+- StyLua, Luacheck and Ruff clean on the touched Lua files.
+
 ## Property invariants and depot-removal commutativity (December 8, 2026)
 
 Branch `test/invariants-and-property-fuzzer` (PR #176), based on `daa914d`. Factorio 2.1.25 (build 88022) headless on Linux, Python 3.12.3, and Lua 5.2.4.
