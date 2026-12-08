@@ -3446,10 +3446,17 @@ local function depot_removed(id)
       end_trip(trip_id, trip)
     elseif trip.request == id then
       -- Nobody to deliver to: cargo goes back to the provider, an empty freighter just leaves.
-      if trip.state == TO_REQUEST and depot_entity(trip.provider) then
-        -- One standing there to unload leaves at once too.
-        lifecycle.mission(trip, RETURNING, promise)
-        replan(trip)
+      if trip.state == TO_REQUEST then
+        if depot_entity(trip.provider) then
+          -- One standing there to unload leaves at once too.
+          lifecycle.mission(trip, RETURNING, promise)
+          replan(trip)
+        else
+          -- Both endpoints are gone: spill any cargo where it stands and end the trip, matching
+          -- the symmetric provider-removed branch below.
+          transfer.spill(trip)
+          end_trip(trip_id, trip)
+        end
       elseif trip.state == TO_PROVIDER or cargo_empty(trip) then
         end_trip(trip_id, trip)
       end
