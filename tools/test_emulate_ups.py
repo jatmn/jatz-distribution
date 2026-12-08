@@ -35,35 +35,52 @@ def inject(path, anchor, code):
 
 @unittest.skipUnless(LUA, 'needs lua5.2')
 class EmulatorCountsOnlyTheModTests(unittest.TestCase):
-    def setUp(self):
-        self.directory = tempfile.TemporaryDirectory()
-        self.addCleanup(self.directory.cleanup)
-        self.tree = Path(self.directory.name)
+    @classmethod
+    def _build_workspace(cls):
+        directory = tempfile.TemporaryDirectory()
+        tree = Path(directory.name)
         # The emulator finds the benchmark map beside it, as in the repository.
-        shutil.copytree(ROOT / 'tests/lua', self.tree / 'tests/lua')
-        shutil.copytree(ROOT / 'tests/factorio/ups-benchmark_0.1.0', self.tree / 'tests/factorio/ups-benchmark_0.1.0')
-        self.mod = self.tree / 'mod'
-        self.mod.mkdir()
-        shutil.copy(ROOT / 'control.lua', self.mod)
-        shutil.copytree(ROOT / 'scripts', self.mod / 'scripts')
-        shutil.copytree(ROOT / 'prototypes', self.mod / 'prototypes')
-        self.emulator = self.tree / 'tests/lua/ups-emulator.lua'
+        shutil.copytree(ROOT / 'tests/lua', tree / 'tests/lua')
+        shutil.copytree(ROOT / 'tests/factorio/ups-benchmark_0.1.0', tree / 'tests/factorio/ups-benchmark_0.1.0')
+        mod = tree / 'mod'
+        mod.mkdir()
+        shutil.copy(ROOT / 'control.lua', mod)
+        shutil.copytree(ROOT / 'scripts', mod / 'scripts')
+        shutil.copytree(ROOT / 'prototypes', mod / 'prototypes')
+        return directory, tree, mod, tree / 'tests/lua/ups-emulator.lua'
 
-    def emulate(self):
-        result = subprocess.run([LUA, str(self.emulator), str(self.mod), PRESET, TICKS], capture_output=True,
+    @classmethod
+    def _run_emulator(cls, emulator, mod):
+        result = subprocess.run([LUA, str(emulator), str(mod), PRESET, TICKS], capture_output=True,
                                 text=True, timeout=600)
-        self.assertEqual(result.returncode, 0, result.stderr)
+        if result.returncode != 0:
+            raise AssertionError(result.stderr)
         report = json.loads(result.stdout.strip().splitlines()[-1])
         report.pop('cpu_seconds')
         return report
 
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        directory, _, mod, emulator = cls._build_workspace()
+        try:
+            cls.baseline = cls._run_emulator(emulator, mod)
+        finally:
+            directory.cleanup()
+
+    def setUp(self):
+        self.directory, self.tree, self.mod, self.emulator = self._build_workspace()
+        self.addCleanup(self.directory.cleanup)
+
+    def emulate(self):
+        return self._run_emulator(self.emulator, self.mod)
+
     def test_repeated_runs_agree_exactly(self):
-        self.assertEqual(self.emulate(), self.emulate())
+        self.assertEqual(self.emulate(), self.baseline)
 
     def test_work_inside_a_fake_method_is_not_counted(self):
-        before = self.emulate()
         inject(self.emulator, '  function inv.get_item_count(id)\n', LOOP)
-        self.assertEqual(self.emulate(), before)
+        self.assertEqual(self.emulate(), self.baseline)
 
     def test_a_fake_prototype_method_outside_native_is_refused(self):
         # Prototypes are plain tables (not wrapped as a whole, as inventories and entities are), and
@@ -78,10 +95,9 @@ class EmulatorCountsOnlyTheModTests(unittest.TestCase):
                       result.stderr)
 
     def test_work_inside_a_fake_property_is_not_counted(self):
-        before = self.emulate()
         inject(self.emulator, '        __index = function(_, field)\n          if field == "position" then\n',
                LOOP.replace('  ', '          ', 1))
-        self.assertEqual(self.emulate(), before)
+        self.assertEqual(self.emulate(), self.baseline)
 
     def test_the_fake_inventory_lists_an_item_once_however_many_stacks_hold_it(self):
         # As LuaInventory.get_contents does (one entry an item and quality: 48 stacks of iron plate
@@ -95,12 +111,15 @@ class EmulatorCountsOnlyTheModTests(unittest.TestCase):
   assert(held == 3 * STACK_SIZE[name], "setup: three stacks")
   assert(#contents == 1, "get_contents: " .. #contents .. " entries for one item in three stacks")
   assert(contents[1].name == name and contents[1].count == held and contents[1].quality == "normal")
+  os.exit(0)
 end
 """)
-        self.emulate()
+        result = subprocess.run([LUA, str(self.emulator), str(self.mod), PRESET, TICKS], capture_output=True,
+                                text=True, timeout=600)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_work_inside_a_mod_handler_is_counted_exactly(self):
-        before = self.emulate()
+        before = self.baseline
         inject(self.mod / 'scripts/logistics.lua', 'function logistics.on_tick_share(tick)\n', LOOP)
         after = self.emulate()
         # logistics.on_tick_share runs every tick (control.lua's on_tick).

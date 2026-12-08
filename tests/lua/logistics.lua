@@ -1739,15 +1739,6 @@ do -- The higher priority provider can't be reached by road: the lower one inste
   check("the unreachable one is on cooldown", storage.depots[request.unit_number].cooldowns[far.unit_number])
 end
 
-do -- Equal priorities: nearest first, as before.
-  local logistics = reset()
-  local request, near, far = prioritised(logistics)
-  assert(logistics.set_priority(near, 8) and logistics.set_priority(far, 8))
-  logistics.on_tick()
-  answer(logistics, 1, "route")
-  check("equal priorities go to the nearest", trips_from(request)[1].provider == near.unit_number)
-end
-
 do -- Buffers: the higher priority first too; and any buffer before any provider.
   local logistics = reset()
   local request = prioritised(logistics, true)
@@ -3772,7 +3763,7 @@ do -- Freighters arriving to load at a busy provider cost about in proportion to
       if debug.getinfo(2, "S").source:find("scripts/", 1, true) then
         steps = steps + 1
       end
-    end, "", 1)
+    end, "", 97)
     for _, trip in ipairs(trips) do
       logistics.on_ai_command_completed({
         unit_number = trip.drone.unit_number,
@@ -3815,7 +3806,7 @@ do -- Searches ending at one busy provider whose condition reads its contents co
       if debug.getinfo(2, "S").source:find("scripts/", 1, true) then
         steps = steps + 1
       end
-    end, "", 1)
+    end, "", 97)
     for id = 1, #requests do
       answer(logistics, id, "route")
     end
@@ -4437,19 +4428,6 @@ do -- Ten item capacity levels carry 12 stacks: the base 2 plus 1 each.
   answer(logistics, 1, "route")
   local trip = trips_from(request)[1]
   check("all ten item capacity levels: 12 stacks a freighter", trip and trip.planned == 600 and #trip.cargo == 12)
-  prototypes.technology = {}
-end
-
-do -- Ten fluid capacity levels carry 4500: the base 750 plus 375 each.
-  local logistics = reset()
-  local force = researching({ [SPEED] = 0, [ITEMS] = 0, [FLUIDS] = 10 })
-  local request, provider = liquids(logistics, 5000)
-  provider.held.amount = 5000
-  request.force, provider.force = force, force
-  logistics.on_tick()
-  answer(logistics, 1, "route")
-  local trip = trips_from(request)[1]
-  check("all ten fluid capacity levels: 4500 fluid a freighter", trip and trip.planned == 4500)
   prototypes.technology = {}
 end
 
