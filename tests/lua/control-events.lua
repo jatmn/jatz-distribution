@@ -16,7 +16,9 @@ for _, name in ipairs({
   "on_entity_cloned",
   "on_entity_died",
   "on_entity_settings_pasted",
+  "on_force_cease_fire_changed",
   "on_force_created",
+  "on_force_friends_changed",
   "on_force_reset",
   "on_forces_merged",
   "on_gui_checked_state_changed",
@@ -5299,6 +5301,11 @@ do -- Deleting or clearing a surface and removing a player clean up their storag
       and storage.monitor_gui[77] == nil
       and storage.network_gui[77] == nil
       and storage.network_data == nil
+  )
+  check(
+    "cease-fire and friendship changes invalidate the impact enemy cache",
+    handlers.on_force_cease_fire_changed == require("scripts.impact").on_forces_changed
+      and handlers.on_force_friends_changed == require("scripts.impact").on_forces_changed
   )
 end
 

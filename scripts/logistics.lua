@@ -704,6 +704,7 @@ local function repaint(id, trip, position, orientation)
   local name = paint_of(trip)
   if not old.valid or old.name == name then
     trip.needs_repaint = nil
+    trip.spoil_at = name ~= DRONE and ledger.cargo_spoil_tick(trip) or nil
     return true
   end
   if next(old.stickers or {}) then
@@ -724,6 +725,7 @@ local function repaint(id, trip, position, orientation)
     return false
   end
   trip.needs_repaint = nil
+  trip.spoil_at = name ~= DRONE and ledger.cargo_spoil_tick(trip) or nil
   drone.orientation = orientation
   drone.health = old.health
   -- A dry freighter crawls (DRY_SPEED): the new one must too.
@@ -2617,11 +2619,20 @@ local function check_trip(id, trip, per_tile, capacity, polluters)
     if not (trip.refuel or trip.search or trip.service) then
       fueling.look_for_fuel(id, trip)
     end
-  elseif trip.needs_repaint and valid and trip.destination and not trip.search and not trip.service then
+  elseif
+    (trip.needs_repaint or (trip.spoil_at and game.tick >= trip.spoil_at))
+    and valid
+    and trip.destination
+    and not trip.search
+    and not trip.service
+  then
     if drone.name ~= paint_of(trip) then
       return true
     end
     trip.needs_repaint = nil
+    if trip.spoil_at and game.tick > trip.spoil_at then
+      trip.spoil_at = ledger.cargo_spoil_tick(trip)
+    end
   end
   return false
 end
@@ -4743,6 +4754,8 @@ function logistics.register()
   script.on_event(defines.events.on_technology_effects_reset, logistics.on_forces_changed)
   script.on_event(defines.events.on_force_created, logistics.on_forces_changed)
   script.on_event(defines.events.on_forces_merged, logistics.on_forces_changed)
+  script.on_event(defines.events.on_force_cease_fire_changed, impact.on_forces_changed)
+  script.on_event(defines.events.on_force_friends_changed, impact.on_forces_changed)
   script.on_event(defines.events.on_research_finished, logistics.on_research_changed)
   script.on_event(defines.events.on_research_reversed, logistics.on_research_changed)
   script.on_event(defines.events.on_ai_command_completed, logistics.on_ai_command_completed)

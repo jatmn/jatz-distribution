@@ -107,6 +107,37 @@ local spoils_at
 do
   -- Whether an item spoils, by name (prototype data: Lua only, built again after a load).
   local spoils = {}
+  -- Earliest spoil_tick across any stack in a loaded item trip's cargo, or nil if its item cannot
+  -- spoil or no stack can spoil. Used to schedule an empty repaint if cargo spoils away in transit.
+  function ledger.cargo_spoil_tick(trip)
+    if trip.fluid then
+      return nil
+    end
+    local item = trip.item
+    if spoils[item] == nil then
+      local prototype = prototypes.item[item]
+      spoils[item] = prototype ~= nil and prototype.get_spoil_ticks() > 0
+    end
+    if not spoils[item] then
+      return nil
+    end
+    local cargo = trip.cargo
+    if not (cargo and cargo.valid) then
+      return nil
+    end
+    local first
+    for index = 1, #cargo do
+      local stack = cargo[index]
+      if stack.valid_for_read then
+        local tick = stack.spoil_tick
+        if tick > 0 and (not first or tick < first) then
+          first = tick
+        end
+      end
+    end
+    return first
+  end
+
   function spoils_at(trip)
     if trip.state ~= TO_REQUEST or trip.fluid then
       return nil
@@ -356,6 +387,10 @@ do
       local trip = storage.trips[id]
       if trip and trip.item == item then
         file_coming(trip)
+        trip.spoil_at = ledger.cargo_spoil_tick(trip)
+        if trip.cargo and trip.cargo.valid and trip.cargo.is_empty() then
+          trip.needs_repaint = true
+        end
       end
     end
   end

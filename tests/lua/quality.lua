@@ -1015,4 +1015,111 @@ do -- Changing a storage filter's quality while the truck is driving prevents th
   check("storage rejects a newly excluded quality at pickup", offered.get_item_count("a") == 10)
 end
 
+do -- Spoilable cargo expiring in transit after loading repaint restores empty paint.
+  local logistics = reset()
+  local saved_spoil = prototypes.item.a.get_spoil_ticks
+  prototypes.item.a.get_spoil_ticks = function()
+    return 600
+  end
+  local request = entity("jatz-request-depot", 0.5, 0.5)
+  local provider = entity("jatz-provider-depot", 10.5, 0.5)
+  local stock = stocked_chest(provider)
+  stock[1].name, stock[1].count, stock[1].valid_for_read, stock[1].spoil_tick = "a", 10, true, 200
+  stock[1].quality = { name = "normal" }
+  stocked_chest(request)
+  logistics.add(request)
+  logistics.add(provider)
+  assert(logistics.set_request(request, "a", 10))
+  assert(logistics.put_freighters(request, stack(logistics.freighter, 1)) == 1)
+  logistics.on_tick()
+  answer(logistics, #requests, "route")
+  local trip = assert(trips_from(request)[1])
+  arrive(logistics, trip)
+  check(
+    "spoilable load paints for cargo and records spoil_at",
+    trip.drone.name == "jatz-freighter-drone-500" and trip.needs_repaint == nil and trip.spoil_at == 200
+  )
+  -- Cargo vanishes on expiry (like Space Age eggs with a spoil trigger and no spoil_result).
+  trip.cargo[1].clear()
+  game.tick = 201
+  logistics.on_tick()
+  check(
+    "expired spoilable load restores empty paint on next check",
+    trip.drone.name == "jatz-freighter-drone" and trip.spoil_at == nil
+  )
+  prototypes.item.a.get_spoil_ticks = saved_spoil
+end
+
+do -- Single-signal fluid contents condition with non-normal quality reads zero, directly and with claims.
+  local logistics = reset()
+  local provider = entity("jatz-liquid-provider-depot", 10.5, 0.5)
+  provider.held = { name = "water", amount = 5000 }
+  function provider.get_fluid_contents()
+    return provider.held.amount > 0 and { [provider.held.name] = provider.held.amount } or {}
+  end
+  function provider.get_fluid_count(name)
+    return (not name or name == provider.held.name) and provider.held.amount or 0
+  end
+  function provider.get_fluid_capacity()
+    return 25000
+  end
+  logistics.add(provider)
+  assert(
+    logistics.set_circuit(
+      provider,
+      true,
+      { first_signal = { type = "fluid", name = "water", quality = "rare" }, comparator = ">", constant = 0 },
+      "contents"
+    )
+  )
+  local circuit = logistics.get_circuit(provider)
+  check("rare water > 0 is false on normal water tank", not circuit.fulfilled)
+  local depot = storage.depots[provider.unit_number]
+  local switching = require("scripts.circuit-switch")
+  local live = switching.condition_held(depot)
+  check("rare water > 0 stays false in holds_less with claims", not switching.holds_less(depot, { water = 100 }, live))
+end
+
+do -- Fuel shortcut revalidates a cached fuel item after a mod update changes its prototype.
+  local logistics = reset()
+  local fuel_ent = entity("jatz-fuel-depot", 10.5, 0.5)
+  local chest = stocked_chest(fuel_ent)
+  chest[1].name, chest[1].count, chest[1].valid_for_read = "coal", 10, true
+  logistics.add(fuel_ent)
+  local depot = storage.depots[fuel_ent.unit_number]
+  local fueling = require("scripts.fuel")
+  check("burnable coal warms last_fuel_item cache", fueling.has_fuel(depot) and depot.last_fuel_item == "coal")
+  -- Simulate a mod update making coal non-burnable and reloading scripts.fuel's prototype cache.
+  local saved_coal = prototypes.item.coal.fuel_value
+  prototypes.item.coal.fuel_value = 0
+  package.loaded["scripts.fuel"] = nil
+  local reloaded = require("scripts.fuel")
+  reloaded.install(logistics, {
+    fuel_tank = function()
+      return nil
+    end,
+    inventory = function(e)
+      return e.get_inventory(defines.inventory.chest)
+    end,
+    depots_at = function()
+      return {}
+    end,
+    loading_tile = function()
+      return { x = 0, y = 0 }
+    end,
+    new_token = function()
+      return 1
+    end,
+    ask_route = function()
+      return nil
+    end,
+    drive = function() end,
+    end_trip = function() end,
+    target = function() end,
+    retry_ticks = 300,
+  })
+  check("stale last_fuel_item is rejected once item stops burning", not reloaded.has_fuel(depot))
+  prototypes.item.coal.fuel_value = saved_coal
+end
+
 print("all quality checks passed")

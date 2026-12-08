@@ -116,8 +116,11 @@ local function has_fuel(depot)
   end
   local chest = inventory(depot.entity)
   local last = depot.last_fuel_item
-  if last and chest.get_item_count(last) > 0 then
-    return true
+  if last then
+    local fuel = burnable_item(last)
+    if fuel and not fuel.burnt and chest.get_item_count(last) > 0 then
+      return true
+    end
   end
   for _, item in pairs(chest.get_contents()) do
     local fuel = burnable_item(item.name)

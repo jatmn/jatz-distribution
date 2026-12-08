@@ -111,7 +111,7 @@ end
 -- depot cannot hold signals of that type).
 local function single_amount(depot, first)
   if depot.fluid then
-    if first.type == "fluid" then
+    if first.type == "fluid" and (first.quality == nil or first.quality == quality.normal) then
       return depot.entity.get_fluid_count(first.name), first.name
     end
     return 0, nil
@@ -256,7 +256,8 @@ function switching.holds_less(depot, claims, live)
   if first then
     local item_key
     if depot.fluid then
-      item_key = first.type == "fluid" and first.name or nil
+      item_key = first.type == "fluid" and (first.quality == nil or first.quality == quality.normal) and first.name
+        or nil
     elseif first.type == nil or first.type == "item" then
       item_key = quality.key(first.name, first.quality)
     end
