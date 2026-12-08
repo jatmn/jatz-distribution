@@ -508,13 +508,17 @@ do
     h.SETTINGS["jatz-freighter-fuel-per-tile"] = 0
 
     local p = tank("jatz-liquid-provider-depot", 10.5, 0.5, "water", 15000)
-    local req = tank("jatz-liquid-request-depot", 0.5, 0.5, nil, 0)
+    -- Pre-fill the 25,000-unit tank near full and give the fleet 40 freighters (30,000 fluid
+    -- capacity > tank capacity) so freighter-storage overflow actively exercises depot.reserve.
+    local req = tank("jatz-liquid-request-depot", 0.5, 0.5, "water", 24000)
     logistics.add(p)
     logistics.add(req)
     attach_chest(storage.depots[req.unit_number].chest, 4)
-    assert(logistics.put_freighters(req, stack(FREIGHTER, 4)) == 4)
-    assert(logistics.set_request(req, "water", 20000))
-    local total_fluid = 15000
+    assert(logistics.put_freighters(req, stack(FREIGHTER, 40)) == 40)
+    assert(logistics.set_freighter_storage(req, true))
+    assert(logistics.set_request(req, "water", 28000))
+    local total_fluid = 15000 + 24000
+    local saw_reserve = false
 
     for step = 1, 100 do
       game.tick = game.tick + r.int(1, 25)
@@ -535,15 +539,26 @@ do
           end
         end
       elseif action == 4 then
-        logistics.set_freighter_storage(req, r.chance(1, 2))
+        logistics.set_freighter_storage(req, r.chance(3, 4))
         logistics.set_full_loads(req, r.chance(1, 2))
         local limit = logistics.fluid_limit(storage.depots[req.unit_number])
         local got = logistics.get_request(req)
         check("prop3 seed " .. seed .. " step " .. step .. ": liquid request <= fluid_limit", got.count <= limit)
       else
-        local add = r.int(200, 2000)
-        local inserted = p.insert_fluid({ name = "water", amount = add, temperature = 15 })
-        total_fluid = total_fluid + inserted
+        -- Top up the provider only while it still has headroom for returning freighters, or
+        -- consume from the request tank so freighter-storage reserve both fills and drains.
+        if p.get_fluid_count("water") < 12000 then
+          local add = r.int(200, 2000)
+          local inserted = p.insert_fluid({ name = "water", amount = add, temperature = 15 })
+          total_fluid = total_fluid + inserted
+        elseif storage.depots[req.unit_number].reserve and storage.depots[req.unit_number].reserve.amount > 0 then
+          local drained = req.remove_fluid(1, r.int(100, 500))
+          total_fluid = total_fluid - (drained and drained.amount or 0)
+        end
+      end
+      local dep_now = storage.depots[req.unit_number]
+      if dep_now.reserve and dep_now.reserve.amount > 0 then
+        saw_reserve = true
       end
       if step % 10 == 0 then
         local dep = storage.depots[req.unit_number]
@@ -558,6 +573,7 @@ do
         check("prop3 seed " .. seed .. " step " .. step .. ": fluid conservation", math.abs(now - total_fluid) < 1e-6)
       end
     end
+    check("prop3 seed " .. seed .. ": freighter storage reserve was exercised", saw_reserve)
   end
 end
 
@@ -579,7 +595,9 @@ do
     logistics.add(stor)
     attach_chest(storage.depots[req.unit_number].chest, 4)
     attach_chest(storage.depots[stor.unit_number].chest, 4)
-    assert(logistics.set_request(req, "a", 50))
+    -- Request an unrelated item so both 'a' and 'b' are eligible trash; only the storage
+    -- filter ({ name = "b" }) keeps 'a' out of the storage depot.
+    assert(logistics.set_request(req, "coal", 50))
     assert(logistics.set_trash_unrequested(req, true))
     assert(logistics.set_storage_filters(stor, { { name = "b" } }))
     assert(logistics.put_freighters(stor, stack(FREIGHTER, 3)) == 3)
@@ -612,6 +630,7 @@ do
         count_inv_item(stor_inv, "a") == 0
       )
     end
+    check("prop4 seed " .. seed .. ": filtered storage collected permitted 'b'", count_inv_item(stor_inv, "b") > 0)
     local now = count_inv_all_items(req_inv, ITEM_SET)
       + count_inv_all_items(stor_inv, ITEM_SET)
       + count_spilled(surface, ITEM_SET)
