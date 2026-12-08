@@ -16,6 +16,14 @@ at merge time.
 Copy this file into another mod as-is. Override paths or the timezone with
 tools/release-metadata.json, or pass --config. Keys: timezone, info, changelog,
 notes, version_file, manifest. Values are paths inside the repository.
+
+This repository assembles the note text in this file. Yuoki Engines keeps that
+assembly in tools/changelog.py; the stamp, the clock, and this command line
+match. When --notes-from names a changelog whose newest section is already the
+release version, a refresh stamps that section in place and folds fragments
+into it instead of prepending a duplicate. A local run does not fold fragments
+into a published section. changelog/unreleased/README.md and .gitkeep are
+placeholders, not player notes. A newer version still prepends a section.
 """
 import argparse
 from datetime import date, datetime, timezone
@@ -24,7 +32,8 @@ import os
 from pathlib import Path
 import re
 import tempfile
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SEPARATOR = '-' * 99 + '\n'
@@ -38,12 +47,6 @@ DEFAULT_CONFIG = {
     'version_file': '.github/version.txt',
     'manifest': '.github/release-please-manifest.json',
 }
-# Factorio shows categories in this order. Names outside it follow, alphabetically.
-CATEGORY_ORDER = (
-    'Major Features', 'Features', 'Minor Features', 'Graphics', 'Sounds', 'Optimizations',
-    'Balancing', 'Combat', 'Circuit Network', 'Changes', 'Bugfixes', 'Modding', 'Scripting',
-    'Gui', 'Info',
-)
 
 
 def load_layout(path=None):
@@ -66,11 +69,94 @@ def load_layout(path=None):
             raise ValueError(f'Release metadata path must stay inside the repository: {key}')
     if not isinstance(layout['timezone'], str) or not layout['timezone']:
         raise ValueError('Release metadata timezone must be a zone name')
-    ZoneInfo(layout['timezone'])
     return layout
 
 
 LAYOUT = load_layout()
+
+
+# Factorio shows categories in this order. Names outside it follow, alphabetically.
+CATEGORY_ORDER = (
+    'Major Features', 'Features', 'Minor Features', 'Graphics', 'Sounds', 'Optimizations',
+    'Balancing', 'Combat', 'Circuit Network', 'Changes', 'Bugfixes', 'Modding', 'Scripting',
+    'Gui', 'Info',
+)
+
+
+def version_parts(value):
+    if not isinstance(value, str) or not re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', value):
+        raise ValueError('Expected a three-component numeric version')
+    parts = tuple(int(part) for part in value.split('.'))
+    if max(parts) > 65535 or parts == (0, 0, 0):
+        raise ValueError('Version is outside Factorio limits')
+    return parts
+
+
+def entries(text, label):
+    """Yield the category and original lines of each entry in a fragment."""
+    category = None
+    lines = []
+    for number, line in enumerate(text.splitlines(), 1):
+        if not line:
+            continue
+        if line != line.rstrip() or '\t' in line:
+            raise ValueError(f'{label}:{number}: tabs or trailing whitespace')
+        if re.fullmatch(r'  \S.*:', line):
+            if category and not lines:
+                raise ValueError(f'{label}:{number}: empty category {category}')
+            if lines:
+                yield category, lines
+            category, lines = line[2:-1], []
+        elif category and re.match(r'    - \S', line):
+            if lines:
+                yield category, lines
+            lines = [line]
+        elif lines and re.match(r'      \S', line):
+            lines.append(line)
+        else:
+            raise ValueError(f'{label}:{number}: expected a Factorio category or entry')
+    if not lines:
+        raise ValueError(f'{label}: expected a nonempty changelog entry')
+    yield category, lines
+
+
+def collect(files):
+    grouped = {}
+    origins = {}
+    for path in files:
+        text = path.read_text(encoding='utf-8')
+        if not text.endswith('\n'):
+            raise ValueError(f'{path.name}: expected a final newline')
+        for category, lines in entries(text, path.name):
+            # One logical entry is the bullet plus its continuation lines. Two
+            # entries may share a wrapped continuation without being duplicates.
+            key = (category, tuple(lines))
+            if key in origins:
+                label = lines[0][6:] if lines and lines[0].startswith('    - ') else lines[0]
+                raise ValueError(
+                    f'Duplicate changelog line in {category}: {label} '
+                    f'({origins[key]} and {path.name})'
+                )
+            origins[key] = path.name
+            grouped.setdefault(category, []).extend(lines)
+    categories = [name for name in CATEGORY_ORDER if name in grouped]
+    categories.extend(sorted(grouped.keys() - CATEGORY_ORDER))
+    return ''.join(f'  {name}:\n' + '\n'.join(grouped[name]) + '\n' for name in categories)
+
+
+def validate_latest_section(text, expected):
+    text = text.replace('\r\n', '\n')
+    if not text.startswith(SEPARATOR):
+        raise ValueError('Changelog must begin with the Factorio 99-dash separator')
+    lines = re.split(r'^-{99}\n', text[len(SEPARATOR):], maxsplit=1, flags=re.MULTILINE)[0].splitlines()
+    if not lines or lines[0] != f'Version: {expected}':
+        raise ValueError('Newest changelog section must match the release version')
+    if any(line.startswith('Version:') for line in lines[1:]):
+        raise ValueError('Newest changelog section contains another Version header; check separators')
+    if not any(line.startswith('    - ') and line[6:].strip() for line in lines[1:]):
+        raise ValueError('Newest changelog section must contain entries')
+
+
 
 
 def _copyable_day(value):
@@ -93,135 +179,89 @@ def pacific_today(now=None, zone=None):
         now = datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError('Clock instant must be timezone-aware')
-    return now.astimezone(ZoneInfo(zone or LAYOUT['timezone'])).date().isoformat()
+    try:
+        resolved = ZoneInfo(zone or LAYOUT['timezone'])
+    except ZoneInfoNotFoundError as error:
+        raise ValueError('Release metadata timezone must be a zone name') from error
+    return now.astimezone(resolved).date().isoformat()
 
 
-def version_parts(value):
-    if not isinstance(value, str) or not re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', value):
-        raise ValueError('Expected a three-component numeric version')
-    parts = tuple(int(part) for part in value.split('.'))
-    if max(parts) > 65535 or parts == (0, 0, 0):
-        raise ValueError('Version is outside Factorio limits')
-    return parts
+def _read_kept(path):
+    """Read text without translating newlines, so a CRLF checkout stays CRLF.
+
+    Path.read_text() translates newlines, and its newline= argument needs Python 3.13.
+    """
+    return Path(path).read_bytes().decode('utf-8')
+
+
+def _as_lf(text):
+    return text.replace('\r\n', '\n')
+
+
+# A Factorio separator is 99 dashes at the start of a line. A bullet may contain
+# the same run of dashes without starting a new section.
+_LINE_SEPARATOR = re.compile(r'(?m)^-{99}(?=\r?\n|$)')
+
+
+def _split_on_separator(text, start=0):
+    """Return (before, separator, after) for the next line-start 99-dash separator.
+
+    `separator` includes its own newline bytes. When there is no later separator,
+    `before` is the remainder and the other two results are empty.
+    """
+    match = _LINE_SEPARATOR.search(text, start)
+    if match is None:
+        return text[start:], '', ''
+    end = match.end()
+    if text.startswith('\r\n', end):
+        end += 2
+    elif text.startswith('\n', end):
+        end += 1
+    return text[start:match.start()], text[match.start():end], text[end:]
+
+
+def _date_line_value(line):
+    """The text after a `Date:` header, or None when `line` is not one.
+
+    Factorio writes `Date: value`. A header without the space is the same line,
+    so a refresh replaces it instead of adding a second header.
+    """
+    if not line.startswith('Date:'):
+        return None
+    return line[5:].lstrip(' ')
 
 
 def split_notes(text):
     if not text.startswith(PENDING):
         return None, text
-    notes, separator, history = text[len(PENDING):].partition(SEPARATOR)
-    if any(line.startswith('Date:') for line in notes.splitlines()):
+    notes, separator, history = _split_on_separator(text, len(PENDING))
+    if any(_date_line_value(line) is not None for line in notes.splitlines()):
         raise ValueError('Unreleased notes must not have a date')
     return notes, separator + history
 
 
-def notes_dir(root, layout=None):
-    return root / (layout or LAYOUT)['notes']
-
-
-def fragment_files(directory):
-    """Regular *.txt note files, or an empty list when the directory is absent."""
-    if not directory.exists():
-        return []
-    if directory.is_symlink() or not directory.is_dir():
-        raise ValueError('changelog/unreleased must be a directory')
-    files = []
-    for path in sorted(directory.iterdir(), key=lambda item: item.name):
-        if path.is_symlink() or not path.is_file() or path.suffix != '.txt':
-            raise ValueError(f'Player notes must be .txt files in changelog/unreleased: {path.name}')
-        files.append(path)
-    return files
-
-
-def released_history(text):
-    notes, history = split_notes(text)
-    if notes is not None:
-        raise ValueError('Move player notes out of changelog.txt into changelog/unreleased/<name>.txt')
-    return history
-
-
-def category_rank(name):
-    try:
-        return (0, CATEGORY_ORDER.index(name))
-    except ValueError:
-        return (1, name)
-
-
-def parse_fragment(text, label):
-    if not text.endswith('\n'):
-        raise ValueError(f'{label} must end with a newline')
-    entries, order, current, has_entry = {}, [], None, False
-    for line_number, line in enumerate(text.splitlines(), 1):
-        if '\t' in line or line.rstrip() != line:
-            raise ValueError(f'{label}:{line_number} contains tabs or trailing whitespace')
-        if not line:
-            continue
-        if re.fullmatch(r'  \S.*:', line):
-            if current is not None and not has_entry:
-                raise ValueError(f'{label} category {current} has no entry')
-            current, has_entry = line[2:-1], False
-            if current not in entries:
-                entries[current] = []
-                order.append(current)
-            continue
-        if line.startswith('    - ') or line.startswith('      '):
-            if current is None or (line.startswith('      ') and not has_entry):
-                raise ValueError(f'{label}:{line_number} lacks a category or preceding entry')
-            entries[current].append(line)
-            has_entry = True
-            continue
-        raise ValueError(f'{label}:{line_number} is not a changelog entry')
-    if current is None or not has_entry:
-        raise ValueError(f'{label} has no changelog entries')
-    return [(name, entries[name]) for name in order]
-
-
-def assemble(files):
-    grouped = {}
-    for path in files:
-        for category, lines in parse_fragment(path.read_text(), path.name):
-            grouped.setdefault(category, []).extend(lines)
-    parts = []
-    for category in sorted(grouped, key=category_rank):
-        parts.append(f'  {category}:\n' + '\n'.join(grouped[category]) + '\n')
-    return ''.join(parts)
-
-
-def collect_notes(directory):
-    files = fragment_files(directory)
-    if not files:
-        return None
-    return assemble(files)
-
 
 def has_pending_notes(root, layout=None):
     layout = layout or LAYOUT
-    if split_notes((root / layout['changelog']).read_text())[0] is not None:
+    if split_notes(_as_lf(_read_kept(root / layout['changelog'])))[0] is not None:
         return True
     return bool(fragment_files(notes_dir(root, layout)))
 
 
-def load_pending(root, source, layout=None):
-    layout = layout or LAYOUT
-    if source is None:
-        return collect_notes(notes_dir(root, layout)), released_history((root / layout['changelog']).read_text())
-    source = Path(source)
-    if source.is_symlink() or not source.is_dir():
-        raise ValueError('--notes-from must be a directory')
-    changelog = source / layout['changelog']
-    if changelog.is_symlink() or not changelog.is_file():
-        raise ValueError('--notes-from must contain changelog.txt')
-    return collect_notes(source / layout['notes']), released_history(changelog.read_text())
-
-
-def clear_fragments(root, layout=None):
-    for path in fragment_files(notes_dir(root, layout)):
-        path.unlink()
-
-
 def validate_notes(text, expected):
     """Check the documented Factorio changelog grammar, including numbered history."""
-    sections = text.split(SEPARATOR)
-    if sections.pop(0) or not sections:
+    normalized = _as_lf(text)
+    if not normalized.startswith(SEPARATOR):
+        raise ValueError('Changelog needs 99-dash section separators')
+    sections = []
+    rest = normalized
+    while rest:
+        if not rest.startswith(SEPARATOR):
+            raise ValueError('Changelog needs 99-dash section separators')
+        body, separator, tail = _split_on_separator(rest[len(SEPARATOR):])
+        sections.append(body)
+        rest = separator + tail if separator else ''
+    if not sections:
         raise ValueError('Changelog needs 99-dash section separators')
     previous = None
     for section in sections:
@@ -234,7 +274,7 @@ def validate_notes(text, expected):
         if previous is not None and version >= previous:
             raise ValueError('Changelog versions must be unique and newest first')
         previous = version
-        category, has_entry, has_date, entries = None, False, False, set()
+        category, has_entry, has_date, entries_seen = None, False, False, set()
         for line in lines:
             if '\t' in line or line.rstrip() != line:
                 raise ValueError('Changelog contains tabs or trailing whitespace')
@@ -250,12 +290,108 @@ def validate_notes(text, expected):
                 if category is None or (line.startswith('      ') and not has_entry):
                     raise ValueError('Changelog entry lacks a category or preceding entry')
                 key = (category, line[6:])
-                if key in entries:
+                if key in entries_seen:
                     raise ValueError('Duplicate changelog entry')
-                entries.add(key)
+                entries_seen.add(key)
                 has_entry = True
             else:
                 raise ValueError('Invalid changelog line')
+
+
+def notes_dir(root, layout=None):
+    return root / (layout or LAYOUT)['notes']
+
+
+def fragment_files(directory):
+    """Regular *.txt note files, or an empty list when the directory is absent."""
+    # A dangling symlink does not exist. Reject it before that check.
+    if directory.is_symlink():
+        raise ValueError('changelog/unreleased must be a directory')
+    if not directory.exists():
+        return []
+    if not directory.is_dir():
+        raise ValueError('changelog/unreleased must be a directory')
+    files = []
+    for path in sorted(directory.iterdir(), key=lambda item: item.name):
+        # Placeholder files keep the empty folder in git. They are not player notes.
+        if path.name in {'README.md', '.gitkeep'}:
+            continue
+        if path.is_symlink() or not path.is_file() or path.suffix != '.txt':
+            raise ValueError(f'Player notes must be .txt files in changelog/unreleased: {path.name}')
+        files.append(path)
+    return files
+
+
+def released_history(text):
+    """Return the published changelog, including its original newline bytes."""
+    notes, _history = split_notes(_as_lf(text))
+    if notes is not None:
+        raise ValueError('Move player notes out of changelog.txt into changelog/unreleased/<name>.txt')
+    return text
+
+
+def collect_notes(directory):
+    files = fragment_files(directory)
+    if not files:
+        return None
+    return collect(files)
+
+
+def load_pending(root, source, layout=None):
+    layout = layout or LAYOUT
+    if source is None:
+        return collect_notes(notes_dir(root, layout)), released_history(_read_kept(root / layout['changelog']))
+    source = Path(source)
+    if source.is_symlink() or not source.is_dir():
+        raise ValueError('--notes-from must be a directory')
+    changelog = source / layout['changelog']
+    if changelog.is_symlink() or not changelog.is_file():
+        raise ValueError('--notes-from must contain changelog.txt')
+    return collect_notes(source / layout['notes']), released_history(_read_kept(changelog))
+
+
+def clear_fragments(root, layout=None):
+    for path in fragment_files(notes_dir(root, layout)):
+        path.unlink()
+
+
+def _section_day(section):
+    for line in section.splitlines():
+        value = _date_line_value(line)
+        if value is not None:
+            return value
+    return None
+
+
+def _source_version(history, source, layout):
+    """Source info.json version, or None when that file is absent.
+
+    When the file is present its version must be the newest changelog section.
+    The prepend path and the same-version refresh both use this.
+    """
+    if source is None:
+        return None
+    info_path = Path(source) / layout['info']
+    if info_path.is_symlink() or not info_path.is_file():
+        return None
+    published = json.loads(info_path.read_text())['version']
+    validate_latest_section(history, published)
+    return published
+
+
+def _assert_newer(version, history, source, layout):
+    """The release version must follow the published changelog. Older text is not relinted."""
+    published = _source_version(history, source, layout)
+    normalized = _as_lf(history)
+    if published is None:
+        if not normalized.startswith(SEPARATOR):
+            raise ValueError('Changelog must begin with the Factorio 99-dash separator')
+        line = normalized[len(SEPARATOR):].split('\n', 1)[0]
+        if not line.startswith('Version: '):
+            raise ValueError('Published changelog must start with a version')
+        published = line[len('Version: '):]
+    if version_parts(version) <= version_parts(published):
+        raise ValueError('Release version must be newer than the published changelog')
 
 
 def read_info(root, layout=None):
@@ -295,17 +431,47 @@ def _replace_text(path, text):
             os.unlink(temporary)
 
 
-def _render_info(info):
+def _commit_changelog_and_info(path, text, write_info):
+    """Replace the changelog, then info.json. Restore the changelog if that second write fails."""
+    original = _read_kept(path)
+    _replace_text(path, text)
+    try:
+        write_info()
+    except Exception:
+        _replace_text(path, original)
+        raise
+
+
+def _info_indent(text):
+    """The indent of the first nested line, or two spaces when the file shows none."""
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        prefix = line[:len(line) - len(line.lstrip(' \t'))]
+        if not prefix:
+            continue
+        if set(prefix) == {' '}:
+            return len(prefix)
+        if set(prefix) == {'\t'}:
+            return prefix
+        break
+    return 2
+
+
+def _render_info(info, indent=2):
     if not isinstance(info, dict):
         raise ValueError('info.json must be a JSON object')
-    return json.dumps(info, indent=2, ensure_ascii=False) + '\n'
+    return json.dumps(info, indent=indent, ensure_ascii=False) + '\n'
 
 
 def write_info_date(root, day, layout=None):
     """Set info.json's top-level date, keeping every other field. The key sits after version."""
+    if not _copyable_day(day):
+        raise ValueError('info.json date must be YYYY-MM-DD')
     layout = layout or LAYOUT
     path = root / layout['info']
-    info = json.loads(path.read_text())
+    original = path.read_text()
+    info = json.loads(original)
     if not isinstance(info, dict):
         raise ValueError('info.json must be a JSON object')
     ordered = {}
@@ -317,8 +483,8 @@ def write_info_date(root, day, layout=None):
             ordered['date'] = day
     if 'date' not in ordered:
         ordered['date'] = day
-    rendered = _render_info(ordered)
-    if path.read_text() != rendered:
+    rendered = _render_info(ordered, _info_indent(original))
+    if original != rendered:
         _replace_text(path, rendered)
 
 
@@ -326,74 +492,258 @@ def clear_info_date(root, layout=None):
     """Remove info.json's top-level date when a prepared section has none to copy."""
     layout = layout or LAYOUT
     path = root / layout['info']
-    info = json.loads(path.read_text())
+    original = path.read_text()
+    info = json.loads(original)
     if not isinstance(info, dict):
         raise ValueError('info.json must be a JSON object')
     if 'date' not in info:
         return
-    rendered = _render_info({key: value for key, value in info.items() if key != 'date'})
-    _replace_text(path, rendered)
+    rendered = _render_info({key: value for key, value in info.items() if key != 'date'}, _info_indent(original))
+    if original != rendered:
+        _replace_text(path, rendered)
+
+
+def require_stable_dates(info, text):
+    """A stable package's info.json date must agree with its newest changelog section.
+
+    A real YYYY-MM-DD on that section must be in info.json and match. Other date
+    text Factorio accepts stays in the changelog and must not be paired with an
+    info.json date. Older sections are not rewritten or relinted.
+    """
+    normalized = _as_lf(text) if isinstance(text, str) else ''
+    if not isinstance(text, str) or not normalized.startswith(SEPARATOR):
+        raise ValueError('Changelog must begin with the Factorio 99-dash separator')
+    section, _separator, _older = _split_on_separator(normalized[len(SEPARATOR):])
+    stamped = _section_day(section)
+    if _copyable_day(stamped):
+        if info.get('date') != stamped:
+            raise ValueError('info.json date does not match the newest changelog section')
+    elif 'date' in info:
+        raise ValueError('info.json date does not match the newest changelog section')
 
 
 def package_metadata(root, layout=None):
+    """Read info.json and changelog for a package.
+
+    Pending notes become a numeric next-patch development snapshot with no date,
+    which is what tools/package_mod.py ships. A stable package requires the
+    committed date to match the newest section. Yuoki Engines does that snapshot
+    in tools/package.py and rejects fragments here; this repository keeps both
+    in this function.
+    """
     layout = layout or LAYOUT
     info = read_info(root, layout)
-    text = (root / layout['changelog']).read_text()
+    text = _read_kept(root / layout['changelog'])
     history = released_history(text)
     notes = collect_notes(notes_dir(root, layout))
     validate_notes(history, info['version'])
-    # A stable package ships the committed date. It does not invent one.
-    # A real YYYY-MM-DD on the newest section must be in info.json and match.
-    # Other date text stays in the changelog and must not be paired with an info.json date.
     if notes is None:
-        section = history.split(SEPARATOR, 2)[1]
-        stamped = next((line[6:] for line in section.splitlines() if line.startswith('Date: ')), None)
-        if _copyable_day(stamped):
-            if info.get('date') != stamped:
-                raise ValueError('info.json date does not match the newest changelog section')
-        elif 'date' in info:
-            raise ValueError('info.json date does not match the newest changelog section')
-    if notes is not None:
+        require_stable_dates(info, text)
+    else:
         # The snapshot section has no Date line, so it must not keep the previous release's day.
         major, minor, patch = version_parts(info['version'])
         info = {key: value for key, value in info.items() if key != 'date'}
         info['version'] = f'{major}.{minor}.{patch + 1}'
         version_parts(info['version'])
-        validate_notes(SEPARATOR + f'Version: {info["version"]}\n' + notes + history, info['version'])
         text = SEPARATOR + f'Version: {info["version"]}\n  Info:\n    - Development snapshot.\n' + notes + history
         validate_notes(text, info['version'])
     return info, text
 
 
+def _newest_version(history):
+    normalized = _as_lf(history)
+    if not normalized.startswith(SEPARATOR):
+        raise ValueError('Changelog must begin with the Factorio 99-dash separator')
+    line = normalized[len(SEPARATOR):].split('\n', 1)[0]
+    if not line.startswith('Version: '):
+        raise ValueError('Published changelog must start with a version')
+    return line[len('Version: '):]
+
+
+def _section_categories(body):
+    """Category order and the original lines under each category."""
+    order = []
+    grouped = {}
+    current = None
+    for line in body.splitlines():
+        if not line:
+            continue
+        if line.startswith('  ') and line.endswith(':') and not line.startswith('   '):
+            current = line[2:-1]
+            if current not in grouped:
+                order.append(current)
+                grouped[current] = []
+            continue
+        if current is None:
+            raise ValueError('Changelog section must start with a category')
+        grouped[current].append(line)
+    return order, grouped
+
+
+def _render_categories(order, grouped):
+    return ''.join(
+        f'  {name}:\n' + '\n'.join(grouped[name]) + '\n' for name in order if grouped[name]
+    )
+
+
+def _logical_entries(lines):
+    """Group a bullet with its continuation lines. Other lines stand alone."""
+    entries = []
+    current = None
+    for line in lines:
+        if re.match(r'    - \S', line):
+            if current:
+                entries.append(tuple(current))
+            current = [line]
+        elif current is not None and re.match(r'      \S', line):
+            current.append(line)
+        else:
+            if current:
+                entries.append(tuple(current))
+                current = None
+            if line:
+                entries.append((line,))
+    if current:
+        entries.append(tuple(current))
+    return entries
+
+
+# Written when a release has no fragments. A later fragment replaces it.
+_NO_PLAYER_CHANGES = ('    - No player-facing changes.',)
+
+
+def _merge_section_body(section, notes):
+    """Keep the pending section's lines. Fragment lines join the matching category."""
+    lines = section.splitlines()
+    if not lines or not lines[0].startswith('Version: '):
+        raise ValueError('Published changelog must start with a version')
+    body_lines = []
+    skipped_date = False
+    for line in lines[1:]:
+        if not skipped_date and _date_line_value(line) is not None:
+            skipped_date = True
+            continue
+        body_lines.append(line)
+    order, grouped = _section_categories('\n'.join(body_lines) + ('\n' if body_lines else ''))
+    if notes and notes.strip():
+        if 'Info' in grouped:
+            grouped['Info'] = [
+                line for entry in _logical_entries(grouped['Info'])
+                if entry != _NO_PLAYER_CHANGES for line in entry
+            ]
+        extra_order, extra = _section_categories(notes)
+        for name in extra_order:
+            seen = set(_logical_entries(grouped.get(name, [])))
+            for entry in _logical_entries(extra[name]):
+                if entry in seen:
+                    label = entry[0][6:] if entry[0].startswith('    - ') else entry[0]
+                    raise ValueError(f'Duplicate changelog line in {name}: {label}')
+                grouped.setdefault(name, []).extend(entry)
+                seen.add(entry)
+            if name not in order:
+                order.append(name)
+    return lines[0], _render_categories(order, grouped)
+
+
+def _section_slice(text):
+    """The newest section, and the unchanged bytes from the next separator on."""
+    if _LINE_SEPARATOR.match(text) is None:
+        raise ValueError('Changelog must begin with the Factorio 99-dash separator')
+    second = _LINE_SEPARATOR.search(text, _LINE_SEPARATOR.match(text).end())
+    if second is None:
+        return text, ''
+    return text[:second.start()], text[second.start():]
+
+
+def _replace_pending_date(head, day):
+    """Replace the newest section's Date line. Every other byte in `head` stays."""
+    # Do not let `.` consume a carriage return, or a CRLF date line becomes LF.
+    match = re.search(r'(?m)^Date:[^\r\n]*', head)
+    if match:
+        return head[:match.start()] + f'Date: {day}' + head[match.end():]
+    version = re.search(r'(?m)^Version:[^\r\n]*', head)
+    if version is None:
+        raise ValueError('Published changelog must start with a version')
+    newline = head.find('\n', version.end())
+    if newline < 0:
+        return head + f'\nDate: {day}\n'
+    return head[:newline + 1] + f'Date: {day}\n' + head[newline + 1:]
+
+
+def stamp_current_section(text, notes, day):
+    """Replace only the newest section's date, and fold `notes` into that section.
+
+    Bytes from the second 99-dash separator onward are copied through unchanged.
+    With no new notes, the newest section's other bytes stay too. Used when the
+    release version is already that committed section.
+    """
+    head, older = _section_slice(text)
+    if not notes or not str(notes).strip():
+        return _replace_pending_date(head, day) + older
+    normalized = _as_lf(head)
+    section = normalized[len(SEPARATOR):] if normalized.startswith(SEPARATOR) else normalized
+    version_line, body = _merge_section_body(section, notes)
+    if _as_lf(head).endswith('\n\n') and not body.endswith('\n\n'):
+        body += '\n'
+    return SEPARATOR + version_line + '\n' + f'Date: {day}\n' + body + older
+
+
 def finalize(root, day=None, source=None, now=None, layout=None):
     """Write the pending section. `day` wins; otherwise `now` (or the current instant) supplies the configured day."""
     layout = layout or LAYOUT
+    root = Path(root)
     info = read_info(root, layout)
-    day = pacific_today(now, layout['timezone']) if day is None else date.fromisoformat(day).isoformat()
+    explicit_day = day is not None
+    # fromisoformat accepts ISO week dates and YYYYMMDD, then isoformat rewrites
+    # them. 2026-W01-1 would otherwise become 2025-12-29.
+    if day is None:
+        day = pacific_today(now, layout['timezone'])
+    elif not _copyable_day(day):
+        raise ValueError('Release day must be YYYY-MM-DD')
     path = root / layout['changelog']
-    text = path.read_text()
+    text = _read_kept(path)
+    normalized = _as_lf(text)
     header = SEPARATOR + f'Version: {info["version"]}\n'
     notes, history = load_pending(root, source, layout)
     fragment_files(notes_dir(root, layout))  # Reject a symlink note directory before writing.
-    if source is None and notes is None and text.startswith(header):
-        validate_notes(text, info['version'])
-        # A retry copies a prepared YYYY-MM-DD into info.json and does not pick a new day.
-        # Any other date text stays in the changelog. A stale info.json date is removed so packaging agrees.
-        section = text[len(header):].split(SEPARATOR)[0]
-        stamped = next((line[6:] for line in section.splitlines() if line.startswith('Date: ')), None)
+    if source is None and notes is None and normalized.startswith(header):
+        if explicit_day:
+            # `--date` wins over a date already written on the pending section.
+            _commit_changelog_and_info(
+                path, stamp_current_section(text, None, day),
+                lambda: write_info_date(root, day, layout))
+            clear_fragments(root, layout)
+            return
+        # A retry with no explicit day copies a prepared YYYY-MM-DD into info.json
+        # and does not pick a new day. Any other date text stays in the changelog.
+        # A stale info.json date is removed so packaging agrees.
+        section, _separator, _older = _split_on_separator(normalized[len(header):])
+        stamped = _section_day(section)
         if _copyable_day(stamped):
             write_info_date(root, stamped, layout)
         else:
             clear_info_date(root, layout)
         clear_fragments(root, layout)
         return
+    # PFW already committed the pending section (0.5.1). A --notes-from refresh
+    # stamps that section in place and folds fragments into it. A source
+    # info.json must name that same section. A local run does not: on a
+    # published checkout the newest section is the released version, and the
+    # fragments belong to the next release. Older section bytes stay put.
+    # A newer release version still prepends.
+    if source is not None and _newest_version(history) == info['version']:
+        _source_version(history, source, layout)
+        _commit_changelog_and_info(
+            path, stamp_current_section(history, notes, day),
+            lambda: write_info_date(root, day, layout))
+        clear_fragments(root, layout)
+        return
     # An explicit source is authoritative, including when its last note was withdrawn.
     # `history` is every older section, unchanged. Only this newest section gets `day`.
+    _assert_newer(info['version'], history, source, layout)
     body = notes if notes and notes.strip() else '  Info:\n    - No player-facing changes.\n'
     result = header + f'Date: {day}\n' + body + history
-    validate_notes(result, info['version'])
-    _replace_text(path, result)
-    write_info_date(root, day, layout)
+    _commit_changelog_and_info(path, result, lambda: write_info_date(root, day, layout))
     clear_fragments(root, layout)
 
 

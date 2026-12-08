@@ -67,6 +67,23 @@ jobs:
             head="$(pr_head)"
           done
           test "$(git rev-parse FETCH_HEAD)" = "$head"
+          # always-update makes Release Please rebuild this branch from main on
+          # every push, including a docs/chore commit whose generated notes do not
+          # change. Exit status 1 means this head is not an ancestor of that
+          # commit: do not fail. The next refresh that moves the release branch
+          # onto this main commit stamps the pending date and folds fragments.
+          # Any other status is a git error, not a stale branch.
+          if git merge-base --is-ancestor "$GITHUB_SHA" "$head"; then
+            :
+          else
+            status=$?
+            if [ "$status" -ne 1 ]; then
+              echo "::error::Could not compare release head $head with main commit $GITHUB_SHA (git merge-base exited $status)."
+              exit 1
+            fi
+            echo "::notice::Release branch $branch is not based on this main commit. Fragments and the pending date are applied on the next Release Please refresh of that branch."
+            exit 0
+          fi
           test -n "$RUNNER_TEMP"
           # Never execute changed code from a bot branch while holding its token.
           # Metadata may change, and a previous run may have removed note files it consumed.
@@ -113,6 +130,11 @@ jobs:
             git show "$GITHUB_SHA:$path" > "$notes/$path"
           done < <(git ls-tree -r "$GITHUB_SHA" -- changelog/unreleased)
           git checkout -B "$branch" FETCH_HEAD
+          # Last refresh wins. finalize writes today in the configured timezone
+          # into the newest changelog section and info.json. This job does not
+          # pass --date. When --notes-from already has this version as its newest
+          # section, the date is replaced in place and fragments are folded in.
+          # A local run does not fold fragments into a published section.
           python3 tools/release_metadata.py --notes-from "$notes"
           python3 tools/package_mod.py
           python3 tools/validate_package.py
