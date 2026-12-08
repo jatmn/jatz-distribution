@@ -16,7 +16,7 @@ import zipfile
 
 from package_mod import REPO, build, mod_files
 import publish_mod
-from release_metadata import SEPARATOR, finalize, package_metadata, split_notes
+from release_metadata import SEPARATOR, _git_metadata_present, finalize, package_metadata, split_notes
 from validate_package import validate
 
 
@@ -1323,6 +1323,13 @@ class ReleaseDateStamp(unittest.TestCase):
             with patch('release_metadata.shutil.which', return_value=None):
                 finalize(self.root, '2026-12-08')
         self.assertIn('Date: 2026-12-08\n', (self.root / 'changelog.txt').read_text())
+
+    def test_git_metadata_present_treats_whitespace_git_dir_as_configured(self):
+        lonely = Path('/no/such/release/root')
+        with patch.dict(os.environ, {'GIT_DIR': ' '}, clear=False):
+            self.assertTrue(_git_metadata_present(lonely))
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertFalse(_git_metadata_present(lonely))
 
     def test_explicit_date_restamp_requires_git_when_git_dir_is_set(self):
         self.write_release('0.1.1', info_date='2026-11-04')

@@ -867,7 +867,7 @@ def _git_metadata_on_path(path):
 
 def _git_metadata_present(path):
     """True when git metadata is on disk or configured through the environment."""
-    if os.environ.get('GIT_DIR', '').strip():
+    if os.environ.get('GIT_DIR', '') != '':
         return True
     return _git_metadata_on_path(path)
 
