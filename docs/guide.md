@@ -22,6 +22,7 @@ Everything you need to know to run Jat'z Distribution in your factory. New to th
 - [Circuit network](#circuit-network)
 - [Milestones](#milestones)
 - [Copy, paste and blueprints](#copy-paste-and-blueprints)
+- [The release date](#the-release-date)
 - [Good to know](#good-to-know)
 
 ## Research
@@ -285,6 +286,10 @@ With [Milestones](https://mods.factorio.com/mod/Milestones) installed, its list 
 - Clones keep a depot's request, storage filters, priority and circuit condition.
 - Undoing the removal of a depot or road network monitor brings back its settings, and depots with a fleet ask robots for their freighters again.
 - Blueprint parametrisation works on request and buffer depots: a depot's item or fluid, its quality, its amount and its number of freighters become parameters. The blueprint lists one "Depot request settings" per depot; it never stays in the world. Pasting a newly saved blueprint over a request or buffer depot of the same kind applies its settings, including checkboxes that are off and default priority on buffer depots. It also sets the freighter count and clears the request if the blueprint has none. A request above 2,147,483,647 is kept but can't be parametrised.
+
+## The release date
+
+The in-game mod browser shows a day beside each version in the changelog. That day is the Pacific calendar day (America/Los_Angeles, written `YYYY-MM-DD`) of the last time that version was prepared. The same day is stored as `date` in the installed mod's `info.json`. Older versions keep the days they were published with. A version that is still being prepared can show a later day after another refresh. A development build's newest notes have no day, and that build's `info.json` has no `date`.
 
 ## Good to know
 

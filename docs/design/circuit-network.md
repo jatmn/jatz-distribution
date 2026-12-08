@@ -10,7 +10,7 @@ Every depot takes red and green wires, and sends its contents and our own signal
 - `scripts/depot-circuit.lua`: conditions (`condition`, `reads`, `allows`) and the depot's own share (`external`).
 - `scripts/circuit-switch.lua`: each depot's switching, the per-tick sample, `get_circuit` and `set_circuit`.
 - `scripts/logistics.lua`: gating deliveries and promises.
-- `scripts/request-gui.lua`, `scripts/blueprints.lua`: the panel section; tag, paste and clones.
+- `scripts/request-gui.lua`, `scripts/depot-gui-circuit.lua`, `scripts/blueprints.lua`: the panel section; tag, paste and clones.
 - `prototypes/road-monitor*.lua`, `scripts/road-monitor*.lua`: the road network monitor.
 
 ## Wire connectors
@@ -41,7 +41,7 @@ A container or storage tank can't send signals of a script's choosing, so a hidd
 ## The enable/disable condition
 
 - Every delivery depot has one (role not `fuel`), including a Mining Drones mining depot ([compatibility](compatibility.md)). Fuel depots have none: freighters refuel there whatever its wires say.
-- `scripts/request-gui.lua` (`add_circuit`) renders the **Enable/disable** toggle, mode radios, condition editor, and (for request, buffer, and storage depots) the **Also sends** row inside the panel's **Circuit control** section (`add_section`, using `subheader_frame` / `repeated_subheader_frame`).
+- `scripts/depot-gui-circuit.lua` (`circuit_gui.add`, mounted by `scripts/request-gui.lua`) renders the **Enable/disable** toggle, mode radios, condition editor, and (for request, buffer, and storage depots) the **Also sends** row inside the panel's **Circuit control** section (`add_section`, using `subheader_frame` / `repeated_subheader_frame`).
 - `depot_circuit.condition` normalises any condition (panel, blueprint tag, another mod); `allows` reads it as the game's own conditions do. Red and green are added with 32-bit wrap-around before anything is compared.
 - Configuration changes normalise stored conditions again, so removed mods' signals drop out.
 - Switched off, a depot sends nothing (trips out finish) and is no source.

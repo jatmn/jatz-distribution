@@ -78,8 +78,10 @@ local collection = require("scripts.storage-depot")
 local switching = require("scripts.circuit-switch")
 local ledger = require("scripts.promises")
 local lifecycle = require("scripts.trip-state")
-local bonus_gui = require("scripts.bonus-gui")
 local quality = require("scripts.quality")
+local depot_config = require("scripts.depot-config")
+local fleet = require("scripts.fleet")
+local depot_lifecycle = require("scripts.depot-lifecycle")
 
 local logistics = {}
 
@@ -285,8 +287,20 @@ local function cancel_search(depot)
   lifecycle.cancel_search(depot)
 end
 
--- A depot's item inventory: its chest, or a mining depot's output.
+-- A depot's item inventory: its chest, or a mining depot's output. Cached on the depot so repeated
+-- checks don't allocate a new LuaInventory userdata every second.
 local function inventory(entity)
+  local depot = storage.depots and entity.unit_number and storage.depots[entity.unit_number]
+  if depot and depot.entity == entity then
+    local held = depot.stock_inventory
+    if held and held.valid then
+      return held
+    end
+    held = entity.name == MINING_DEPOT and entity.get_output_inventory()
+      or entity.get_inventory(defines.inventory.chest)
+    depot.stock_inventory = held
+    return held
+  end
   if entity.name == MINING_DEPOT then
     return entity.get_output_inventory()
   end
@@ -308,6 +322,7 @@ local function truck_chest(entity)
       force = entity.force,
       create_build_effect_smoke = false,
     })
+    depot.chest_inventory = nil
     if depot.chest then
       depot.chest.destructible = false
     end
@@ -317,7 +332,18 @@ end
 
 -- The inventory robots bring a requesting depot's freighters into (see truck_chest).
 local function freighter_chest(entity)
-  return inventory(truck_chest(entity))
+  local chest = truck_chest(entity)
+  local depot = storage.depots and entity.unit_number and storage.depots[entity.unit_number]
+  if depot and depot.chest == chest then
+    local held = depot.chest_inventory
+    if held and held.valid then
+      return held
+    end
+    held = chest.get_inventory(defines.inventory.chest)
+    depot.chest_inventory = held
+    return held
+  end
+  return inventory(chest)
 end
 
 -- The hidden tank holding a Fuel depot's liquid fuel, facing and flipped as the depot is (made if
@@ -440,11 +466,12 @@ local ROAD_MEMORY_TICKS = 5 * 60 * 60
 -- change only when it turns (its direction) or its surface's road changes (storage.road_versions,
 -- counted up by on_roads_changed), and reading them makes a position, a surface and a tile for Lua
 -- to collect every time. The table returned is shared: don't change it.
-local function loading_tile(entity)
-  local depot = storage.depots and storage.depots[entity.unit_number]
+local function loading_tile(entity, depot)
+  depot = depot or (storage.depots and storage.depots[entity.unit_number])
   local direction = entity.direction
   local versions = storage.road_versions
-  local version = versions and versions[entity.surface_index] or 0
+  local surface_index = depot and depot.surface_index or entity.surface_index
+  local version = versions and versions[surface_index] or 0
   local zone = depot and depot.zone
   if zone and zone.direction == direction and zone.version == version and game.tick - zone.tick < ROAD_MEMORY_TICKS then
     return zone.position, zone.road
@@ -473,6 +500,7 @@ function logistics.add(entity)
   end
   depot = {
     entity = entity,
+    unit_number = entity.unit_number,
     role = role,
     -- Where it stands, for handing back freighters once the entity is gone.
     position = entity.position,
@@ -499,6 +527,9 @@ function logistics.add(entity)
   }
   storage.depots[entity.unit_number] = depot
   index_depot(entity.unit_number, depot, true)
+  if storage.passes then
+    storage.passes.dirty = true
+  end
   script.register_on_object_destroyed(entity)
   -- Robots stay out of a new item provider or buffer depot until it lets them (scripts/robot-access.lua).
   robot_access.set(entity, false)
@@ -674,9 +705,12 @@ local function repaint(id, trip, position, orientation)
   local old = trip.drone
   local name = paint_of(trip)
   if not old.valid or old.name == name then
+    trip.needs_repaint = nil
+    trip.spoil_at = name ~= DRONE and ledger.cargo_spoil_tick(trip) or nil
     return true
   end
   if next(old.stickers or {}) then
+    trip.needs_repaint = true
     return false
   end
   orientation = orientation or old.orientation or 0
@@ -689,8 +723,11 @@ local function repaint(id, trip, position, orientation)
     quality = trip.freighter_quality,
   })
   if not drone then
+    trip.needs_repaint = true
     return false
   end
+  trip.needs_repaint = nil
+  trip.spoil_at = name ~= DRONE and ledger.cargo_spoil_tick(trip) or nil
   drone.orientation = orientation
   drone.health = old.health
   -- A dry freighter crawls (DRY_SPEED): the new one must too.
@@ -737,246 +774,30 @@ end
 
 require("scripts.trash").install(logistics, request_depot, inventory)
 
--- The request of a request depot: { item = name, count = n, quality =, comparator = }, or nil. The
--- quality is there only when not normal, the comparator only when not "=" ("any" for any quality,
--- with no quality): scripts/quality.lua. With `asked`, the amount set, when that is more: a liquid
--- depot asks for it as far as it can hold, which can change (logistics.fit_request).
-function logistics.get_request(entity)
-  local depot = request_depot(entity)
-  local request = depot and depot.request
-  local asked = request and request.asked
-  return request
-    and {
-      item = request.item,
-      count = request.count,
-      asked = asked and asked > request.count and asked or nil,
-      quality = request.quality,
-      comparator = request.comparator,
-    }
-end
-
--- Drop the searches under way for a requesting depot, which were for the old set or order of depots
--- to fetch from: its own, and those of its freighters being rerouted. Both start afresh at the next
--- once-a-second check.
-local function restart_depot_searches(depot)
-  cancel_search(depot)
-  for id in pairs(trips_of(depot)) do
-    local trip = storage.trips[id]
-    if trip and trip.search then
-      lifecycle.retry_search(trip, game.tick - SEARCH_TIMEOUT)
-    end
-  end
-end
-
--- Whether a request depot fetches from buffer depots first, like a requester chest's "request from
--- buffer chests" (without it, buffers come after providers, for what no provider can supply). Only
--- request depots have it: buffer depots fetch from providers, and with the startup opt-in from
--- lower-priority buffers ranked with them by priority.
-function logistics.get_from_buffers(entity)
-  local depot = request_depot(entity)
-  return depot and depot.role == "request" and depot.from_buffers == true or false
-end
-
--- Returns false, changing nothing, for anything but a request depot.
-function logistics.set_from_buffers(entity, from_buffers)
-  local depot = request_depot(entity)
-  if not depot or depot.role ~= "request" then
-    return false
-  end
-  depot.from_buffers = from_buffers == true
-  depot.cooldowns = {}
-  depot.retry_at = 0
-  restart_depot_searches(depot)
-  return true
-end
-
--- Whether a request or buffer depot sends only freighters that can load a full load (see
--- full_load), rather than one for whatever little a provider has or the depot has room for.
-function logistics.get_full_loads(entity)
-  local depot = request_depot(entity)
-  return depot and depot.full_loads == true or false
-end
-
--- Returns false, changing nothing, for anything but a request or buffer depot.
-function logistics.set_full_loads(entity, full_loads)
-  local depot = request_depot(entity)
-  if not depot then
-    return false
-  end
-  depot.full_loads = full_loads == true
-  depot.cooldowns = {}
-  depot.retry_at = 0
-  restart_depot_searches(depot)
-  return true
-end
-
--- A positive minimum overrides Full loads only for an item request or buffer depot. Keep its
--- checkbox preference so setting the minimum back to zero restores how it sent freighters before.
-function logistics.get_minimum_load(entity)
-  local depot = request_depot(entity)
-  return depot and depot.minimum_load or 0
-end
-
-function logistics.set_minimum_load(entity, count)
-  local depot = request_depot(entity)
-  if not depot or depot.fluid or type(count) ~= "number" or count ~= count then
-    return false
-  end
-  -- Factorio's item count is unsigned 32-bit.
-  count = math.min(2 ^ 32 - 1, math.max(0, math.floor(count)))
-  if count ~= (depot.minimum_load or 0) then
-    depot.minimum_load = count > 0 and count or nil
-    depot.cooldowns = {}
-    depot.retry_at = 0
-    restart_depot_searches(depot)
-  end
-  return true
-end
-
--- The slider spans one freighter of the selected item. Until an item is chosen, use a 100-item
--- stack as a reference. The GUI extends the range when it needs to show a higher saved value.
-function logistics.item_load_capacity(entity)
-  local depot = request_depot(entity)
-  if not depot or depot.fluid then
-    return 0
-  end
-  local request = depot.request
-  local size = request and exists(false, request.item) and transfer.stack_size_of(request.item) or 100
-  return research.cargo_stacks(entity.force, logistics.next_freighter(depot)) * size
-end
-
--- Whether a liquid request or buffer depot uses its freighters as storage: it can then hold, and
--- ask for, as much as all its freighters carry, when that is more than its tank (fluid_limit).
-function logistics.get_freighter_storage(entity)
-  local depot = request_depot(entity)
-  return depot and depot.fluid and depot.freighter_storage == true or false
-end
-
--- Returns false, changing nothing, for anything but a liquid request or buffer depot. Fluid its
--- freighters already hold stays with them, going into the tank as it has room, ticked or not.
-function logistics.set_freighter_storage(entity, freighter_storage)
-  local depot = request_depot(entity)
-  if not (depot and depot.fluid) then
-    return false
-  end
-  depot.freighter_storage = freighter_storage == true or nil
-  logistics.fit_request(depot)
-  depot.cooldowns = {}
-  depot.retry_at = 0
-  restart_depot_searches(depot)
-  return true
-end
-
--- The most a liquid request or buffer depot can hold, and its tank's size. Its tank's size; or,
--- using its freighters as storage, what all of them carry (parked and out, at the force's fluid
--- capacity) when that is more: the owner's rule (November 14, 2026), 25,000 and 50 freighters of
--- 2,625 hold 131,250, the freighters 106,250 of it.
-function logistics.fluid_limit(depot)
-  -- Whole units, as request_limit reads it: a better tank holds a hair over a round number.
-  local tank = math.floor(depot.entity.get_fluid_capacity(1))
-  if not depot.freighter_storage then
-    return tank, tank
-  end
-  local parked, out = logistics.freighter_counts(depot.entity)
-  return math.max(tank, (parked + out) * research.fluid_capacity_of(depot.entity.force)), tank
-end
-
--- The amount a liquid depot's request keeps (`asked`) to fill the depot, whatever it can hold:
--- the most a blueprint parameter holds (a condition's int32, scripts/depot-settings.lua), so tags,
--- blueprints and copy and paste carry it as they do any amount set. No depot holds as much.
-logistics.request_fill = 2147483647
-
--- A liquid depot's request is the amount set as far as it can hold: that follows the depot's
--- limit as freighters come and go, research raises their capacity, or freighter storage is ticked
--- (checked once a second, from dispatch). An amount set that no tag or blueprint can hold
--- (infinity, from a number or text too large for one) asks to fill the depot (request_fill), so it
--- follows the limit too, rather than staying at whatever the depot held when it was set.
--- A request from before `asked` was kept holds only the amount it was capped to, so it gets its
--- `asked` here, the first time it is fitted (on load or not: a save loaded without a configuration
--- change has these too): one at its tank's size, capped from whatever was typed, asks to fill the
--- depot; any other keeps its amount. A liquid request depot's tank was 25,000 before it had a
--- setting, so for one of those that is the size it was capped at, whatever its size now; a liquid
--- buffer depot's size then isn't known, so only its size now is.
-function logistics.fit_request(depot)
-  local request = depot.request
-  if not (request and depot.fluid) then
-    return
-  end
-  local limit, tank = logistics.fluid_limit(depot)
-  if request.asked == nil then
-    local capped = request.count == tank or (depot.role == "request" and request.count >= 25000)
-    request.asked = capped and logistics.request_fill or request.count
-  elseif request.asked == math.huge then
-    request.asked = logistics.request_fill
-  end
-  request.count = math.min(request.asked, limit)
-end
-
--- How much of `name` (any fluid, without) a liquid depot's parked freighters hold for its tank.
-function logistics.reserve_of(depot, name)
-  local reserve = depot.reserve
-  return reserve and (name == nil or reserve.name == name) and reserve.amount or 0
-end
-
--- Fluid a freighter brought home that its depot's tank had no room for stays in the depot's parked
--- freighters, as far as they have room (the depot's limit less its tank's size, less what they
--- hold already, all of one fluid): only the fluid the depot asks for now, so one fetched before
--- its request changed goes back rather than wait to be pumped into pipes now meant for another.
--- What doesn't fit stays aboard. Returns how much was kept.
-function logistics.store_in_freighters(depot, trip)
-  local reserve, request = depot.reserve, depot.request
-  if
-    not depot.freighter_storage
-    or trip.fluid.amount <= 0
-    or not (request and request.item == trip.item)
-    or (reserve and reserve.name ~= trip.item)
-  then
-    return 0
-  end
-  local limit, tank = logistics.fluid_limit(depot)
-  local held = reserve and reserve.amount or 0
-  local kept = math.min(trip.fluid.amount, limit - tank - held)
-  if kept <= 0 then
-    return 0
-  end
-  local temperature = trip.fluid.temperature or 15
-  if reserve then
-    reserve.temperature = (reserve.temperature * held + temperature * kept) / (held + kept)
-    reserve.amount = held + kept
-  else
-    depot.reserve = { name = trip.item, amount = kept, temperature = temperature }
-  end
-  trip.fluid.amount = trip.fluid.amount - kept
-  return kept
-end
-
--- Pump what a liquid depot's parked freighters hold into its tank, as far as it has room: while
--- the depot asks for that fluid, or for nothing. Held for a request since changed to another
--- fluid, it waits (the tank's pipes are now for the other), until that fluid is asked for again.
-function logistics.drain_reserve(depot)
-  local reserve, request = depot.reserve, depot.request
-  if not reserve or (request and request.item ~= reserve.name) then
-    return
-  end
-  if reserve.amount > 0 then
-    reserve.amount = reserve.amount
-      - depot.entity.insert_fluid({ name = reserve.name, amount = reserve.amount, temperature = reserve.temperature })
-  end
-  if reserve.amount <= 0 then
-    depot.reserve = nil
-  end
-end
-
--- What a liquid request or buffer depot's freighters hold for its tank and have room for, for its
--- panel: { fluid = name or nil, amount, room }. Nil for anything else.
-function logistics.freighter_stored(entity)
-  local depot = request_depot(entity)
-  if not (depot and depot.fluid) then
-    return nil
-  end
-  local limit, tank = logistics.fluid_limit(depot)
-  return { fluid = depot.reserve and depot.reserve.name, amount = logistics.reserve_of(depot), room = limit - tank }
-end
+-- Depot request, load-threshold, freighter-storage, priority, and status configuration
+-- (scripts/depot-config.lua, installed once shared helpers are defined).
+logistics.request_fill = depot_config.request_fill
+logistics.get_request = depot_config.get_request
+logistics.get_from_buffers = depot_config.get_from_buffers
+logistics.set_from_buffers = depot_config.set_from_buffers
+logistics.get_full_loads = depot_config.get_full_loads
+logistics.set_full_loads = depot_config.set_full_loads
+logistics.get_minimum_load = depot_config.get_minimum_load
+logistics.set_minimum_load = depot_config.set_minimum_load
+logistics.item_load_capacity = depot_config.item_load_capacity
+logistics.get_freighter_storage = depot_config.get_freighter_storage
+logistics.set_freighter_storage = depot_config.set_freighter_storage
+logistics.fluid_limit = depot_config.fluid_limit
+logistics.fit_request = depot_config.fit_request
+logistics.reserve_of = depot_config.reserve_of
+logistics.store_in_freighters = depot_config.store_in_freighters
+logistics.drain_reserve = depot_config.drain_reserve
+logistics.freighter_stored = depot_config.freighter_stored
+logistics.get_priority = depot_config.get_priority
+logistics.set_priority = depot_config.set_priority
+logistics.item_request_limit = depot_config.item_request_limit
+logistics.set_request = depot_config.set_request
+logistics.get_status = depot_config.get_status
 
 -- The depots with a priority: provider and buffer depots, which freighters fetch from.
 local function supplying_depot(entity)
@@ -984,14 +805,8 @@ local function supplying_depot(entity)
   return depot and (depot.role == "provider" or depot.role == "buffer" or depot.role == "storage") and depot or nil
 end
 
--- A supplying depot's priority (1 to 10, PRIORITY_DEFAULT if never set), or nil.
-function logistics.get_priority(entity)
-  local depot = supplying_depot(entity)
-  return depot and (depot.priority or PRIORITY_DEFAULT) or nil
-end
-
 -- Depots switched by their circuit condition (scripts/circuit-switch.lua).
-switching.install(logistics, { inventory = inventory, file_promises = ledger.file_promises })
+switching.install(logistics, { inventory = inventory, file_promises = ledger.file_promises, available = available })
 logistics.sample_circuits = switching.sample_circuits
 logistics.enabled = switching.enabled
 logistics.holds_less = switching.holds_less
@@ -1027,100 +842,6 @@ function logistics.queue_place()
   return storage.promise_order
 end
 
--- Each chest slot holds one stack. A ghost uses the inventory its prototype and quality will build.
-function logistics.item_request_limit(entity, item)
-  local slots
-  if entity.type == "entity-ghost" then
-    slots = entity.ghost_prototype.get_inventory_size(defines.inventory.chest, entity.quality)
-  else
-    slots = #inventory(entity)
-  end
-  return slots * transfer.stack_size_of(item)
-end
-
--- The most a request depot can request of `item`: its tank or freighter storage for liquids,
--- and its chest's capacity for items. The chest size depends on the depot type, startup
--- settings, and the depot's quality.
-local function request_limit(depot, item)
-  if depot.fluid then
-    -- The tank's size (whole units: a better tank holds a hair over a round number), not a
-    -- constant: liquid buffer sizes are a startup setting.
-    return (logistics.fluid_limit(depot))
-  end
-  return logistics.item_request_limit(depot.entity, item)
-end
-
--- Set a request depot's request, or clear it with a nil item. Returns false, changing nothing,
--- for anything but a request depot, an item that doesn't exist, or a count that isn't a number.
--- A request is at most what the depot holds (request_limit): for a liquid depot its limit
--- (fluid_limit: its tank's size, or using its freighters as storage, more), and for an item depot
--- as many of the item as fill every slot of its chest. An item request can name its quality
--- (`grade`, a quality's name; normal if nil) and how other qualities compare with it (`comparator`:
--- "=", the default, "≠", ">", "<", "≥", "≤", or "any" for any quality: scripts/quality.lua); a fluid
--- has neither. False, too, for a quality the game doesn't have or another comparator.
-function logistics.set_request(entity, item, count, grade, comparator)
-  local depot = request_depot(entity)
-  if not depot then
-    return false
-  end
-  if item == nil then
-    depot.request = nil
-  else
-    count = tonumber(count or 0)
-    -- An item for an item depot, a fluid for a liquid depot.
-    local kinds = depot.fluid and prototypes.fluid or prototypes.item
-    if type(item) ~= "string" or not kinds[item] or not count then
-      return false
-    end
-    local ok
-    ok, grade, comparator = quality.normalize(grade, comparator)
-    if not ok or (depot.fluid and (grade or comparator)) then
-      return false
-    end
-    count = math.max(0, math.floor(count))
-    if depot.fluid then
-      -- The amount set, and as far as the depot can hold (fit_request): its tank's size, not a
-      -- constant (tank sizes are startup settings), or more using its freighters as storage.
-      depot.request = { item = item, count = count, asked = count }
-      logistics.fit_request(depot)
-    else
-      depot.request = {
-        item = item,
-        count = math.min(count, request_limit(depot, item)),
-        quality = grade,
-        comparator = comparator,
-      }
-    end
-  end
-  depot.cooldowns = {}
-  depot.retry_at = 0
-  -- A search under way was for the old request.
-  cancel_search(depot)
-  -- Freighters on their way out for another item (or for qualities it no longer takes) will load
-  -- nothing of it (arrived_at_provider checks the request), so their promises no longer hold that
-  -- provider's stock; what they promised of qualities it still takes stays promised.
-  local request = depot.request
-  for id in pairs(trips_of(depot)) do
-    local trip = storage.trips[id]
-    if trip and trip.state == TO_PROVIDER then
-      if trip.item ~= (request and request.item) then
-        trip.planned, trip.mix = 0, nil
-        promise(trip)
-      elseif not trip.fluid and (trip.mix or not quality.plain(request)) then
-        local kept = {}
-        for grade_, amount in pairs(trip.mix or { [QUALITY] = trip.planned or 0 }) do
-          if quality.takes(request, grade_) then
-            kept[quality.key(trip.item, grade_)] = amount
-          end
-        end
-        logistics.set_parts(trip, kept)
-        promise(trip)
-      end
-    end
-  end
-  return true
-end
-
 -- Set what a trip driving out plans to load from amounts by key (scripts/quality.lua): its
 -- `planned` total and `mix` (quality -> amount; none when it is all normal, as before quality).
 -- The caller files its promise.
@@ -1138,11 +859,6 @@ function logistics.set_parts(trip, parts)
   if trip.mix then
     trip.graded = true
   end
-end
-
-function logistics.get_status(entity)
-  local depot = fleet_depot(entity)
-  return depot and depot.status
 end
 
 -- How many of the requested item a request depot still wants, and how many of those it has room
@@ -1296,13 +1012,14 @@ local function suppliers(surface_index, force_index, fluid, request, stock_only)
     stock_of, of = ledger.available_for, request
   end
   local key = suppliers_cache
-    and table.concat({
-      surface_index,
-      force_index,
-      fluid and "fluid" or "item",
-      request.item,
-      plain and "" or quality.filter_id(request),
-    }, " ")
+    and (
+      surface_index
+      .. " "
+      .. force_index
+      .. (fluid and " fluid " or " item ")
+      .. request.item
+      .. (plain and "" or (" " .. quality.filter_id(request)))
+    )
   if key and suppliers_cache[key] then
     return suppliers_cache[key]
   end
@@ -1324,8 +1041,10 @@ local function suppliers(surface_index, force_index, fluid, request, stock_only)
   local found_ids, found_depots, found_positions, count = {}, {}, {}, 0
   local found = { ids = found_ids, depots = found_depots, positions = found_positions }
   -- (The depots kept are one set, across supplying roles.)
-  for _, role in ipairs(ids and { ids } or SUPPLYING) do
-    for unit_number in pairs(ids or depots_at(surface_index, role)) do
+  local role_count = ids and 1 or #SUPPLYING
+  for role_index = 1, role_count do
+    local pool = ids or depots_at(surface_index, SUPPLYING[role_index])
+    for unit_number in pairs(pool) do
       local provider = depots[unit_number]
       local candidate = provider and provider.entity
       if
@@ -1337,7 +1056,7 @@ local function suppliers(surface_index, force_index, fluid, request, stock_only)
         and stock_of(provider, of, stock_only) > 0
         and (stock_only or enabled(provider, true))
       then
-        local position, on_road = loading_tile(candidate)
+        local position, on_road = loading_tile(candidate, provider)
         if on_road then
           count = count + 1
           found_ids[count], found_depots[count], found_positions[count] = unit_number, provider, position
@@ -1474,6 +1193,8 @@ local function candidates(depot, from, full, passed, carries, fits)
   local supplying = suppliers(entity.surface_index, entity.force_index, depot.fluid, request, stock_only)
   local ids, depots, places = supplying.ids, supplying.depots, supplying.positions
   local found_ids, positions, distances, ranks, count = {}, {}, {}, {}, 0
+  local now = game.tick
+  local cooldowns = depot.cooldowns
   for index = 1, #ids do
     local id, provider = ids[index], depots[index]
     local role = provider.role
@@ -1484,18 +1205,24 @@ local function candidates(depot, from, full, passed, carries, fits)
       and (role ~= "buffer" or (buffers or (floor and (provider.priority or PRIORITY_DEFAULT) < floor)) and id ~= own)
       and (not stock_only or (unpromised_fluid and unpromised_fluid > 0 and enabled(provider, true)))
     then
+      local cooldown = cooldowns[id]
+      if cooldown and cooldown <= now then
+        cooldowns[id] = nil
+        cooldown = nil
+      end
       if fits and ledger.allocate(provider, request, math.huge, nil, fits.size, fits) <= 0 then
         cramped = true
       elseif full and (unpromised_fluid or ledger.allocate(provider, request, full, stacks, size, fits)) < full then
         short = true
-      elseif (depot.cooldowns[id] or 0) > game.tick then
+      elseif cooldown then
         waiting = true
       else
         local position = places[index]
         local dx, dy = position.x - from.x, position.y - from.y
         count = count + 1
         found_ids[count], positions[count] = id, position
-        distances[count] = math.sqrt(dx * dx + dy * dy)
+        -- Store squared distance in the heap; math.sqrt runs only for the nearest candidates popped.
+        distances[count] = dx * dx + dy * dy
         -- Leave a full slider range between tiers so storage always ranks first. A requesting
         -- buffer treats eligible buffers as providers.
         local tier = role == "storage" and -PRIORITY_MAX
@@ -1504,7 +1231,7 @@ local function candidates(depot, from, full, passed, carries, fits)
       end
     end
   end
-  local rest = { ids = found_ids, positions = positions, distances = distances, ranks = ranks }
+  local rest = { ids = found_ids, positions = positions, distances = distances, ranks = ranks, squared = true }
   for index = math.floor(count / 2), 1, -1 do
     logistics.sift_candidate(rest, index, count)
   end
@@ -1520,7 +1247,8 @@ function logistics.candidate(rest)
   if count == 0 then
     return nil
   end
-  local candidate = { id = ids[1], position = positions[1], distance = distances[1], rank = ranks[1] }
+  local dist = rest.squared and math.sqrt(distances[1]) or distances[1]
+  local candidate = { id = ids[1], position = positions[1], distance = dist, rank = ranks[1] }
   ids[1], positions[1], distances[1], ranks[1] = ids[count], positions[count], distances[count], ranks[count]
   ids[count], positions[count], distances[count], ranks[count] = nil, nil, nil, nil
   logistics.sift_candidate(rest, 1, count - 1)
@@ -1597,17 +1325,14 @@ local function trip_phases()
   return phases
 end
 
--- Give a trip setting off the phase with the fewest trips, so the checks stay evenly spread.
+-- Give a trip setting off the next phase in round-robin order so checks stay evenly spread in O(1).
 local function schedule_trip(id, trip)
   trip.id = id
   local phases = trip_phases()
-  local fewest = 1
-  for phase = 2, DISPATCH_INTERVAL do
-    if #phases[phase] < #phases[fewest] then
-      fewest = phase
-    end
-  end
-  phases[fewest][#phases[fewest] + 1] = trip
+  local phase = (storage.trip_phase_next or 0) % DISPATCH_INTERVAL + 1
+  storage.trip_phase_next = phase
+  local list = phases[phase]
+  list[#list + 1] = trip
 end
 
 -- Give a freighter a new command, counting its commands (`trip.command_id`): a failed command is
@@ -1946,8 +1671,8 @@ function logistics.honoured(trip)
     ledger.file_promises()
   end
   local contents = provider.circuit_enabled and provider.circuit_mode == depot_circuit.contents
-  -- What it holds, read once: each read builds a signal for every item in it.
-  local held = contents and switching.own_signals(provider) or nil
+  -- What it holds, read once: single-signal conditions read that item directly.
+  local held = contents and switching.condition_held(provider) or nil
   if not enabled(provider, nil, held) then
     -- Switched off now: nothing for anyone, whatever the promises.
     return false
@@ -2124,8 +1849,10 @@ function logistics.keep_promises(id, depot, held)
   end
   local on = not depot.circuit_enabled or enabled(depot, nil, held)
   local contents = depot.circuit_enabled and depot.circuit_mode == depot_circuit.contents
-  -- (Read from the network, the condition leaves its contents out: the same for every freighter.)
-  if on and not contents then
+  -- (Read from the network, the condition leaves its contents out: the same for every freighter.
+  -- For a monotonic > / ≥ "contents" condition, if stock covers every promise and the condition
+  -- still holds with all promises taken, every prefix in the queue holds too.)
+  if on and (not contents or switching.monotonic_contents(depot)) then
     local short = false
     for item in pairs(items) do
       if available(depot, item) < 0 then
@@ -2133,7 +1860,7 @@ function logistics.keep_promises(id, depot, held)
         break
       end
     end
-    if not short then
+    if not short and (not contents or enabled(depot, true, held)) then
       return
     end
   end
@@ -2159,7 +1886,7 @@ function logistics.keep_promises(id, depot, held)
     return first < second or (first == second and a.key < b.key)
   end)
   -- What it holds, for the condition (only reading its contents do promises matter).
-  local live = on and contents and (held or switching.own_signals(depot)) or nil
+  local live = on and contents and (held or switching.condition_held(depot)) or nil
   -- Every freighter is decided first, and those it no longer has a load for give up only after:
   -- each give-up starts a search, which reads the providers (`suppliers`), so they must see this
   -- provider's promises as they end up, not some still to be let go (Sourcery's review of ac9ab0a).
@@ -2427,7 +2154,7 @@ local function dispatch(depot)
     depot.status = out and logistics.status.delivering or short_status
     return
   end
-  local from, on_road = loading_tile(depot.entity)
+  local from, on_road = loading_tile(depot.entity, depot)
   if not on_road then
     depot.status = logistics.status.no_road
     return
@@ -2477,18 +2204,22 @@ end
 
 -- Burn the fuel a freighter used driving since last time: what the tiles it covered take.
 -- (`per_tile`: fueling.fuel_per_tile(), if the caller has read it already.)
-function burn(trip, per_tile)
-  local drone = trip.drone
-  if not drone.valid then
+function burn(trip, per_tile, known_drone)
+  local drone = known_drone or trip.drone
+  if not known_drone and not drone.valid then
     return
   end
   local position = drone.position
   local last = trip.at or position
   trip.at, trip.at_tick = position, game.tick
-  upgrade(trip)
+  if trip.lifecycle_version ~= 1 or not trip.energy then
+    upgrade(trip)
+  end
   per_tile = per_tile or fueling.fuel_per_tile()
   local dx, dy = position.x - last.x, position.y - last.y
-  trip.energy = math.max(0, trip.energy - math.sqrt(dx * dx + dy * dy) * per_tile)
+  if dx ~= 0 or dy ~= 0 then
+    trip.energy = math.max(0, trip.energy - math.sqrt(dx * dx + dy * dy) * per_tile)
+  end
   if trip.dry and per_tile <= 0 then
     -- Fuel was turned off: nothing to crawl for.
     trip.dry = nil
@@ -2518,16 +2249,22 @@ end
 -- `per_tile` and `capacity`: the fuel settings, read once for every trip checked in the tick;
 -- `polluters`: each surface's pollute by surface index, bound once a tick (a method read off an
 -- object is a new function every time).
+-- Cached per-surface bound pollute methods: Lua only, cleared on surface deletion or reload.
+logistics.polluters = {}
+
 local function check_trip(id, trip, per_tile, capacity, polluters)
-  burn(trip, per_tile)
-  show_fuel(trip, per_tile, capacity)
   local drone = trip.drone
-  if drone.valid then
+  local valid = drone.valid
+  if valid then
+    burn(trip, per_tile, drone)
+    show_fuel(trip, per_tile, capacity, id)
     local surface_index = drone.surface_index
-    local pollute = polluters[surface_index]
+    local entry = polluters[surface_index]
+    local pollute = entry and entry.surface.valid and entry.pollute
     if not pollute then
-      pollute = drone.surface.pollute
-      polluters[surface_index] = pollute
+      local surface = drone.surface
+      pollute = surface.pollute
+      polluters[surface_index] = { surface = surface, pollute = pollute }
     end
     -- Where burn just found it.
     pollute(trip.at, POLLUTION_PER_SECOND * DISPATCH_INTERVAL / 60, DRONE)
@@ -2539,26 +2276,32 @@ local function check_trip(id, trip, per_tile, capacity, polluters)
     search_again(id, trip)
   elseif trip.search and trip.search.again then
     logistics.ask_again(id, trip)
-  elseif trip.planning and drone.valid and not trip.road_cut and game.tick - trip.planning.since >= SEARCH_TIMEOUT then
+  elseif trip.planning and valid and not trip.road_cut and game.tick - trip.planning.since >= SEARCH_TIMEOUT then
     -- Its roads were never measured (a busy pathfinder, say): it asks again. (Not one destroyed,
     -- its on_object_destroyed still to come: Pullfrog's review of 5d10933. Nor one whose road was
     -- cut, still being removed: what it waited on went with the roads measured, tunnels.forget,
     -- and logistics.replan_cut plans its way once the removing stops.)
     drive(trip, trip.planning.to)
-  elseif trip.drone.valid and trip.energy <= 0 and not trip.dry and per_tile > 0 then
+  elseif valid and trip.energy <= 0 and not trip.dry and per_tile > 0 then
     trip.dry = true
-    trip.drone.speed = research.freighter_speed(trip.drone.force, trip.freighter_quality) * DRY_SPEED
+    drone.speed = research.freighter_speed(drone.force, trip.freighter_quality) * DRY_SPEED
     if not (trip.refuel or trip.search or trip.service) then
       fueling.look_for_fuel(id, trip)
     end
   elseif
-    trip.drone.valid
+    (trip.needs_repaint or (trip.spoil_at and game.tick >= trip.spoil_at))
+    and valid
     and trip.destination
     and not trip.search
     and not trip.service
-    and trip.drone.name ~= paint_of(trip)
   then
-    return true
+    if drone.name ~= paint_of(trip) then
+      return true
+    end
+    trip.needs_repaint = nil
+    if trip.spoil_at and game.tick > trip.spoil_at then
+      trip.spoil_at = ledger.cargo_spoil_tick(trip)
+    end
   end
   return false
 end
@@ -2591,8 +2334,10 @@ local function check_depot(id, depot)
     robot_access.sync_storage(depot)
   end
   -- A condition reading the depot's own contents reads them once for its status and its promises
-  -- (nothing in between changes them): each read builds a signal for every item it holds.
-  local held = depot.circuit_enabled and depot.circuit_mode == depot_circuit.contents and switching.own_signals(depot)
+  -- (nothing in between changes them). Single-signal conditions read only that signal.
+  local held = depot.circuit_enabled
+      and depot.circuit_mode == depot_circuit.contents
+      and switching.condition_held(depot)
     or nil
   if depot.circuit_enabled or depot.shown_off then
     switching.show_switched(depot, held)
@@ -2619,7 +2364,7 @@ end
 -- Every trip's and every depot's check at once.
 function logistics.on_tick()
   local pending = {}
-  local per_tile, capacity, polluters = fueling.fuel_per_tile(), fueling.fuel_capacity(), {}
+  local per_tile, capacity, polluters = fueling.fuel_per_tile(), fueling.fuel_capacity(), logistics.polluters
   for id, trip in pairs(storage.trips) do
     if check_trip(id, trip, per_tile, capacity, polluters) then
       pending[#pending + 1] = id
@@ -2685,15 +2430,20 @@ logistics.group_ticks = 15
 local function depots_due(tick)
   local phase = tick % DISPATCH_INTERVAL
   storage.passes = storage.passes or {}
-  local plan = storage.passes.depots
-  if phase == 0 or not plan then
+  local passes = storage.passes
+  local plan = passes.depots
+  if phase == 0 then
+    passes.looks = nil
+  end
+  if not plan or (phase == 0 and passes.dirty) then
     plan = {}
     local depots = storage.depots
-    local index, groups = 0, {}
+    local index, groups, active_groups = 0, {}, {}
     for id, depot in pairs(depots) do
       local at, group = check_phase(depot, index)
       depot.group_ends = nil
       if group then
+        active_groups[group] = true
         local members = groups[group]
         if not members then
           members = { first = at }
@@ -2705,6 +2455,14 @@ local function depots_due(tick)
         plan[at + 1][#plan[at + 1] + 1] = id
       end
       index = index + 1
+    end
+    -- Prune unused group phase assignments so storage.check_phases stays bounded to active groups.
+    if storage.check_phases then
+      for group in pairs(storage.check_phases) do
+        if not active_groups[group] then
+          storage.check_phases[group] = nil
+        end
+      end
     end
     for _, members in ipairs(groups) do
       local ticks = math.min(math.ceil(#members / logistics.group_share), logistics.group_ticks)
@@ -2720,9 +2478,9 @@ local function depots_due(tick)
         end
       end
     end
-    storage.passes.depots, storage.passes.looks = plan, nil
+    passes.depots, passes.looks, passes.dirty = plan, nil, nil
   end
-  return plan[phase + 1] or {}
+  return plan[phase + 1] or NO_DEPOTS
 end
 
 -- Once a second for every trip and depot, spread over the second, so a game with hundreds of
@@ -2735,10 +2493,10 @@ function logistics.on_tick_share(tick)
   robot_access.refresh_storage_access()
   -- The trips whose phase this is; those no longer out leave the list.
   local list = trip_phases()[tick % DISPATCH_INTERVAL + 1]
-  local pending, kept = {}, 0
+  local pending, kept = nil, 0
   local per_tile, capacity, polluters
   if #list > 0 then
-    per_tile, capacity, polluters = fueling.fuel_per_tile(), fueling.fuel_capacity(), {}
+    per_tile, capacity, polluters = fueling.fuel_per_tile(), fueling.fuel_capacity(), logistics.polluters
   end
   for index = 1, #list do
     local trip = list[index]
@@ -2748,11 +2506,14 @@ function logistics.on_tick_share(tick)
       kept = kept + 1
       list[kept] = trip
       if check_trip(id, trip, per_tile, capacity, polluters) then
+        pending = pending or {}
         pending[#pending + 1] = id
       end
     end
   end
-  repaint_now(pending)
+  if pending then
+    repaint_now(pending)
+  end
   local depots = storage.depots
   local phase = tick % DISPATCH_INTERVAL
   suppliers_cache = {}
@@ -3135,6 +2896,7 @@ function logistics.out_of_tunnel(id, trip)
     -- and is painted once that is in (check_trip), as repainting would make the search stale.
     -- Painting keeps its facing, so it is turned now. (A stop keeps a unit's facing; an idle one
     -- drifts round, probed on 2.1.24.)
+    trip.needs_repaint = true
     trip.drone.teleport(tunnel.exit)
     trip.drone.orientation = facing or trip.drone.orientation
     logistics.through_tunnel(trip, tunnel)
@@ -3319,24 +3081,6 @@ local function restart_searches(surface_index)
   end
 end
 
--- Set a supplying depot's priority, a whole number from 1 to 10 (others are rounded and
--- clamped). Returns false, changing nothing, for anything else or a priority that isn't a number.
-function logistics.set_priority(entity, priority)
-  local depot = supplying_depot(entity)
-  -- A number, not text that reads as one (remote callers and blueprint tags can pass anything).
-  if not depot or type(priority) ~= "number" or priority ~= priority then
-    return false
-  end
-  priority = math.max(PRIORITY_MIN, math.min(PRIORITY_MAX, math.floor(priority + 0.5)))
-  if priority == (depot.priority or PRIORITY_DEFAULT) then
-    return true
-  end
-  depot.priority = priority
-  -- Searches under way on its surface ranked depots by the old priority.
-  restart_searches(depot.entity.surface_index)
-  return true
-end
-
 -- Road was laid (`added`) or removed or covered (`removed`) on a surface. `tiles`: the tiles that
 -- changed (each with its `position`), where the caller knows them.
 function logistics.on_roads_changed(surface_index, added, removed, tiles)
@@ -3440,16 +3184,29 @@ end
 
 -- A depot was removed: trips to it go elsewhere now, rather than finding it gone on arrival.
 local function depot_removed(id)
+  for _, other in pairs(storage.depots) do
+    local cooldowns = other.cooldowns
+    if cooldowns and cooldowns[id] then
+      cooldowns[id] = nil
+    end
+  end
   for trip_id, trip in pairs(storage.trips) do
     upgrade(trip)
     if not trip.drone.valid then
       end_trip(trip_id, trip)
     elseif trip.request == id then
       -- Nobody to deliver to: cargo goes back to the provider, an empty freighter just leaves.
-      if trip.state == TO_REQUEST and depot_entity(trip.provider) then
-        -- One standing there to unload leaves at once too.
-        lifecycle.mission(trip, RETURNING, promise)
-        replan(trip)
+      if trip.state == TO_REQUEST then
+        if depot_entity(trip.provider) then
+          -- One standing there to unload leaves at once too.
+          lifecycle.mission(trip, RETURNING, promise)
+          replan(trip)
+        else
+          -- Both endpoints are gone: spill any cargo where it stands and end the trip, matching
+          -- the symmetric provider-removed branch below.
+          transfer.spill(trip)
+          end_trip(trip_id, trip)
+        end
       elseif trip.state == TO_PROVIDER or cargo_empty(trip) then
         end_trip(trip_id, trip)
       end
@@ -3493,7 +3250,7 @@ local function finish_search(depot, search, owner)
     local fuel = search.best and storage.depots[search.best]
     if fuel and fuel.entity.valid and fueling.has_fuel(fuel) then
       owner.refuel = search.best
-      drive(owner, (loading_tile(fuel.entity)), nil, logistics.search_plan(search, owner))
+      drive(owner, (loading_tile(fuel.entity, fuel)), nil, logistics.search_plan(search, owner))
     elseif search.best and search.best_rank == 0 then
       -- The one found was emptied or removed meanwhile: look again among the rest.
       fueling.look_for_fuel(search.trip, owner)
@@ -3580,7 +3337,7 @@ local function finish_search(depot, search, owner)
     depot.status = logistics.status.unreachable
     return
   end
-  local from, on_road = loading_tile(depot.entity)
+  local from, on_road = loading_tile(depot.entity, depot)
   local _, room = need(depot)
   if not on_road or room <= 0 or (full and room < full) then
     return
@@ -3743,77 +3500,9 @@ function logistics.answer_remembered()
   suppliers_cache = nil
 end
 
--- Hand over every freighter a request depot holds, in its slot and out on trips: into `buffer`
--- (what a player or robot receives for mining it), or, without one or past its room, onto the
--- ground where the depot stood. Freighters out finish their trips, then just leave.
-local function refund(depot, buffer, chest)
-  local stacks = {}
-  if depot.trucks and depot.trucks.valid then
-    for index = 1, #depot.trucks do
-      stacks[#stacks + 1] = depot.trucks[index]
-    end
-  end
-  -- Freighters still in the chest of a depot about to be destroyed (its slot may be full).
-  if chest then
-    for index = 1, #chest do
-      local stack = chest[index]
-      if stack.valid_for_read and stack.name == FREIGHTER then
-        stacks[#stacks + 1] = stack
-      end
-    end
-  end
-  for id in pairs(trips_of(depot)) do
-    local trip = storage.trips[id]
-    if trip and trip.truck and trip.truck.valid then
-      stacks[#stacks + 1] = trip.truck[1]
-    end
-  end
-  local surface = game.surfaces[depot.surface_index or (depot.entity.valid and depot.entity.surface_index)]
-  for _, stack in ipairs(stacks) do
-    if stack.valid_for_read and buffer then
-      local inserted = buffer.insert(stack)
-      if inserted >= stack.count then
-        stack.clear()
-      else
-        stack.count = stack.count - inserted
-      end
-    end
-    if stack.valid_for_read and surface then
-      surface.spill_item_stack({
-        position = depot.position or depot.entity.position,
-        stack = stack,
-        enable_looted = true,
-        allow_belts = false,
-      })
-    end
-    stack.clear()
-  end
-end
-
--- A request depot about to be destroyed (died, or a script raising script_raised_destroy): all its
--- freighters, in the slot, out on trips and still in its chest, are left where it stands.
--- (Those in its truck chest are left there too, when on_object_destroyed removes it.)
-function logistics.on_depot_destroyed(event)
-  local depot = fleet_depot(event.entity)
-  if depot then
-    -- Storage's main inventory may contain freighters as cargo, not as part of its fleet.
-    local chest = depot.role ~= "storage" and inventory(depot.fluid and truck_chest(event.entity) or event.entity)
-      or nil
-    refund(depot, nil, chest)
-  end
-end
-
--- A request depot mined by a player, robot or platform: its freighters go with it, those waiting in
--- its truck chest too (an item depot's own chest is mined with it).
-function logistics.on_depot_mined(event)
-  local depot = fleet_depot(event.entity)
-  if depot then
-    refund(depot, event.buffer, freighter_chest(event.entity))
-    if depot.role == "storage" then
-      robot_access.remove_storage(depot, event.buffer)
-    end
-  end
-end
+-- Freighter refunds and mining/destroy handlers (scripts/fleet.lua).
+logistics.on_depot_destroyed = fleet.on_depot_destroyed
+logistics.on_depot_mined = fleet.on_depot_mined
 
 function logistics.on_object_destroyed(event)
   -- For entities, useful_id is the unit_number: the key of storage.depots and storage.trips.
@@ -3825,7 +3514,7 @@ function logistics.on_object_destroyed(event)
   if depot then
     if FLEET[depot.role] then
       -- Destroyed rather than mined (or by a script): its freighters are left where it stood.
-      refund(depot, nil, depot.chest and depot.chest.valid and inventory(depot.chest) or nil)
+      fleet.refund(depot, nil, depot.chest and depot.chest.valid and inventory(depot.chest) or nil)
       if depot.trucks and depot.trucks.valid then
         depot.trucks.destroy()
       end
@@ -3842,6 +3531,9 @@ function logistics.on_object_destroyed(event)
     switching.remove_output(depot)
     storage.depots[id] = nil
     index_depot(id, depot, false)
+    if storage.passes then
+      storage.passes.dirty = true
+    end
     depot_removed(id)
   elseif storage.trips[id] then
     lose(id, upgrade(storage.trips[id]))
@@ -3853,7 +3545,7 @@ end
 -- Whether there are units at all is asked at the start of each round.
 logistics.on_impact_tick = impact.on_tick
 function logistics.on_impact_share(tick)
-  if not storage.trips then
+  if not storage.trips or (next(storage.trips) == nil and not storage.impact_paused) then
     return
   end
   if not impact.open(tick) then
@@ -3863,336 +3555,39 @@ function logistics.on_impact_share(tick)
   local phases = trip_phases()
   for phase = tick % interval, DISPATCH_INTERVAL - 1, interval do
     local list = phases[phase + 1]
-    impact.run_over(list, 1, #list, storage.impact_fresh)
-  end
-end
-
--- A cloned depot is a new depot with the original's request; a cloned freighter has no trip.
--- Whether a cloned Fuel depot tank belongs to a Fuel depot cloned with it: one that owns it
--- already, or one standing on it whose own clone event hasn't come yet (fuel_tank adopts it then).
-local function cloned_tank_kept(tank)
-  if tank_owner(tank) then
-    return true
-  end
-  local here = tank.position
-  for _, entity in pairs(tank.surface.find_entities_filtered({ name = FUEL, position = here, radius = 0.1 })) do
-    local depot = storage.depots[entity.unit_number]
-    if entity.position.x == here.x and entity.position.y == here.y then
-      return not depot or fuel_tank(entity) == tank
-    end
-  end
-  return false
-end
-
-function logistics.on_cloned(source, destination)
-  -- A Fuel depot's tank cloned with its depot stays, with its fluid (the depot adopts it); one cloned
-  -- without its depot goes, as do cloned freighters, truck chests and circuit output combinators:
-  -- the cloned depot makes its own.
-  if destination.name == FUEL_TANK then
-    if not cloned_tank_kept(destination) then
-      destination.destroy()
-    end
-    return
-  end
-  if
-    paint.is_drone(destination.name)
-    or destination.name == TRUCK_CHEST
-    or destination.name == logistics.storage_intake
-    or destination.name == switching.output_name
-  then
-    destination.destroy()
-    return
-  end
-  logistics.add(destination)
-  if destination.name == FUEL then
-    -- Cloned without its tank, it has a new, empty one: it takes the original tank's fluid.
-    local tank = fuel_tank(destination)
-    local from = storage.depots[source.unit_number]
-    local held = from and from.tank and from.tank.valid and from.tank.get_fluid(1)
-    if tank and held and not tank.get_fluid(1) then
-      tank.set_fluid(1, held)
-    end
-  end
-  blueprints.copy_request(source, destination)
-end
-
--- A depot the game knew as `old_id` is now `entity`, a new entity of the same depot standing where
--- it stood (scripts/legacy-depots.lua: an item provider or buffer depot from before they were
--- logistic containers; scripts/depot-swap.lua: a request depot replaced by a buffer depot, or the
--- other way round). Everything kept by its unit number moves to the new one, so its settings,
--- freighters, trips and the promises made to it carry on. Called before add_all, which starts
--- searches afresh and files promises again, or before the build's on_depot_changed, which starts
--- searches afresh.
-function logistics.replaced(old_id, entity)
-  local depots = storage.depots
-  local depot = depots and depots[old_id]
-  local id = entity.unit_number
-  if not (depot and id) then
-    return
-  end
-  index_depot(old_id, depot, false)
-  depots[old_id], depots[id] = nil, depot
-  -- It does what the new one does: a buffer depot supplies request depots (and, with the startup
-  -- opt-in, higher-priority buffers) and fetches from providers (and, with it, lower-priority
-  -- buffers), a request depot supplies no one. Freighters already sent finish their trips, but a
-  -- buffer pull from a depot that is no longer a buffer takes nothing there (arrived_at_provider).
-  local role = logistics.depots[entity.name] or depot.role
-  depot.role = role
-  index_depot(id, depot, true)
-  depot.entity = entity
-  local request = depot.request
-  if request and exists(depot.fluid, request.item) then
-    -- Its request is at most what the new one holds, as set_request makes any request, so "Full
-    -- loads only" can still be met: the new depot's chest or tank can be smaller (a lower quality's,
-    -- scripts/depot-upgrades.lua; request and buffer depots' slots are separate startup settings,
-    -- scripts/depot-swap.lua).
-    request.count = math.min(request.count, request_limit(depot, request.item))
-  end
-  -- The old entity's inventory, and its custom status, which the new one doesn't show yet. A Fuel
-  -- depot's tank follows its quality (fuel_tank), which the new one may not have.
-  depot.stock_inventory, depot.shown_off, depot.tank_graded = nil, nil, nil
-  -- Its circuit output combinator was wired to the old one: the next check makes a new one.
-  switching.remove_output(depot)
-  script.register_on_object_destroyed(entity)
-  for _, other in pairs(depots) do
-    local cooldowns = other.cooldowns
-    if cooldowns and cooldowns[old_id] then
-      cooldowns[id], cooldowns[old_id] = cooldowns[old_id], nil
-    end
-  end
-  for _, trip in pairs(storage.trips) do
-    if trip.request == old_id then
-      trip.request = id
-    end
-    if trip.provider == old_id then
-      trip.provider = id
-    end
-    -- Where its promise is filed (scripts/promises.lua), which moves below: letting it go, or
-    -- filing it again, looks there.
-    local filed = trip.promise
-    if filed and filed.provider == old_id then
-      filed.provider = id
-    end
-    -- (A Fuel depot it is heading for: one replaced by itself at another quality, Claude's review.)
-    if trip.refuel == old_id then
-      trip.refuel = id
-    end
-    if trip.passed == old_id then
-      trip.passed = id
-    end
-  end
-  for _, name in ipairs({ "promised", "promise_totals", "coming", "spoiling", "circuit_watch" }) do
-    local by_depot = storage[name]
-    if by_depot and by_depot[old_id] ~= nil then
-      by_depot[id], by_depot[old_id] = by_depot[old_id], nil
-    end
-  end
-  -- The second's plan of depot checks names the old one: planned again.
-  if storage.passes then
-    storage.passes.depots = nil
-  end
-end
-
--- Qualities a mod change took away (the Quality mod removed, say: scripts/quality.lua), which the
--- game's calls would refuse, are forgotten: a depot's request for one becomes a normal one (any
--- quality stays any), the freighters' fuel parked under one goes (they are full tanks now), robots
--- bring normal freighters for its freighter target; a trip plans no load of one, and its freighter
--- counts as normal, driving at a normal one's speed (the game made its unit normal, but the speed
--- set from its quality stays). (A field, not a local: this file has few locals to spare.)
-function logistics.forget_lost_qualities(depot, trip)
-  local function lost(name)
-    return name ~= nil and not prototypes.quality[name]
-  end
-  if depot then
-    if depot.storage_filters then
-      collection.set_filters(depot.entity, depot.storage_filters)
-    elseif depot.role == "storage" then
-      robot_access.sync_storage(depot)
-    end
-    local request = depot.request
-    if request and lost(request.quality) then
-      request.quality = nil
-      request.comparator = request.comparator == quality.any and quality.any or nil
-    end
-    for name in pairs(depot.graded_fuel or {}) do
-      if lost(name) then
-        depot.graded_fuel[name] = nil
-      end
-    end
-    if depot.replenishment and lost(depot.replenishment.quality) then
-      depot.replenishment.quality = nil
-    end
-    for _, part in ipairs(depot.replenishment and depot.replenishment.waiting or {}) do
-      if lost(part.quality) then
-        part.quality = nil
-      end
-    end
-  end
-  if trip then
-    if lost(trip.freighter_quality) then
-      trip.freighter_quality = nil
-      local drone = trip.drone
-      if drone.valid then
-        -- A dry one still crawls (DRY_SPEED), as on_research_changed sets it.
-        local speed = research.freighter_speed(drone.force)
-        drone.speed = trip.dry and speed * DRY_SPEED or speed
-      end
-    end
-    local kept, changed = {}, false
-    for name, amount in pairs(trip.mix or {}) do
-      if lost(name) then
-        changed = true
-      else
-        kept[quality.key(trip.item, name)] = amount
-      end
-    end
-    if changed then
-      logistics.set_parts(trip, kept)
+    if #list > 0 then
+      impact.run_over(list, 1, #list, storage.impact_fresh)
     end
   end
 end
 
--- Find every provider and request depot already in the game (new saves and updated ones), and
--- make trips, freighters and requests agree with the game as loaded.
-function logistics.add_all()
-  init_storage()
-  local names = {}
-  for name in pairs(logistics.depots) do
-    names[#names + 1] = name
-  end
-  for _, surface in pairs(game.surfaces) do
-    for _, entity in pairs(surface.find_entities_filtered({ name = names })) do
-      logistics.add(entity)
-    end
-  end
-  -- Searches still waiting for the pathfinder start again from scratch.
-  storage.searches = {}
-  -- Migrate before removing depots can inspect or redirect their live trips.
-  for _, trip in pairs(storage.trips) do
-    lifecycle.upgrade(trip)
-  end
-  for id, depot in pairs(storage.depots) do
-    depot.zone = nil -- A mod change can change which tiles count as road.
-    lifecycle.upgrade_search(depot)
-    cancel_search(depot)
-    if not depot.entity.valid then
-      -- Gone without on_object_destroyed reaching it: forgotten as that would (see check_depot).
-      logistics.on_object_destroyed({ type = defines.target_type.entity, useful_id = id })
-    else
-      -- Saves from before liquid depots delivered: liquid depots learn their kind.
-      depot.fluid = LIQUID[depot.entity.name] or nil
-      if depot.request and not (depot.fluid and prototypes.fluid or prototypes.item)[depot.request.item] then
-        -- The requested item's or fluid's mod was removed.
-        depot.request = nil
-      end
-      logistics.forget_lost_qualities(depot)
-      if depot.reserve and not prototypes.fluid[depot.reserve.name] then
-        -- So was the mod of the fluid its parked freighters hold (logistics.store_in_freighters):
-        -- gone with it, as from freighters on the road, before anything pumps or counts it.
-        depot.reserve = nil
-      end
-      if depot.circuit_condition then
-        -- Signals whose mod was removed leave the condition (the game can't read them).
-        depot.circuit_condition = depot_circuit.condition(depot.circuit_condition)
-      end
-      depot.circuit_mode = depot_circuit.mode(depot.circuit_mode) or nil
-      switching.watch(depot)
-      if FLEET[depot.role] then
-        robot_requests.target(depot)
-        truck_chest(depot.entity)
-      end
-    end
-  end
-  for id, trip in pairs(storage.trips) do
-    upgrade(trip)
-    logistics.forget_lost_qualities(nil, trip)
-    -- Trips whose freighter, cargo or item is gone end; the engine already removed any cargo of
-    -- a removed item from the cargo inventory.
-    local kept
-    if trip.fluid then
-      kept = trip.drone.valid and prototypes.fluid[trip.item]
-    else
-      kept = trip.drone.valid and trip.cargo.valid and prototypes.item[trip.item]
-    end
-    if not kept then
-      if trip.drone.valid and (trip.fluid or trip.cargo.valid) then
-        transfer.spill(trip)
-      end
-      end_trip(id, trip)
-    end
-  end
-  for _, surface in pairs(game.surfaces) do
-    for _, drone in pairs(surface.find_entities_filtered({ name = logistics.drones })) do
-      if not storage.trips[drone.unit_number] then
-        drone.destroy()
-      end
-    end
-  end
-  for id, trip in pairs(storage.trips) do
-    if trip.search then
-      search_again(id, trip)
-    end
-  end
-  for _, depot in pairs(storage.depots) do
-    if FLEET[depot.role] then
-      for id in pairs(trips_of(depot)) do
-        if not storage.trips[id] then
-          depot.trips[id] = nil
-        end
-      end
-    end
-    depot.position = depot.position or (depot.entity.valid and depot.entity.position)
-    depot.surface_index = depot.surface_index or (depot.entity.valid and depot.entity.surface_index)
-  end
-  ledger.file_promises()
-  -- Mods changed: roads, freighters and research may have too. The depot index is built afresh.
-  storage.road_lengths, storage.road_answers, storage.research_levels = nil, nil, nil
-  storage.depot_index = nil
-  -- What depots send on their wires, at once: a liquid depot from before sending its whole pipe
-  -- segment's fluid sends its own tank's from now on (scripts/circuit-output.lua).
-  for _, depot in pairs(storage.depots) do
-    if depot.entity.valid then
-      switching.refresh_output(depot)
-    end
-  end
-end
+-- Cloning, in-place replacement, lost-quality cleanup, configuration reconciliation, and
+-- research/force event handlers (scripts/depot-lifecycle.lua).
+logistics.on_cloned = depot_lifecycle.on_cloned
+logistics.replaced = depot_lifecycle.replaced
+logistics.forget_lost_qualities = depot_lifecycle.forget_lost_qualities
+logistics.add_all = depot_lifecycle.add_all
+logistics.init = depot_lifecycle.init
+logistics.on_research_changed = depot_lifecycle.on_research_changed
+logistics.on_forces_changed = depot_lifecycle.on_forces_changed
 
--- A request depot's freighters: how many are in its slot, how many are out on trips, and the most
--- it can hold in all (FREIGHTER_CAPACITY). Nil for anything but a request depot.
-function logistics.freighter_counts(entity)
-  local depot = fleet_depot(entity)
-  if not depot then
-    return nil
-  end
-  local out = 0
-  for id in pairs(trips_of(depot)) do
-    local trip = storage.trips[id]
-    if trip and trip.truck and trip.truck.valid and not trip.truck.is_empty() then
-      out = out + 1
-    end
-  end
-  return trucks_of(depot).get_item_count(), out, FREIGHTER_CAPACITY
-end
+-- Depot freighter slot, transfer, fuel inspection, and diagnostics (scripts/fleet.lua).
+logistics.freighter_counts = fleet.freighter_counts
+logistics.freighters_by_quality = fleet.freighters_by_quality
+logistics.cancel_freighter_removal = fleet.cancel_freighter_removal
+logistics.cancel_freighter_requests = fleet.cancel_freighter_requests
+logistics.leaving = fleet.leaving
+logistics.take_in_freighters = fleet.take_in_freighters
+logistics.count_freighters = count_freighters
+logistics.put_freighters = fleet.put_freighters
+logistics.take_freighters = fleet.take_freighters
+logistics.describe_freighters = fleet.describe_freighters
+logistics.freighter_fuel = fleet.freighter_fuel
+logistics.set_freighter_fuel = fleet.set_freighter_fuel
+logistics.fuel_contents = fleet.fuel_contents
+logistics.flush_fuel = fleet.flush_fuel
 
--- The freighters in a request depot's slot by quality, best first: a list of { quality, count }.
--- Nil for anything but a request depot.
-function logistics.freighters_by_quality(entity)
-  local depot = fleet_depot(entity)
-  if not depot then
-    return nil
-  end
-  local list = {}
-  for grade, count in pairs(trucks_of(depot).get_item_quality_counts(FREIGHTER)) do
-    list[#list + 1] = { quality = grade, count = count }
-  end
-  table.sort(list, function(a, b)
-    local first, second = quality.level(a.quality), quality.level(b.quality)
-    return first > second or (first == second and a.quality < b.quality)
-  end)
-  return list
-end
-
--- Freighters asked of construction robots, as from remote view (scripts/freighter-robot_requests.lua).
+-- Freighters asked of construction robots, as from remote view (scripts/freighter-requests.lua).
 robot_requests.install(logistics, {
   request_depot = fleet_depot,
   truck_chest = truck_chest,
@@ -4232,341 +3627,6 @@ logistics.apply_tags = blueprints.apply_tags
 logistics.apply_tag_table = blueprints.apply_tag_table
 logistics.on_entity_settings_pasted = blueprints.on_entity_settings_pasted
 
-function logistics.cancel_freighter_removal(entity)
-  if not fleet_depot(entity) then
-    return 0
-  end
-  local proxies, _, removing = robot_requests.freighter_requests(entity)
-  for _, proxy in ipairs(proxies) do
-    local kept = {}
-    for _, plan in pairs(proxy.removal_plan) do
-      if robot_requests.item_name(plan.id.name) ~= FREIGHTER then
-        kept[#kept + 1] = plan
-      end
-    end
-    if #kept == 0 and #proxy.insert_plan == 0 then
-      proxy.destroy()
-    else
-      proxy.removal_plan = kept
-    end
-  end
-  return removing
-end
-
--- Cancel a request depot's freighter requests (other requests on it stay). Returns how many.
-function logistics.cancel_freighter_requests(entity)
-  local depot = fleet_depot(entity)
-  if not depot then
-    return 0
-  end
-  robot_requests.set_target(depot, nil)
-  depot.freighter_asks = nil
-  local proxies, requested = robot_requests.freighter_requests(entity)
-  for _, proxy in ipairs(proxies) do
-    local kept = {}
-    for _, plan in pairs(proxy.insert_plan) do
-      if robot_requests.item_name(plan.id.name) ~= FREIGHTER then
-        kept[#kept + 1] = plan
-      end
-    end
-    if #kept == 0 and #proxy.removal_plan == 0 then
-      proxy.destroy()
-    else
-      proxy.insert_plan = kept
-    end
-  end
-  return requested
-end
-
--- Chest stacks (1-based) with freighters waiting for robots to take them away, and how many of
--- each stack's freighters are waiting: those stay; any more merged into the stack don't.
-function logistics.leaving(entity)
-  local _, _, _, marked = robot_requests.freighter_requests(entity)
-  local leave = {}
-  for stack, count in pairs(marked) do
-    leave[stack + 1] = count
-  end
-  return leave
-end
-
--- Freighters a player has just put into a request depot's chest (ctrl+click or shift+click in its
--- window, ctrl+click on the depot itself) go into its freighter slot at once, filling it; those
--- that don't fit go back to `give_back` (the player's inventory) rather than staying in the chest.
--- Only freighters the player just put in: at most `moved` (how many left their inventory), and no
--- more than the chest gained since it was last seen, so freighters already in the chest, put
--- there by an inserter, say, stay. Every other item put in stays in the chest, as in any
--- container. Not if freighters are what the depot requests: then they are cargo. Returns how many
--- went into the slot and how many went back. `dropped` confirms a single-item arrival instead of
--- inferring it from net chest gain: an inserter may have removed an observed leftover meanwhile.
-function logistics.take_in_freighters(entity, give_back, moved, dropped)
-  local depot = request_depot(entity)
-  if not depot or (depot.request and depot.request.item == FREIGHTER) then
-    return 0, 0
-  end
-  -- Freighters put in by hand go into an item depot's own chest (a liquid depot has none but its
-  -- truck chest).
-  local chest = inventory(depot.fluid and truck_chest(entity) or entity)
-  local now = count_freighters(chest)
-  local gained = dropped and math.min(now, 1) or math.max(0, now - (depot.chest_seen or 0))
-  local new = math.min(gained, math.floor(tonumber(moved) or 0))
-  if new <= 0 then
-    depot.chest_seen = now
-    return 0, 0
-  end
-  local slot = trucks_of(depot)
-  local in_slot, out, capacity = logistics.freighter_counts(entity)
-  -- Robots take freighters away from the truck chest only (a liquid depot's is its hand chest).
-  local leave = depot.fluid and logistics.leaving(entity) or {}
-  local taken = transfer.load(chest, slot, FREIGHTER, math.min(new, math.max(0, capacity - in_slot - out)), leave, true)
-  local returned = 0
-  if give_back then
-    for index = 1, #chest do
-      local stack = chest[index]
-      local movable = stack.valid_for_read and stack.name == FREIGHTER and stack.count - (leave[index] or 0) or 0
-      local amount = math.min(movable, new - taken - returned)
-      if amount > 0 then
-        local inserted
-        if amount >= stack.count then
-          inserted = give_back.insert(stack)
-        else
-          inserted = give_back.insert({ name = FREIGHTER, quality = stack.quality.name, count = amount })
-        end
-        returned = returned + inserted
-        if inserted >= stack.count then
-          stack.clear()
-        elseif inserted > 0 then
-          stack.count = stack.count - inserted
-        end
-      end
-    end
-  end
-  depot.chest_seen = count_freighters(chest)
-  if taken > 0 then
-    logistics.trim_freighter_requests(entity)
-  end
-  return taken, returned
-end
-
-logistics.count_freighters = count_freighters
-
--- Put freighters from `stack` (a player's cursor, say) into a request depot's slot: `count` of
--- them, or all, as far as it has room counting those out on trips. Returns how many went in.
-function logistics.put_freighters(entity, stack, count)
-  local in_slot, out, capacity = logistics.freighter_counts(entity)
-  if not in_slot or not stack.valid_for_read or stack.name ~= FREIGHTER then
-    return 0
-  end
-  local amount = math.min(count or stack.count, stack.count, capacity - in_slot - out)
-  if amount <= 0 then
-    return 0
-  end
-  local slot, moved = trucks_of(fleet_depot(entity)), 0
-  for index = 1, #slot do
-    local into = slot[index]
-    if moved >= amount or not stack.valid_for_read then
-      break
-    end
-    if not into.valid_for_read or into.name == stack.name then
-      local before = stack.count
-      into.transfer_stack(stack, math.min(before, amount - moved))
-      moved = moved + before - (stack.valid_for_read and stack.count or 0)
-    end
-  end
-  -- Freighters put in by hand count towards what robots were asked for: cancel the rest now,
-  -- before robots deliver it.
-  if moved > 0 then
-    logistics.trim_freighter_requests(entity)
-  end
-  return moved
-end
-
--- Take freighters out of a request depot's slot: `count` of them (or all) into `stack` (a
--- player's cursor), or all into `into` (an inventory). Returns how many came out.
-function logistics.take_freighters(entity, stack, count, into)
-  local depot = fleet_depot(entity)
-  if not depot then
-    return 0
-  end
-  -- Taking freighters out on purpose: no longer top the depot up to an earlier target.
-  robot_requests.set_target(depot, nil)
-  local slot = trucks_of(depot)
-  local before = slot.get_item_count()
-  local wanted = math.min(count or before, before)
-  for index = 1, #slot do
-    local from = slot[index]
-    local taken = before - slot.get_item_count()
-    if taken >= wanted then
-      break
-    end
-    if from.valid_for_read then
-      if into then
-        local inserted = into.insert(from)
-        if inserted >= from.count then
-          from.clear()
-        else
-          from.count = from.count - inserted
-        end
-      else
-        -- Into the cursor: as much as it takes, at most one stack.
-        local had = stack.valid_for_read and stack.count or 0
-        stack.transfer_stack(from, math.min(from.count, wanted - taken))
-        if (stack.valid_for_read and stack.count or 0) == had then
-          break
-        end
-      end
-    end
-  end
-  -- The freighters taken take their fuel entries, so freighters put in later come full.
-  parked_fuel(depot)
-  return before - slot.get_item_count()
-end
-
--- Everything the freighter slot's requests are worked out from, for a request depot: for the
--- /jatz-freighters console command, to see what the game did when something looks wrong.
-function logistics.describe_freighters(entity)
-  local depot = fleet_depot(entity)
-  if not depot then
-    return nil
-  end
-  local in_slot, out, capacity = logistics.freighter_counts(entity)
-  local proxies, coming, removing = robot_requests.freighter_requests(entity)
-  local plans = {}
-  for _, proxy in ipairs(proxies) do
-    for _, kind in ipairs({ "insert", "removal" }) do
-      for _, plan in pairs(kind == "insert" and proxy.insert_plan or proxy.removal_plan) do
-        local positions = {}
-        for _, position in pairs(plan.items.in_inventory or {}) do
-          positions[#positions + 1] = position.stack .. ":" .. (position.count or 1)
-        end
-        plans[#plans + 1] = kind
-          .. " "
-          .. robot_requests.item_name(plan.id.name)
-          .. " ["
-          .. table.concat(positions, " ")
-          .. "]"
-      end
-    end
-  end
-  return string.format(
-    "depot %d tick %d: slot %d, out %d, chest %d, coming %d, leaving %d, target %s, total %d of %d; %d request proxies: %s",
-    entity.unit_number,
-    game.tick,
-    in_slot,
-    out,
-    logistics.waiting_freighters(entity),
-    coming,
-    removing,
-    tostring(robot_requests.target(depot)),
-    robot_requests.freighter_total(entity),
-    capacity,
-    #proxies,
-    #plans > 0 and table.concat(plans, "; ") or "none"
-  )
-end
-
--- A requesting depot's freighters' fuel, in joules: those in its slot, fullest first, and those
--- out on trips, with each one's full tank beside it (`home_tanks`, `out_tanks`: a better
--- freighter's holds more, scripts/quality.lua); what a normal full tank holds (`capacity`); and
--- whether fuel is used at all. Nil for anything else.
-function logistics.freighter_fuel(entity)
-  local depot = fleet_depot(entity)
-  if not depot then
-    return nil
-  end
-  local capacity = fueling.fuel_capacity()
-  local slot = trucks_of(depot)
-  local home, out = {}, {}
-  for name, count in pairs(slot.get_item_quality_counts(FREIGHTER)) do
-    local grade = name ~= QUALITY and name or nil
-    local tank = fueling.fuel_capacity(grade)
-    local parked = parked_fuel(depot, grade)
-    for _ = 1, count - #parked do
-      home[#home + 1] = { tank, tank }
-    end
-    for _, energy in ipairs(parked) do
-      home[#home + 1] = { energy, tank }
-    end
-  end
-  table.sort(home, function(a, b)
-    return a[1] > b[1] or (a[1] == b[1] and a[2] > b[2])
-  end)
-  local home_tanks = {}
-  for index, entry in ipairs(home) do
-    home[index], home_tanks[index] = entry[1], entry[2]
-  end
-  local out_tanks = {}
-  for id in pairs(trips_of(depot)) do
-    local trip = storage.trips[id]
-    if trip then
-      local tank = fueling.tank_of(trip, capacity)
-      out[#out + 1] = trip.energy or tank
-      out_tanks[#out_tanks + 1] = tank
-    end
-  end
-  return {
-    home = home,
-    out = out,
-    capacity = capacity,
-    home_tanks = home_tanks,
-    out_tanks = out_tanks,
-    used = fueling.fuel_per_tile() > 0,
-  }
-end
-
--- Give every freighter in a requesting depot's slot `energy` joules of fuel (other mods, tests).
--- Returns how many freighters that was.
-function logistics.set_freighter_fuel(entity, energy)
-  local depot = fleet_depot(entity)
-  if not depot or type(energy) ~= "number" or energy ~= energy then
-    return 0
-  end
-  local slot = trucks_of(depot)
-  depot.fuel, depot.graded_fuel = {}, nil
-  for name, count in pairs(slot.get_item_quality_counts(FREIGHTER)) do
-    local grade = name ~= QUALITY and name or nil
-    -- (Freighters with exactly a full tank of their quality have no entry.)
-    if energy ~= fueling.fuel_capacity(grade) then
-      local parked = parked_fuel(depot, grade)
-      for index = 1, count do
-        parked[index] = math.max(0, energy)
-      end
-    end
-  end
-  return slot.get_item_count()
-end
-
--- What a Fuel depot's tank holds, for its panel: { fluid = name or nil, amount, capacity,
--- burnable }. Nil for anything else.
-function logistics.fuel_contents(entity)
-  local tank = entity and entity.valid and fuel_tank(entity)
-  if not tank then
-    return nil
-  end
-  local held = tank.get_fluid(1)
-  return {
-    fluid = held and held.name,
-    amount = held and held.amount or 0,
-    capacity = tank.get_fluid_capacity(1),
-    burnable = held and fueling.burnable_fluid(held.name) ~= nil or false,
-  }
-end
-
--- Empty a Fuel depot's tank (a fluid piped in that doesn't burn blocks it). Returns false for
--- anything else.
-function logistics.flush_fuel(entity)
-  local tank = entity and entity.valid and fuel_tank(entity)
-  if not tank then
-    return false
-  end
-  tank.clear_fluid_inside()
-  return true
-end
-
-function logistics.init()
-  init_storage()
-  logistics.add_all()
-end
-
 -- Set by other scripts (scripts/road-monitor.lua) before register(): more functions for the remote
 -- interface.
 logistics.remote_extra = {}
@@ -4578,46 +3638,35 @@ logistics.monitor_tag = nil
 logistics.plan_request_settings = nil
 logistics.take_request_settings = nil
 
--- Freighter research finished (or undone): open Bonuses windows show it (scripts/bonus-gui.lua),
--- and for speed, the force's freighters on the road drive at the new speed.
-function logistics.on_research_changed(event)
-  local technology = event.research
-  if storage.research_levels then
-    storage.research_levels[technology.force.index] = nil
+function logistics.on_surface_removed(surface_index)
+  logistics.polluters[surface_index] = nil
+  impact.on_surface_removed(surface_index)
+  routes.on_surface_removed(surface_index)
+  if storage.road_cuts then
+    storage.road_cuts[surface_index] = nil
   end
-  if research.is_upgrade(technology) then
-    bonus_gui.on_research_changed(technology.force)
+  if storage.depot_index then
+    storage.depot_index[surface_index] = nil
   end
-  if not research.is_speed(technology) then
-    return
-  end
-  local force = technology.force
-  for _, trip in pairs(storage.trips or {}) do
-    local drone = trip.drone
-    if drone.valid and drone.force.index == force.index then
-      -- Its quality's speed (scripts/quality.lua). A dry one still crawls (DRY_SPEED), at its share
-      -- of the new speed.
-      local speed = research.freighter_speed(force, trip.freighter_quality)
-      drone.speed = trip.dry and speed * DRY_SPEED or speed
+  if storage.check_phases then
+    local prefix = tostring(surface_index) .. " "
+    for group in pairs(storage.check_phases) do
+      if group:sub(1, #prefix) == prefix then
+        storage.check_phases[group] = nil
+      end
     end
   end
-end
-
--- Forces reset, made or merged: forget every force's research (scripts/research.lua's research_of).
--- A reset force has none left (LuaForce.reset raises no research reversed, probed on 2.1.24), so
--- its open Bonuses windows show that.
-function logistics.on_forces_changed(event)
-  storage.research_levels = nil
-  if event and event.name == defines.events.on_force_reset then
-    bonus_gui.on_research_changed(event.force)
+  if storage.passes then
+    storage.passes.dirty = true
   end
 end
-
 function logistics.register()
   script.on_event(defines.events.on_force_reset, logistics.on_forces_changed)
   script.on_event(defines.events.on_technology_effects_reset, logistics.on_forces_changed)
   script.on_event(defines.events.on_force_created, logistics.on_forces_changed)
   script.on_event(defines.events.on_forces_merged, logistics.on_forces_changed)
+  script.on_event(defines.events.on_force_cease_fire_changed, impact.on_forces_changed)
+  script.on_event(defines.events.on_force_friends_changed, impact.on_forces_changed)
   script.on_event(defines.events.on_research_finished, logistics.on_research_changed)
   script.on_event(defines.events.on_research_reversed, logistics.on_research_changed)
   script.on_event(defines.events.on_ai_command_completed, logistics.on_ai_command_completed)
@@ -4714,6 +3763,63 @@ ledger.install(logistics, {
   upgrade = upgrade,
   to_provider = TO_PROVIDER,
   to_request = TO_REQUEST,
+})
+
+depot_config.install(logistics, {
+  request_depot = request_depot,
+  fleet_depot = fleet_depot,
+  supplying_depot = supplying_depot,
+  inventory = inventory,
+  trips_of = trips_of,
+  cancel_search = cancel_search,
+  exists = exists,
+  promise = promise,
+  restart_searches = restart_searches,
+  search_timeout = SEARCH_TIMEOUT,
+  priority_min = PRIORITY_MIN,
+  priority_max = PRIORITY_MAX,
+  priority_default = PRIORITY_DEFAULT,
+  quality = QUALITY,
+  to_provider = TO_PROVIDER,
+})
+
+fleet.install(logistics, {
+  fleet_depot = fleet_depot,
+  request_depot = request_depot,
+  inventory = inventory,
+  truck_chest = truck_chest,
+  freighter_chest = freighter_chest,
+  fuel_tank = fuel_tank,
+  trucks_of = trucks_of,
+  trips_of = trips_of,
+  parked_fuel = parked_fuel,
+  count_freighters = count_freighters,
+  freighter = FREIGHTER,
+  freighter_capacity = FREIGHTER_CAPACITY,
+  quality = QUALITY,
+})
+
+depot_lifecycle.install(logistics, {
+  init_storage = init_storage,
+  index_depot = index_depot,
+  cancel_search = cancel_search,
+  truck_chest = truck_chest,
+  tank_owner = tank_owner,
+  fuel_tank = fuel_tank,
+  exists = exists,
+  request_limit = depot_config.request_limit,
+  trips_of = trips_of,
+  upgrade = upgrade,
+  end_trip = end_trip,
+  search_again = search_again,
+  paint_of = paint_of,
+  drone = DRONE,
+  fuel = FUEL,
+  fuel_tank_name = FUEL_TANK,
+  truck_chest_name = TRUCK_CHEST,
+  liquid = LIQUID,
+  fleet = FLEET,
+  dry_speed = DRY_SPEED,
 })
 
 return logistics

@@ -399,6 +399,31 @@ script.on_event(defines.events.on_selected_entity_changed, request_gui.on_select
 script.on_event(defines.events.on_player_cursor_stack_changed, request_gui.on_player_cursor_stack_changed)
 -- Z drops have their own immediate event; the cursor notification is delayed within the tick.
 script.on_event(defines.events.on_player_dropped_item_into_entity, request_gui.on_player_main_inventory_changed)
+-- Clean up per-surface and per-player storage entries so deleted planets, space platforms and
+-- removed multiplayer players do not leak state over long saves.
+local function on_surface_removed(event)
+  local surface_index = event.surface_index
+  if not surface_index then
+    return
+  end
+  logistics.on_surface_removed(surface_index)
+  tunnels.on_surface_removed(surface_index)
+  road_monitor.on_surface_removed(surface_index)
+  depot_road.on_surface_removed(surface_index)
+  asphalt_obstacles.on_surface_removed(surface_index)
+end
+script.on_event(defines.events.on_surface_deleted, on_surface_removed)
+script.on_event(defines.events.on_surface_cleared, on_surface_removed)
+script.on_event(defines.events.on_player_removed, function(event)
+  local player_index = event.player_index
+  if not player_index then
+    return
+  end
+  depot_upgrades.on_player_removed(player_index)
+  depot_swap.on_player_removed(player_index)
+  undo.on_player_removed(player_index)
+  request_gui.on_player_removed(player_index)
+end)
 
 local function setup()
   -- Item provider and buffer depots from before they were logistic containers become the depots

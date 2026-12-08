@@ -672,6 +672,7 @@ do -- Room by quality, not in all (Claude's review): a depot taking rare and bet
     return chest
   end
   local depot = storage.depots[request.unit_number]
+  depot.stock_inventory = nil
   local _, room, _, _, fits = logistics.graded_need(depot, chest, depot.request)
   check("setup: room for 20, all of it rare", room == 20 and fits.partial.rare == 20 and fits.empty == 0)
   for second = 0, 2 do
@@ -746,6 +747,7 @@ do -- Cargo of a quality its request no longer takes still comes home, and keeps
     request.get_inventory = function()
       return chest
     end
+    storage.depots[request.unit_number].stock_inventory = nil
     logistics.on_tick()
     answer(logistics, 1, "route")
     local trip = trips_from(request)[1]
@@ -1011,6 +1013,181 @@ do -- Changing a storage filter's quality while the truck is driving prevents th
   assert(collection.set_filters(collector, { [4] = { name = "a", quality = "rare" } }))
   arrive(logistics, trip)
   check("storage rejects a newly excluded quality at pickup", offered.get_item_count("a") == 10)
+end
+
+do -- Spoilable cargo expiring in transit after loading repaint restores empty paint.
+  local logistics = reset()
+  local saved_spoil = prototypes.item.a.get_spoil_ticks
+  prototypes.item.a.get_spoil_ticks = function()
+    return 600
+  end
+  local request = entity("jatz-request-depot", 0.5, 0.5)
+  local provider = entity("jatz-provider-depot", 10.5, 0.5)
+  local stock = stocked_chest(provider)
+  stock[1].name, stock[1].count, stock[1].valid_for_read, stock[1].spoil_tick = "a", 10, true, 200
+  stock[1].quality = { name = "normal" }
+  stocked_chest(request)
+  logistics.add(request)
+  logistics.add(provider)
+  assert(logistics.set_request(request, "a", 10))
+  assert(logistics.put_freighters(request, stack(logistics.freighter, 1)) == 1)
+  logistics.on_tick()
+  answer(logistics, #requests, "route")
+  local trip = assert(trips_from(request)[1])
+  arrive(logistics, trip)
+  check(
+    "spoilable load paints for cargo and records spoil_at",
+    trip.drone.name == "jatz-freighter-drone-500" and trip.needs_repaint == nil and trip.spoil_at == 200
+  )
+  -- Simulate an upgraded save that predated trip.spoil_at: add_all restores the deadline.
+  trip.spoil_at = nil
+  logistics.add_all()
+  check("add_all restores spoil_at on upgraded saves", trip.spoil_at == 200)
+  -- Cargo vanishes on expiry (like Space Age eggs with a spoil trigger and no spoil_result).
+  trip.cargo[1].clear()
+  game.tick = 201
+  logistics.on_tick()
+  check(
+    "expired spoilable load restores empty paint on next check",
+    trip.drone.name == "jatz-freighter-drone" and trip.spoil_at == nil
+  )
+  prototypes.item.a.get_spoil_ticks = saved_spoil
+end
+
+do -- Single-signal fluid contents condition with non-normal quality reads zero, directly and with claims.
+  local logistics = reset()
+  local provider = entity("jatz-liquid-provider-depot", 10.5, 0.5)
+  provider.held = { name = "water", amount = 5000 }
+  function provider.get_fluid_contents()
+    return provider.held.amount > 0 and { [provider.held.name] = provider.held.amount } or {}
+  end
+  function provider.get_fluid_count(name)
+    return (not name or name == provider.held.name) and provider.held.amount or 0
+  end
+  function provider.get_fluid_capacity()
+    return 25000
+  end
+  logistics.add(provider)
+  assert(
+    logistics.set_circuit(
+      provider,
+      true,
+      { first_signal = { type = "fluid", name = "water", quality = "rare" }, comparator = ">", constant = 0 },
+      "contents"
+    )
+  )
+  local circuit = logistics.get_circuit(provider)
+  check("rare water > 0 is false on normal water tank", not circuit.fulfilled)
+  local depot = storage.depots[provider.unit_number]
+  local switching = require("scripts.circuit-switch")
+  local live = switching.condition_held(depot)
+  check("rare water > 0 stays false in holds_less with claims", not switching.holds_less(depot, { water = 100 }, live))
+  assert(
+    logistics.set_circuit(
+      provider,
+      true,
+      { first_signal = { type = "fluid", name = "water", quality = "rare" }, comparator = "=", constant = 0 },
+      "contents"
+    )
+  )
+  check(
+    "rare water = 0 ignores normal water claims in enabled",
+    switching.enabled(depot, { water = 100 }, 0) and switching.enabled(depot, { water = 100 }, {})
+  )
+end
+
+do -- Fuel shortcut revalidates a cached fuel item after a mod update changes its prototype.
+  local logistics = reset()
+  local fuel_ent = entity("jatz-fuel-depot", 10.5, 0.5)
+  local chest = stocked_chest(fuel_ent)
+  chest[1].name, chest[1].count, chest[1].valid_for_read = "coal", 10, true
+  logistics.add(fuel_ent)
+  local depot = storage.depots[fuel_ent.unit_number]
+  local fueling = require("scripts.fuel")
+  check("burnable coal warms last_fuel_item cache", fueling.has_fuel(depot) and depot.last_fuel_item == "coal")
+  -- Simulate a mod update making coal non-burnable and reloading scripts.fuel's prototype cache.
+  local saved_coal = prototypes.item.coal.fuel_value
+  prototypes.item.coal.fuel_value = 0
+  package.loaded["scripts.fuel"] = nil
+  local reloaded = require("scripts.fuel")
+  reloaded.install(logistics, {
+    fuel_tank = function()
+      return nil
+    end,
+    inventory = function(e)
+      return e.get_inventory(defines.inventory.chest)
+    end,
+    depots_at = function()
+      return {}
+    end,
+    loading_tile = function()
+      return { x = 0, y = 0 }
+    end,
+    new_token = function()
+      return 1
+    end,
+    ask_route = function()
+      return nil
+    end,
+    drive = function() end,
+    end_trip = function() end,
+    target = function() end,
+    retry_ticks = 300,
+  })
+  check("stale last_fuel_item is rejected once item stops burning", not reloaded.has_fuel(depot))
+  prototypes.item.coal.fuel_value = saved_coal
+end
+
+do -- Factorio 2.1 transfer_from_inventory fast path in scripts/cargo.lua: full loads and unloads.
+  reset()
+  local cargo = require("scripts.cargo")
+  local from, to = script_inventory(4), script_inventory(2)
+  local calls = {}
+  function to.transfer_from_inventory(source, filter)
+    calls[#calls + 1] = { source = source, filter = filter }
+    return 100
+  end
+  check(
+    "full-capacity load uses transfer_from_inventory with exact quality filter",
+    cargo.load(from, to, "a", 100, nil, "rare") == 100
+  )
+  check(
+    "filter matches item and quality '='",
+    #calls == 1
+      and calls[1].source == from
+      and calls[1].filter.name == "a"
+      and calls[1].filter.quality == "rare"
+      and calls[1].filter.comparator == "="
+  )
+  -- Partial limit (< #to * stack_size) must fall back to stack-by-stack loop to respect limit.
+  from[1].name, from[1].count, from[1].valid_for_read, from[1].quality = "a", 50, true, { name = "rare" }
+  check(
+    "partial load skips transfer_from_inventory and caps at limit",
+    cargo.load(from, to, "a", 20, nil, "rare") == 20 and #calls == 1
+  )
+  -- Ammo (magazine_size) and tools (get_durability) skip bulk load so merged partials cannot overdraw.
+  prototypes.item["test-ammo"] = { stack_size = 50, magazine_size = 10, fuel_value = 0 }
+  prototypes.item["test-tool"] = {
+    stack_size = 50,
+    fuel_value = 0,
+    get_durability = function()
+      return 300
+    end,
+  }
+  local to_ammo, to_tool = script_inventory(2), script_inventory(2)
+  to_ammo.transfer_from_inventory = to.transfer_from_inventory
+  to_tool.transfer_from_inventory = to.transfer_from_inventory
+  from[1].name, from[1].count, from[1].valid_for_read, from[1].quality = "test-ammo", 50, true, { name = "normal" }
+  check("ammo skips bulk load", cargo.load(from, to_ammo, "test-ammo", 100) == 50 and #calls == 1)
+  from[1].name, from[1].count, from[1].valid_for_read, from[1].quality = "test-tool", 50, true, { name = "normal" }
+  check("durability tool skips bulk load", cargo.load(from, to_tool, "test-tool", 100) == 50 and #calls == 1)
+  prototypes.item["test-ammo"], prototypes.item["test-tool"] = nil, nil
+  -- Unload uses transfer_from_inventory directly.
+  cargo.unload(from, to)
+  check(
+    "unload uses transfer_from_inventory without filter",
+    #calls == 2 and calls[2].source == from and calls[2].filter == nil
+  )
 end
 
 print("all quality checks passed")

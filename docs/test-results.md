@@ -2,9 +2,30 @@
 
 The latest test result for each area of the mod. When you test an area again, replace its entry rather than adding another; superseded rounds stay in git history. Screenshots and reports from before November 3, 2026 are kept in the private `jatz-distribution-archive` repository.
 
-## Depot panel refresh (December 7, 2026)
+## Depot panel refresh (December 8, 2026)
 
-Lua 5.2.4. `tests/lua/panel-refresh.lua` fails on `main`'s `scripts/request-gui.lua`: the item chooser stays on the item chosen at open (#94 refreshed quality and left the chooser), and an open ghost panel does not follow a priority changed outside it (#161 skipped ghosts). The circuit editor is the same gap (#159 updated the status light and left the checkbox, signal and constant). With refresh writing those controls, an open request panel follows an item and a circuit set from outside, leaves a half-typed circuit constant, then shows the saved number. Changing the comparator while that draft is still showing keeps a newer constant saved from outside (the previous `apply_condition` wrote the draft back). An item signal read back with no type, and with normal quality filled in, is not written to the chooser again. A zero freighter count still updates how many are out. Provider and request ghosts follow priority, request, buffer and fleet tags without the panel being rebuilt. No Factorio binary in this environment, so the headless GUI scenario was not re-run.
+Branch `cursor/panel-refresh-0a5a` (PR #170), rebased onto `main` after #177 split the depot GUI into `scripts/depot-gui-circuit.lua` and `scripts/depot-gui-fleet.lua`. Lua 5.2.4. No Factorio binary in this environment, so the headless GUI scenario was not re-run.
+
+- `tests/lua/panel-refresh.lua` (via `tests/lua/control-events.lua`) passes with refresh writing every open control from the depot, including ghost tags, while leaving circuit constants and ghost fleet counts alone during typing.
+- `python3 tools/test_mod_setup.py PanelRefreshTests` passes after updating the guard for the split modules.
+- StyLua, Luacheck and Ruff clean on the touched Lua files.
+
+## Property invariants and depot-removal commutativity (December 8, 2026)
+
+Branch `test/invariants-and-property-fuzzer` (PR #176), based on `daa914d`. Factorio 2.1.25 (build 88022) headless on Linux, Python 3.12.3, and Lua 5.2.4.
+
+- Added `tests/lua/property-invariants.lua` (9 deterministic property groups covering multi-depot item conservation, multi-grade quality matching, liquid freighter-storage fill and reserve drainage, storage trash filtering, fuel depletion, circuit minimums, candidate heap ordering, chaos depot destruction and stale path callback replays, and symmetric `{provider, request}` removal commutativity) and strengthened `tests/lua/harness.lua` to check `storage.coming_totals`, `storage.depot_index`, and `depot.trips` back-references on every step.
+- Property 9 reproduced the P-then-R `TO_REQUEST` depot-removal bug on `daa914d` (where removing the provider first and then the request depot left a loaded freighter stranded with a dangling `storage.coming` ledger) and passes with the `depot_removed` fix in `scripts/logistics.lua`.
+- `tools/test_mod.py` passed with the base game and Space Age. `tools/test_mod_setup.py` (17/17), `stylua`, `luacheck`, and `git diff --check` passed.
+
+## Release tooling (December 8, 2026)
+
+Branch `cursor/backport-release-metadata-guards-c5d2`. Python 3.12.3 and Lua 5.2.4 on Linux. No Factorio run: the change is release metadata, the release workflow, and documentation. `info.json`'s `date` is not read while the game runs.
+
+- Backported the shared guards from Yuoki Engines #32 and Yuoki #55 that this repository did not already have. Note paths are read with `git ls-tree -r -z` into a checked file, so a failed listing fails the job and a name such as `café.txt` is copied intact. Both regular blob modes, `100644` and `100755`, are notes. `validate_notes` treats one entry as the bullet plus its continuation lines, so two different bullets may share a wrapped line, and it rejects an empty category and a repeated whole entry. A local retry with no `--date` and no new fragments validates before it updates `info.json` or clears fragments. The stable-date check rejects a later impossible `YYYY-MM-DD` in the newest section. A local `--date` restamp is refused when that version's release tag exists locally or on origin, when the origin lookup fails, or when the checkout has a `.git` entry Git cannot read. A directory with no `.git` entry still accepts `--date`. The release workflow still does not pass `--date`. The stamp test uses `2031-02-04` when the committed newest date is already `2031-02-03`. The stale-main test runs the workflow's real `read_main_tip` and comparison for a failed `ls-remote`, a moved `main`, and the current `main`.
+- `tools/test_releases.py`: 45 tests passed. `tools/test_ci_changes.py`: 22 passed. `tools/test_portal_page.py`: 7 passed. Also passed: `test_apply_rulesets.py` 5, `test_art_dependencies.py` 1, `test_check_blender_sources.py` 20, `test_depot_lua.py` 3, `test_emulate_ups.py` 7, `test_mod_setup.py` 16, `test_pullfrog_command.py` 12.
+- Ruff 0.17.3 on `tools/release_metadata.py` and `tools/test_releases.py` passed. actionlint 1.7.12 passed. `git diff --check` passed.
+- `tools/test_mod.py`, `tools/test_factorio.py`, and `tools/test_depot_art.py` were not run: this machine has no Factorio binary. The UPS benchmark is not applicable. The change does not affect what the game does each tick.
 
 ## Liquid freighter storage dispatch (December 6, 2026)
 

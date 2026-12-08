@@ -29,9 +29,11 @@ A liquid storage fleet starts with its group's regular check. A request for a di
 
 ## Looking cheaply
 
-- Depots checked in one tick share one look (`suppliers_cache`), kept as lists in step; other candidates wait in a heap (`search.rest`).
+- Depots checked in one tick share one look (`suppliers_cache`), kept as lists in step; other candidates wait in a heap (`search.rest`) keyed by squared distance, taking `math.sqrt` only for candidates popped.
+- The per-second depot schedule (`storage.passes.depots`) is reused across seconds and rebuilt on `phase == 0` only when `storage.passes.dirty` is set (depot added, removed, replaced, or request changed), pruning unused keys from `storage.check_phases`.
 - `storage.depot_index` (`depots_at`) is not keyed by force: a script can change an entity's force without an event, so the force is checked as each depot is read.
-- The game spoils a cargo stack after its `spoil_tick` with no event, so `file_coming` files the earliest `spoil_tick` and `committed` files the trip again once it has come.
+- `storage.coming_totals` keeps exact O(1) incoming totals for item depots alongside `storage.coming` (matching `storage.promise_totals`). The game spoils a cargo stack after its `spoil_tick` with no event, so `file_coming` files the earliest `spoil_tick` and `committed` files the trip again once it has come.
+- Single-signal `"contents"` circuit conditions read only their target signal directly (`switching.condition_held`), and monotonic `>` / `≥` conditions skip per-trip promise queue walks in `keep_promises` when all promises together still satisfy the condition.
 - The contract: call `promise(trip)` after every change to a trip's state, promise or cargo, including state changes alone. `file_promises` files everything afresh for a save from before the ledgers and after `add_all`.
 
 ## Remembered road lengths
@@ -48,4 +50,4 @@ Lua's garbage collection is most of what still stutters on large maps. Its work 
 
 Probed on 2.1.24: reading a position, a setting (`settings.global`), an inventory, a tile, a prototype, or a method off an object (`surface.pollute`) allocates; `valid`, `name`, indices and a bound method called again do not.
 
-So work done every tick must avoid allocation: read settings once a tick, bind methods once, keep inventories, prototype values and research levels (`research_of`), and reuse tables and positions. `load` (`scripts/cargo.lua`) skips leading stacks that can take nothing more, never a stack of the item with room: stacks merge only when quality and data match.
+So work done every tick must avoid allocation: read settings once a tick, bind surface methods once (`logistics.polluters`, `impact` surface cache), cache depot inventories (`stock_inventory`, `chest_inventory`), prototype values, fuel-status strings and research levels (`research_of`), track deferred repaints with `trip.needs_repaint`, and reuse tables and positions. Expired `depot.cooldowns` and `storage.road_lengths` entries are evicted lazily, and `on_surface_deleted`, `on_surface_cleared`, and `on_player_removed` clean per-surface and per-player storage tables. `load` (`scripts/cargo.lua`) skips leading stacks that can take nothing more, never a stack of the item with room: stacks merge only when quality and data match.

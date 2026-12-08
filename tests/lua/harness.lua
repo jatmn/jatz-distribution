@@ -735,6 +735,13 @@ local function reset()
   package.loaded["scripts.trash"] = nil
   package.loaded["scripts.robot-access"] = nil
   package.loaded["scripts.storage-depot"] = nil
+  package.loaded["scripts.depot-config"] = nil
+  package.loaded["scripts.fleet"] = nil
+  package.loaded["scripts.depot-lifecycle"] = nil
+  package.loaded["scripts.depot-gui-circuit"] = nil
+  package.loaded["scripts.depot-gui-fleet"] = nil
+  package.loaded["scripts.request-gui"] = nil
+  package.loaded["scripts.circuit-switch"] = nil
   package.loaded["scripts.logistics"] = nil
   package.loaded["scripts.impact"] = nil
   local logistics = require("scripts.logistics")
@@ -881,6 +888,9 @@ local function coming_filed()
     end
   end
   for request, items in pairs(storage.coming) do
+    if storage.depots and not storage.depots[request] then
+      return false, "coming filed for removed depot " .. tostring(request)
+    end
     for stock, trips in pairs(items) do
       local item = stock:match("^(.-)/") or stock
       for key, amount in pairs(trips) do
@@ -896,6 +906,44 @@ local function coming_filed()
   for id, trip in pairs(expected) do
     if not due(trip.request, trip.item) then
       return false, id .. " not filed"
+    end
+  end
+  -- What freighters on their way to providers have promised (storage.promised) must match the live
+  -- TO_PROVIDER non-passed trips, with no orphaned promises left behind.
+  if storage.promised then
+    local expected_promised = {}
+    for _, trip in pairs(storage.trips) do
+      if trip.state == "to-provider" and not trip.passed and trip.provider and (trip.planned or 0) > 0 then
+        local amounts = {}
+        if trip.mix then
+          for grade, part in pairs(trip.mix) do
+            if part > 0 then
+              amounts[key_of(trip.item, grade)] = part
+            end
+          end
+        else
+          amounts[trip.item] = trip.planned
+        end
+        for stock, amount in pairs(amounts) do
+          expected_promised[trip.provider .. " " .. stock .. " " .. trip.key] = amount
+        end
+      end
+    end
+    for provider, items in pairs(storage.promised) do
+      for stock, trips in pairs(items) do
+        for key, amount in pairs(trips) do
+          local id = provider .. " " .. stock .. " " .. key
+          local has = expected_promised[id]
+          if has ~= amount then
+            return false, "promised " .. id .. " filed " .. amount .. ", trip has " .. tostring(has)
+          end
+          expected_promised[id] = nil
+        end
+      end
+    end
+    local missing_id = next(expected_promised)
+    if missing_id then
+      return false, "promised " .. missing_id .. " not filed"
     end
   end
   -- The promises' kept totals (storage.promise_totals) must be their sum, each rounded up to a
@@ -926,6 +974,35 @@ local function coming_filed()
       end
     end
   end
+  -- The coming ledger's kept totals (storage.coming_totals) must match storage.coming for item depots.
+  local sums = {}
+  for request, items in pairs(storage.coming) do
+    local depot = storage.depots and storage.depots[request]
+    if not (depot and depot.fluid) then
+      for stock, trips in pairs(items) do
+        local sum = 0
+        for _, amount in pairs(trips) do
+          sum = sum + amount
+        end
+        if sum ~= 0 then
+          sums[request .. " " .. stock] = sum
+        end
+      end
+    end
+  end
+  for request, items in pairs(storage.coming_totals or {}) do
+    for stock, total in pairs(items) do
+      local id = request .. " " .. stock
+      if sums[id] ~= total then
+        return false, "coming at " .. id .. " total " .. tostring(sums[id]) .. ", kept " .. total
+      end
+      sums[id] = nil
+    end
+  end
+  local id, sum = next(sums)
+  if id then
+    return false, "coming at " .. id .. " total " .. sum .. ", none kept"
+  end
   return true
 end
 
@@ -939,13 +1016,14 @@ local function lifecycle_consistent()
     underground = true,
     ["exiting-tunnel"] = true,
   }
-  local keys = {}
+  local keys, tokens = {}, {}
   for id, trip in pairs(storage.trips or {}) do
     if trip.lifecycle_version == 1 then
       assert(movements[trip.movement], "live trip has invalid movement")
       assert(trip.drone.unit_number == id and trip.id == id, "trip identity not rebound")
       assert(not keys[trip.key], "logical trip identity duplicated")
       keys[trip.key] = true
+      assert(trip.energy == nil or trip.energy >= 0, "trip energy went negative")
       local home = storage.depots[trip.request]
       assert(not home or home.trips[id], "home lost its trip")
       assert(not (trip.search and trip.service), "search overlaps depot service")
@@ -958,6 +1036,10 @@ local function lifecycle_consistent()
             or (trip.search.phase == "retry" and trip.search.token == nil),
           "invalid search ownership"
         )
+        if trip.search.phase == "pending" then
+          assert(not tokens[trip.search.token], "duplicate pending search token")
+          tokens[trip.search.token] = true
+        end
       end
       if trip.service then
         assert(
@@ -982,14 +1064,49 @@ local function lifecycle_consistent()
       )
     end
   end
+  for depot_id, depot in pairs(storage.depots or {}) do
+    if depot.search and depot.search.phase == "pending" then
+      assert(type(depot.search.token) == "number", "depot pending search has no token")
+      assert(not tokens[depot.search.token], "duplicate pending search token on depot")
+      tokens[depot.search.token] = true
+    end
+    for trip_id in pairs(depot.trips or {}) do
+      local trip = storage.trips and storage.trips[trip_id]
+      assert(trip and trip.request == depot_id, "depot.trips holds stale or foreign trip")
+    end
+  end
+  if storage.depot_index then
+    local indexed = {}
+    for surface_index, roles in pairs(storage.depot_index) do
+      for role, ids in pairs(roles) do
+        for depot_id in pairs(ids) do
+          local depot = storage.depots and storage.depots[depot_id]
+          assert(
+            depot and depot.role == role and depot.surface_index == surface_index,
+            "depot_index entry disagrees with storage.depots"
+          )
+          indexed[depot_id] = true
+        end
+      end
+    end
+    for depot_id, depot in pairs(storage.depots or {}) do
+      if depot.surface_index then
+        assert(indexed[depot_id], "depot missing from storage.depot_index")
+      end
+    end
+  end
 end
 
-local function check(name, condition)
+local function assert_invariants(name)
   lifecycle_consistent()
   local filed, problem = coming_filed()
   if not filed then
-    error("FAILED: " .. name .. ": what freighters bring is filed wrong: " .. problem, 2)
+    error("FAILED: " .. (name or "invariants") .. ": what freighters bring is filed wrong: " .. problem, 2)
   end
+end
+
+local function check(name, condition)
+  assert_invariants(name)
   if not condition then
     error("FAILED: " .. name, 2)
   end
@@ -1044,6 +1161,7 @@ return {
   trip_of = trip_of,
   has_trip = has_trip,
   forget_roads = forget_roads,
+  assert_invariants = assert_invariants,
   check = check,
   supplied = supplied,
   trips_from = trips_from,

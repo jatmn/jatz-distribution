@@ -79,7 +79,6 @@ local function partner(entity)
   end
   return nil
 end
-tunnels.partner = partner
 
 -- Whether the road beside tile x, y of a flooded network (`tiles`, the tile itself taken out) is
 -- still in one piece without it: its road neighbours all reach each other round it, through the
@@ -952,6 +951,35 @@ function tunnels.open(hop)
   end
   local other = partner(entrance)
   return other ~= nil and other.unit_number == hop.to
+end
+
+function tunnels.on_surface_removed(surface_index)
+  if storage.tunnel_portals then
+    for id, portal in pairs(storage.tunnel_portals) do
+      if portal.surface_index == surface_index then
+        storage.tunnel_portals[id] = nil
+      end
+    end
+  end
+  if storage.tunnel_surfaces then
+    storage.tunnel_surfaces[surface_index] = nil
+  end
+  if storage.tunnel_nets then
+    storage.tunnel_nets[surface_index] = nil
+  end
+  if storage.tunnel_legs then
+    storage.tunnel_legs[surface_index] = nil
+  end
+  if storage.tunnel_waiters then
+    storage.tunnel_waiters[surface_index] = nil
+  end
+  if storage.tunnel_leg_asks then
+    for id, ask in pairs(storage.tunnel_leg_asks) do
+      if ask.surface_index == surface_index then
+        storage.tunnel_leg_asks[id] = nil
+      end
+    end
+  end
 end
 
 return tunnels

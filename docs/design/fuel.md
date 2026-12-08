@@ -6,7 +6,7 @@ Freighters carry their own fuel, burn it by the tile, and fill up by themselves 
 
 - `scripts/fuel.lua`: tanks, what burns, filling up, the Fuel depot search, the leg check.
 - `scripts/logistics.lua`: `burn`, `set_off`, `parked_fuel`, the dry crawl, the hidden tank (`fuel_tank`), the remote interface.
-- `scripts/request-gui.lua`: the fuel line and the Fuel depot's flush button.
+- `scripts/request-gui.lua`, `scripts/depot-gui-fleet.lua`: the fuel line and the Fuel depot's flush button.
 - Tests: `tests/lua/logistics.lua`; the check mod (`tools/test_mod.py`).
 
 ## Tank and burning

@@ -53,6 +53,24 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
         run: |
           branch=release-please--branches--main
+          # An older run for a main commit that is no longer the tip must not
+          # copy that commit's notes onto a release branch refreshed from later main.
+          # This step's shell is bash -e, without pipefail, so a failed ls-remote
+          # must be checked before its output is cut. Only a successful lookup
+          # whose SHA differs from this run is the stale-run notice.
+          read_main_tip() {
+            local output
+            if ! output="$(git ls-remote --exit-code origin refs/heads/main)"; then
+              echo "::error::Could not read origin/main (git ls-remote failed)." >&2
+              exit 1
+            fi
+            printf '%s\n' "${output%%$'\t'*}"
+          }
+          main="$(read_main_tip)"
+          if [ "$main" != "$GITHUB_SHA" ]; then
+            echo "::notice::Main advanced. The newer main run will prepare its notes."
+            exit 0
+          fi
           pr_head() {
             gh pr list --base main --head "$branch" --state open --json headRefOid,isCrossRepository --jq '[.[] | select(.isCrossRepository == false)] | .[0].headRefOid // empty'
           }
@@ -67,6 +85,23 @@ jobs:
             head="$(pr_head)"
           done
           test "$(git rev-parse FETCH_HEAD)" = "$head"
+          # always-update makes Release Please rebuild this branch from main on
+          # every push, including a docs/chore commit whose generated notes do not
+          # change. Exit status 1 means this head is not an ancestor of that
+          # commit: do not fail. The next refresh that moves the release branch
+          # onto this main commit stamps the pending date and folds fragments.
+          # Any other status is a git error, not a stale branch.
+          if git merge-base --is-ancestor "$GITHUB_SHA" "$head"; then
+            :
+          else
+            status=$?
+            if [ "$status" -ne 1 ]; then
+              echo "::error::Could not compare release head $head with main commit $GITHUB_SHA (git merge-base exited $status)."
+              exit 1
+            fi
+            echo "::notice::Release branch $branch is not based on this main commit. Fragments and the pending date are applied on the next Release Please refresh of that branch."
+            exit 0
+          fi
           test -n "$RUNNER_TEMP"
           # Never execute changed code from a bot branch while holding its token.
           # Metadata may change, and a previous run may have removed note files it consumed.
@@ -93,37 +128,55 @@ jobs:
             fi
           done
           # Copy main's notes as ordinary files. Never check out or run the release branch's copies.
+          # NUL records keep a Git-quoted name such as café.txt intact. The listing
+          # is a checked file: process substitution would hide a failed ls-tree and
+          # look like an empty note set. Both regular blob modes are notes.
           notes="$RUNNER_TEMP/player-notes"
           rm -rf "$notes"
           mkdir -p "$notes"
           git show "$GITHUB_SHA:changelog.txt" > "$notes/changelog.txt"
-          while IFS= read -r entry; do
+          if ! git ls-tree -r -z "$GITHUB_SHA" -- changelog/unreleased > "$RUNNER_TEMP/player-note-list"; then
+            echo "::error::Could not list player notes (git ls-tree failed)." >&2
+            exit 1
+          fi
+          while IFS= read -r -d '' entry; do
             [ -n "$entry" ] || continue
             mode="${entry%%$'\t'*}"
             path="${entry#*$'\t'}"
             case "$path" in
+              changelog/unreleased/README.md | changelog/unreleased/.gitkeep) continue ;;
               changelog/unreleased/*.txt) ;;
               *) echo "::error::Unexpected player-note path: $path"; exit 1 ;;
             esac
             case "$mode" in
-              '100644 blob '*) ;;
+              '100644 blob '* | '100755 blob '*) ;;
               *) echo "::error::Player notes must be a regular file: $path"; exit 1 ;;
             esac
             mkdir -p "$notes/$(dirname "$path")"
             git show "$GITHUB_SHA:$path" > "$notes/$path"
-          done < <(git ls-tree -r "$GITHUB_SHA" -- changelog/unreleased)
+          done < "$RUNNER_TEMP/player-note-list"
           git checkout -B "$branch" FETCH_HEAD
-          python3 tools/release_metadata.py --date "$(date -u +%F)" --notes-from "$notes"
+          # Last refresh wins. finalize writes today in the configured timezone
+          # into the newest changelog section and info.json. This job does not
+          # pass --date. When --notes-from already has this version as its newest
+          # section, the date is replaced in place and fragments are folded in.
+          # A local run does not fold fragments into a published section.
+          python3 tools/release_metadata.py --notes-from "$notes"
           python3 tools/package_mod.py
           python3 tools/validate_package.py
-          if git diff --quiet -- changelog.txt changelog/unreleased; then exit 0; fi
+          if git diff --quiet -- info.json changelog.txt changelog/unreleased; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- changelog.txt
+          git add -- info.json changelog.txt
           if git ls-files -- changelog/unreleased | grep -q .; then
             git add -A -- changelog/unreleased
           fi
           git commit -m 'chore: finalize player release notes'
+          main="$(read_main_tip)"
+          if [ "$main" != "$GITHUB_SHA" ]; then
+            echo "::notice::Main advanced. The newer main run will prepare its notes."
+            exit 0
+          fi
           git push origin "HEAD:refs/heads/$branch"
 
   publish:

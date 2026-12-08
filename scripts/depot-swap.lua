@@ -265,4 +265,13 @@ function swap.on_undo_applied(event, turned)
   end
 end
 
+function swap.on_player_removed(player_index)
+  if storage.depot_swap_hands then
+    storage.depot_swap_hands[player_index] = nil
+    if next(storage.depot_swap_hands) == nil then
+      storage.depot_swap_hands = nil
+    end
+  end
+end
+
 return swap
