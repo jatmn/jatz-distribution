@@ -96,6 +96,7 @@ Once a second, each requesting depot absorbs freighters into the slot, trims rob
 ## Refunds when a depot goes
 
 - Mined: every freighter goes to the miner, except when replaced ([depots, robots and replacing](depots-robots-and-replacing.md)). Died or removed: they are left on the ground. Every way ends in one cleanup (`on_object_destroyed`).
+- When a loaded freighter's destination is removed in `TO_REQUEST`, it returns cargo to its provider if that provider is still valid; if both endpoints are gone, it spills any item cargo where it stands and ends the trip, matching the symmetric provider-removed path.
 - Cloned freighters and truck chests are removed.
 
 ## Enemies and wrecks

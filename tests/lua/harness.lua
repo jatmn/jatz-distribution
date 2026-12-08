@@ -1061,12 +1061,16 @@ local function lifecycle_consistent()
   end
 end
 
-local function check(name, condition)
+local function assert_invariants(name)
   lifecycle_consistent()
   local filed, problem = coming_filed()
   if not filed then
-    error("FAILED: " .. name .. ": what freighters bring is filed wrong: " .. problem, 2)
+    error("FAILED: " .. (name or "invariants") .. ": what freighters bring is filed wrong: " .. problem, 2)
   end
+end
+
+local function check(name, condition)
+  assert_invariants(name)
   if not condition then
     error("FAILED: " .. name, 2)
   end
@@ -1121,6 +1125,7 @@ return {
   trip_of = trip_of,
   has_trip = has_trip,
   forget_roads = forget_roads,
+  assert_invariants = assert_invariants,
   check = check,
   supplied = supplied,
   trips_from = trips_from,

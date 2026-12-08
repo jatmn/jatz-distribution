@@ -2,6 +2,14 @@
 
 The latest test result for each area of the mod. When you test an area again, replace its entry rather than adding another; superseded rounds stay in git history. Screenshots and reports from before November 3, 2026 are kept in the private `jatz-distribution-archive` repository.
 
+## Property invariants and depot-removal commutativity (December 8, 2026)
+
+Branch `test/invariants-and-property-fuzzer` (PR #176), based on `daa914d`. Factorio 2.1.25 (build 88022) headless on Linux, Python 3.12.3, and Lua 5.2.4.
+
+- Added `tests/lua/property-invariants.lua` (9 deterministic property groups covering multi-depot item conservation, multi-grade quality matching, liquid freighter-storage fill and reserve drainage, storage trash filtering, fuel depletion, circuit minimums, candidate heap ordering, chaos depot destruction and stale path callback replays, and symmetric `{provider, request}` removal commutativity) and strengthened `tests/lua/harness.lua` to check `storage.coming_totals`, `storage.depot_index`, and `depot.trips` back-references on every step.
+- Property 9 reproduced the P-then-R `TO_REQUEST` depot-removal bug on `daa914d` (where removing the provider first and then the request depot left a loaded freighter stranded with a dangling `storage.coming` ledger) and passes with the `depot_removed` fix in `scripts/logistics.lua`.
+- `tools/test_mod.py` passed with the base game and Space Age. `tools/test_mod_setup.py` (17/17), `stylua`, `luacheck`, and `git diff --check` passed.
+
 ## Release tooling (December 8, 2026)
 
 Branch `cursor/backport-release-metadata-guards-c5d2`. Python 3.12.3 and Lua 5.2.4 on Linux. No Factorio run: the change is release metadata, the release workflow, and documentation. `info.json`'s `date` is not read while the game runs.

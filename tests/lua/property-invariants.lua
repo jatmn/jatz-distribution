@@ -7,7 +7,8 @@
 -- luacheck: globals prototypes storage game defines settings script rendering
 local h = require("tests.lua.harness")
 local quality = require("scripts.quality")
-local check, reset, entity, tank, stack = h.check, h.reset, h.entity, h.tank, h.stack
+local check, assert_invariants, reset, entity, tank, stack =
+  h.check, h.assert_invariants, h.reset, h.entity, h.tank, h.stack
 local script_inventory, answer, arrive = h.script_inventory, h.answer, h.arrive
 
 local FREIGHTER = "jatz-quinityn-freighter"
@@ -55,12 +56,18 @@ local function make_chest(slots)
   end
   function inv.remove(spec)
     local left, taken = spec.count or 0, 0
+    local want_grade = spec.quality
+    if type(want_grade) == "table" then
+      want_grade = want_grade.name
+    end
+    want_grade = want_grade or "normal"
     for i = 1, #inv do
       local s = inv[i]
       if left <= 0 then
         break
       end
-      if s.valid_for_read and s.name == spec.name then
+      local s_grade = s.quality and (type(s.quality) == "table" and s.quality.name or s.quality) or "normal"
+      if s.valid_for_read and s.name == spec.name and s_grade == want_grade then
         local take = math.min(left, s.count)
         left, taken = left - take, taken + take
         if take >= s.count then
@@ -383,6 +390,7 @@ do
           end
         end
       end
+      assert_invariants("prop1 seed " .. seed .. " step " .. step)
       if step % 10 == 0 then
         assert_conservation("prop1 seed " .. seed .. " step " .. step)
       end
@@ -431,12 +439,16 @@ do
       logistics.add(req)
       attach_chest(storage.depots[req.unit_number].chest, 4)
       local comp = r.pick(COMPARATORS)
-      local g = comp == "any" and nil or r.pick(GRADES)
+      local g = nil
+      if comp ~= "any" then
+        g = r.pick(GRADES)
+      end
       assert(logistics.set_request(req, "a", r.int(20, 120), g, comp))
       assert(logistics.put_freighters(req, stack(FREIGHTER, 3)) == 3)
       reqs[#reqs + 1], chests[req.unit_number] = req, inv
     end
 
+    local checked_stacks = 0
     for step = 1, 100 do
       game.tick = game.tick + r.int(1, 25)
       local action = r.int(1, 5)
@@ -462,6 +474,7 @@ do
                 local s = trip.cargo[slot_i]
                 if s.valid_for_read and s.name == "a" then
                   local loaded_grade = s.quality and s.quality.name or "normal"
+                  checked_stacks = checked_stacks + 1
                   check(
                     "prop2 seed " .. seed .. " step " .. step .. ": loaded quality matches request",
                     quality.takes(req_before, loaded_grade)
@@ -474,7 +487,10 @@ do
       elseif action == 4 then
         local req = r.pick(reqs)
         local comp = r.pick(COMPARATORS)
-        local g = comp == "any" and nil or r.pick(GRADES)
+        local g = nil
+        if comp ~= "any" then
+          g = r.pick(GRADES)
+        end
         assert(logistics.set_request(req, "a", r.int(15, 120), g, comp))
       else
         if r.chance(1, 3) then
@@ -485,6 +501,7 @@ do
           total_items = total_items + inv.insert({ name = "a", count = r.int(5, 25), quality = r.pick(GRADES) })
         end
       end
+      assert_invariants("prop2 seed " .. seed .. " step " .. step)
       if step % 10 == 0 then
         local now = count_spilled(surface, ITEM_SET)
         for _, inv in pairs(chests) do
@@ -496,15 +513,18 @@ do
         check("prop2 seed " .. seed .. " step " .. step .. ": quality item conservation", now == total_items)
       end
     end
+    check("prop2 seed " .. seed .. ": loaded quality stacks were verified", checked_stacks > 0)
     prototypes.quality = saved_qualities
   end
 end
 
 -- Property 3: Stateful liquid & freighter-storage fuzzer (historical bugs #74, #83, #168).
 do
+  local FREIGHTER_SET = { [FREIGHTER] = true }
   for seed = 1, 4 do
     local r = new_rng(3000 + seed * 149)
     local logistics = reset()
+    local surface = h.state()
     h.SETTINGS["jatz-freighter-fuel-per-tile"] = 0
 
     local p = tank("jatz-liquid-provider-depot", 10.5, 0.5, "water", 15000)
@@ -514,17 +534,25 @@ do
     logistics.add(p)
     logistics.add(req)
     attach_chest(storage.depots[req.unit_number].chest, 4)
-    assert(logistics.put_freighters(req, stack(FREIGHTER, 40)) == 40)
+    local total_freighters = logistics.put_freighters(req, stack(FREIGHTER, 40))
+    assert(total_freighters == 40)
     assert(logistics.set_freighter_storage(req, true))
     assert(logistics.set_request(req, "water", 28000))
     local total_fluid = 15000 + 24000
-    local saw_reserve = false
+    local tank_cap = math.floor(req.get_fluid_capacity(1))
+    local saw_reserve, saw_reserve_drain = false, false
 
     for step = 1, 100 do
       game.tick = game.tick + r.int(1, 25)
       local action = r.int(1, 5)
       if action == 1 then
+        local dep_before = storage.depots[req.unit_number]
+        local reserve_before = dep_before.reserve and dep_before.reserve.amount or 0
         logistics.on_tick()
+        local reserve_after = dep_before.reserve and dep_before.reserve.amount or 0
+        if reserve_before > 0 and reserve_after < reserve_before then
+          saw_reserve_drain = true
+        end
       elseif action == 2 then
         local ids = pending_search_ids()
         if #ids > 0 then
@@ -539,41 +567,57 @@ do
           end
         end
       elseif action == 4 then
-        logistics.set_freighter_storage(req, r.chance(3, 4))
+        local use_storage = r.chance(3, 4)
+        logistics.set_freighter_storage(req, use_storage)
         logistics.set_full_loads(req, r.chance(1, 2))
-        local limit = logistics.fluid_limit(storage.depots[req.unit_number])
+        local expected_limit = use_storage and math.max(tank_cap, total_freighters * 750) or tank_cap
         local got = logistics.get_request(req)
-        check("prop3 seed " .. seed .. " step " .. step .. ": liquid request <= fluid_limit", got.count <= limit)
+        check(
+          "prop3 seed " .. seed .. " step " .. step .. ": liquid request <= expected limit",
+          got.count <= expected_limit
+        )
       else
-        -- Top up the provider only while it still has headroom for returning freighters, or
-        -- consume from the request tank so freighter-storage reserve both fills and drains.
-        if p.get_fluid_count("water") < 12000 then
+        -- Consume from the request tank when reserve holds overflow so reserve drainage is
+        -- exercised, or top up the provider while it still has headroom for returning freighters.
+        local dep_cur = storage.depots[req.unit_number]
+        local has_reserve = dep_cur.reserve and dep_cur.reserve.amount > 0
+        if has_reserve and (not saw_reserve_drain or r.chance(1, 2)) then
+          local drained = req.remove_fluid(1, r.int(200, 1000))
+          total_fluid = total_fluid - (drained and drained.amount or 0)
+        elseif p.get_fluid_count("water") < 12000 then
           local add = r.int(200, 2000)
           local inserted = p.insert_fluid({ name = "water", amount = add, temperature = 15 })
           total_fluid = total_fluid + inserted
-        elseif storage.depots[req.unit_number].reserve and storage.depots[req.unit_number].reserve.amount > 0 then
-          local drained = req.remove_fluid(1, r.int(100, 500))
-          total_fluid = total_fluid - (drained and drained.amount or 0)
         end
       end
+      assert_invariants("prop3 seed " .. seed .. " step " .. step)
       local dep_now = storage.depots[req.unit_number]
       if dep_now.reserve and dep_now.reserve.amount > 0 then
         saw_reserve = true
       end
       if step % 10 == 0 then
-        local dep = storage.depots[req.unit_number]
         local now = p.get_fluid_count("water")
           + req.get_fluid_count("water")
-          + (dep.reserve and dep.reserve.amount or 0)
+          + (dep_now.reserve and dep_now.reserve.amount or 0)
+        local trucks_now = count_spilled(surface, FREIGHTER_SET)
+        if dep_now.trucks and dep_now.trucks.valid then
+          trucks_now = trucks_now + count_inv_item(dep_now.trucks, FREIGHTER)
+        end
+        if dep_now.chest and dep_now.chest.valid then
+          trucks_now = trucks_now + count_inv_item(dep_now.chest.get_inventory(defines.inventory.chest), FREIGHTER)
+        end
         for _, trip in pairs(storage.trips) do
           if trip.fluid then
             now = now + trip.fluid.amount
           end
+          trucks_now = trucks_now + count_inv_item(trip.truck, FREIGHTER)
         end
         check("prop3 seed " .. seed .. " step " .. step .. ": fluid conservation", math.abs(now - total_fluid) < 1e-6)
+        check("prop3 seed " .. seed .. " step " .. step .. ": freighter conservation", trucks_now == total_freighters)
       end
     end
     check("prop3 seed " .. seed .. ": freighter storage reserve was exercised", saw_reserve)
+    check("prop3 seed " .. seed .. ": freighter storage reserve drained into tank", saw_reserve_drain)
   end
 end
 
@@ -625,6 +669,7 @@ do
         local item = r.pick(ITEMS)
         total_items = total_items + req_inv.insert({ name = item, count = r.int(5, 25) })
       end
+      assert_invariants("prop4 seed " .. seed .. " step " .. step)
       check(
         "prop4 seed " .. seed .. " step " .. step .. ": filtered storage never collects unpermitted 'a'",
         count_inv_item(stor_inv, "a") == 0
@@ -695,6 +740,7 @@ do
           fuel_inv.remove({ name = "coal", count = 5 })
         end
       end
+      assert_invariants("prop5 seed " .. seed .. " step " .. step)
       for _, trip in pairs(storage.trips) do
         check("prop5 seed " .. seed .. " step " .. step .. ": fuel energy non-negative", (trip.energy or 0) >= 0)
       end
@@ -732,17 +778,19 @@ do
     attach_chest(req, 12)
     logistics.add(req)
     attach_chest(storage.depots[req.unit_number].chest, 4)
+    local fleet_size = 8
     assert(logistics.set_request(req, "a", 500))
-    assert(logistics.put_freighters(req, stack(FREIGHTER, 5)) == 5)
+    assert(logistics.put_freighters(req, stack(FREIGHTER, fleet_size)) == fleet_size)
 
-    for sec = 0, 6 do
+    for sec = 0, 8 do
       game.tick = sec * 60
       logistics.on_tick()
       for _, sid in ipairs(pending_search_ids()) do
         answer(logistics, sid, "route")
       end
     end
-    -- Once promises already bring stock <= min_n, no further trip is promised.
+    -- Dispatch must continue while stock minus promises stays strictly above min_n, then stop
+    -- with spare freighters still parked once promises bring remaining stock <= min_n.
     local promised = 0
     local trips = {}
     for _, trip in pairs(storage.trips) do
@@ -752,14 +800,14 @@ do
     table.sort(trips, function(x, y)
       return (x.queued or 0) < (y.queued or 0)
     end)
-    if #trips > 0 then
-      local before_last = promised - (trips[#trips].planned or 0)
+    if stock_n > min_n then
+      local before_last = #trips > 0 and (promised - (trips[#trips].planned or 0)) or 0
       check(
-        "prop6 case " .. case .. ": no freighter admitted once promises already hit minimum",
-        stock_n - before_last > min_n
+        "prop6 case " .. case .. ": dispatched until promises crossed minimum and then stopped",
+        #trips > 0 and #trips < fleet_size and stock_n - before_last > min_n and stock_n - promised <= min_n
       )
     else
-      check("prop6 case " .. case .. ": no freighter admitted when stock <= minimum", stock_n <= min_n)
+      check("prop6 case " .. case .. ": no freighter admitted when stock <= minimum", #trips == 0)
     end
   end
 end
@@ -847,7 +895,8 @@ do
     h.STARTUP["jatz-buffer-priority-pull"] = { value = true }
 
     local total_items, total_freighters = 0, 0
-    local depots, chests, search_history = {}, {}, {}
+    local depots, chests, search_history, seen_searches = {}, {}, {}, {}
+    local stale_replays = 0
 
     local function add_depot(kind, x)
       local d = entity(kind, x, 0.5)
@@ -886,13 +935,26 @@ do
       if action <= 2 then
         logistics.on_tick()
         for _, sid in ipairs(pending_search_ids()) do
-          search_history[#search_history + 1] = sid
+          if not seen_searches[sid] then
+            seen_searches[sid] = true
+            search_history[#search_history + 1] = sid
+          end
         end
       elseif action == 3 then
-        -- Answer either a live search or replay a stale historical search id!
-        if #search_history > 0 and r.chance(1, 3) then
-          local stale_id = r.pick(search_history)
-          answer(logistics, stale_id, r.chance(1, 2) and "route" or nil)
+        -- Answer either a live search or replay a stale historical search id directly into the handler.
+        local stale = {}
+        for _, sid in ipairs(search_history) do
+          if not storage.searches[sid] then
+            stale[#stale + 1] = sid
+          end
+        end
+        if #stale > 0 and r.chance(1, 3) then
+          local stale_id = r.pick(stale)
+          local fake_path = r.chance(1, 2)
+              and { { position = { x = 0.5, y = 0.5 } }, { position = { x = 10.5, y = 0.5 } } }
+            or nil
+          logistics.on_script_path_request_finished({ id = stale_id, path = fake_path })
+          stale_replays = stale_replays + 1
         else
           local ids = pending_search_ids()
           if #ids > 0 then
@@ -951,6 +1013,7 @@ do
       else
         logistics.add_all()
       end
+      assert_invariants("prop8 seed " .. seed .. " step " .. step)
       if step % 15 == 0 then
         local items_now, trucks_now = count_spilled(surface, ITEM_SET), count_spilled(surface, FREIGHTER_SET)
         for _, d in ipairs(depots) do
@@ -997,6 +1060,7 @@ do
         )
       end
     end
+    check("prop8 seed " .. seed .. ": stale path callbacks were replayed", stale_replays > 0)
   end
   h.STARTUP["jatz-buffer-priority-pull"] = { value = false }
 end
