@@ -983,19 +983,21 @@ def _origin_configured(root):
 def _assert_date_may_restamp(root, version, *, require_git=True):
     """Refuse to stamp a version that already has a release tag.
 
-    The release workflow never passes --date. A directory with no git metadata has
-    no tag to check unless an explicit ``--date`` restamp was requested.
-    A nested ``--root`` inside a work tree still sees local and remote tags.
+    The release workflow never passes --date. A plain directory with no git metadata
+    has no tag to check, even for an explicit ``--date`` restamp. A nested ``--root``
+    inside a work tree still sees local and remote tags.
     """
-    if shutil.which('git') is None:
-        if require_git or _git_metadata_on_path(root):
-            raise ValueError('git is required for a local --date restamp')
-        return
+    if not _git_metadata_on_path(root):
+        if shutil.which('git') is None:
+            return
+        inside = _git(root, 'rev-parse', '--is-inside-work-tree')
+        if inside.returncode != 0 or inside.stdout.strip() != 'true':
+            return
+    elif shutil.which('git') is None:
+        raise ValueError('git is required for a local --date restamp')
     inside = _git(root, 'rev-parse', '--is-inside-work-tree')
     if inside.returncode != 0:
-        if _git_metadata_on_path(root):
-            raise ValueError('Could not read this checkout as a git work tree; --date cannot restamp')
-        return
+        raise ValueError('Could not read this checkout as a git work tree; --date cannot restamp')
     if inside.stdout.strip() != 'true':
         return
     tag = _release_tag_name(root, version)

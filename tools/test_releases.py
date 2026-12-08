@@ -1313,6 +1313,16 @@ class ReleaseDateStamp(unittest.TestCase):
         self.assertEqual((self.root / 'changelog.txt').read_text(), text)
         self.assertEqual((self.root / 'info.json').read_text(), before_info)
 
+    def test_explicit_date_restamp_without_git_or_metadata(self):
+        self.write_release('0.1.1', info_date='2026-11-04')
+        text = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-11-04\n  Info:\n'
+                '    - Pending.\n' + self.history)
+        (self.root / 'changelog.txt').write_text(text)
+        with patch.dict(os.environ, {'PATH': '/usr/bin:/bin'}):
+            with patch('release_metadata.shutil.which', return_value=None):
+                finalize(self.root, '2026-12-08')
+        self.assertIn('Date: 2026-12-08\n', (self.root / 'changelog.txt').read_text())
+
     def test_date_restamp_refuses_a_broken_worktree(self):
         self.write_release('0.1.1', info_date='2026-11-04')
         text = (SEPARATOR + 'Version: 0.1.1\nDate: 2026-11-04\n  Info:\n'
