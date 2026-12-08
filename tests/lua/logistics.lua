@@ -4417,17 +4417,24 @@ do -- The infinite speed level counts every level researched; fluid capacity gro
   prototypes.technology = {}
 end
 
-do -- Ten item capacity levels carry 12 stacks: the base 2 plus 1 each.
+do -- Ten item and fluid capacity levels carry 12 stacks (base 2 + 1 each) and 4500 fluid (base 750 + 375 each).
   local logistics = reset()
-  local force = researching({ [SPEED] = 0, [ITEMS] = 10, [FLUIDS] = 0 })
+  local force = researching({ [SPEED] = 0, [ITEMS] = 10, [FLUIDS] = 10 })
   local request, near_provider = supplied(logistics, 5)
   request.force, near_provider.force = force, force
   near_provider.chest.contents.a = 1000
   assert(logistics.set_request(request, "a", 2000))
+  local lrequest, lprovider = liquids(logistics, 5000)
+  lprovider.held.amount = 5000
+  lrequest.force, lprovider.force = force, force
   logistics.on_tick()
-  answer(logistics, 1, "route")
+  for id = 1, #requests do
+    answer(logistics, id, "route")
+  end
   local trip = trips_from(request)[1]
+  local ltrip = trips_from(lrequest)[1]
   check("all ten item capacity levels: 12 stacks a freighter", trip and trip.planned == 600 and #trip.cargo == 12)
+  check("all ten fluid capacity levels: 4500 fluid a freighter", ltrip and ltrip.planned == 4500)
   prototypes.technology = {}
 end
 
