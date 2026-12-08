@@ -418,21 +418,28 @@ function collection.search(depot, from)
   local stacks = research.cargo_stacks(home.force, logistics.next_freighter(depot))
   local ids, positions, distances, ranks = {}, {}, {}, {}
   local waiting, cramped
+  local now = game.tick
+  local cooldowns = depot.cooldowns
   for _, role in ipairs(SOURCE_ROLES) do
     for id in pairs(depots_at(home.surface_index, role)) do
       local source = storage.depots[id]
       if source_eligible(home, source) then
-        local position, on_road = loading_tile(source.entity)
+        local position, on_road = loading_tile(source.entity, source)
         if on_road and enabled(source, true) then
           local load, stocked = offer(source, space, stacks, depot.storage_filters)
+          local cooldown = cooldowns[id]
+          if cooldown and cooldown <= now then
+            cooldowns[id] = nil
+            cooldown = nil
+          end
           if not load then
             cramped = cramped or stocked
-          elseif (depot.cooldowns[id] or 0) > game.tick then
+          elseif cooldown then
             waiting = true
           else
             local dx, dy = position.x - from.x, position.y - from.y
             local i = #ids + 1
-            ids[i], positions[i], distances[i], ranks[i] = id, position, math.sqrt(dx * dx + dy * dy), 0
+            ids[i], positions[i], distances[i], ranks[i] = id, position, dx * dx + dy * dy, 0
           end
         end
       end
@@ -441,7 +448,7 @@ function collection.search(depot, from)
   if #ids == 0 then
     return false, waiting, cramped
   end
-  local rest = { ids = ids, positions = positions, distances = distances, ranks = ranks }
+  local rest = { ids = ids, positions = positions, distances = distances, ranks = ranks, squared = true }
   for i = math.floor(#ids / 2), 1, -1 do
     logistics.sift_candidate(rest, i, #ids)
   end

@@ -467,6 +467,26 @@ local function new_inventory(size)
       end
     end
   end
+  -- Factorio 2.1 LuaInventory::transfer_from_inventory(source, filter): move matching stacks in C++.
+  function inv.transfer_from_inventory(source, filter)
+    local wanted = filter and filter.name or nil
+    local moved = 0
+    for index = 1, #source do
+      local stack = source[index]
+      if stack.valid_for_read and (not wanted or stack.name == wanted) then
+        local inserted = inv.insert({ name = stack.name, count = stack.count })
+        if inserted > 0 then
+          moved = moved + inserted
+          if inserted >= stack.count then
+            stack.clear()
+          else
+            stack.count = stack.count - inserted
+          end
+        end
+      end
+    end
+    return moved
+  end
   function inv.resize(size_)
     for index = #inv + 1, size_ do
       inv[index] = new_stack()

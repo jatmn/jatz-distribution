@@ -112,4 +112,13 @@ function upgrades.built(entity)
   end
 end
 
+function upgrades.on_player_removed(player_index)
+  if storage.depot_builds then
+    storage.depot_builds[player_index] = nil
+    if next(storage.depot_builds) == nil then
+      storage.depot_builds = nil
+    end
+  end
+end
+
 return upgrades

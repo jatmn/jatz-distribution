@@ -45,12 +45,28 @@ end
 local LOW_FUEL = 0.25
 
 -- An amount of fuel (joules) as text: MJ, or GJ from 1,000 MJ (a mod's item can hold far more
--- than a tank).
-local function energy_text(joules)
+-- than a tank). Cache formatted tenths of MJ up to 1,000.0 MJ to avoid repeated string.format
+-- allocations on the per-second freighter check.
+local tenths_text = {}
+local last_cap, last_cap_key, last_cap_text
+local function format_energy(joules)
   if joules >= 1e9 then
-    return "jatz-gui.energy-gj", string.format("%.1f", joules / 1e9)
+    return "jatz-gui.energy-gj", string.format("%.1f", joules / 1e9), nil
   end
-  return "jatz-gui.energy-mj", string.format("%.1f", joules / 1e6)
+  local tenths = math.floor(joules / 1e5 + 0.5)
+  if tenths >= 0 and tenths <= 10000 then
+    local text = tenths_text[tenths]
+    if not text then
+      text = string.format("%.1f", tenths / 10)
+      tenths_text[tenths] = text
+    end
+    return "jatz-gui.energy-mj", text, tenths
+  end
+  return "jatz-gui.energy-mj", string.format("%.1f", joules / 1e6), nil
+end
+local function energy_text(joules)
+  local key, text = format_energy(joules)
+  return key, text
 end
 function fueling.energy_caption(joules)
   local key, amount = energy_text(joules)
@@ -90,20 +106,32 @@ end
 -- Whether a Fuel depot holds anything a freighter can fill up with: a burnable fluid in its tank,
 -- or a burnable item in its chest.
 local function has_fuel(depot)
-  local tank = fuel_tank(depot.entity)
+  local tank = depot.tank
+  if not (tank and tank.valid) then
+    tank = fuel_tank(depot.entity)
+  end
   local held = tank and tank.get_fluid(1)
   if held and held.amount > 0 and burnable_fluid(held.name) then
     return true
   end
   local chest = inventory(depot.entity)
+  local last = depot.last_fuel_item
+  if last then
+    local fuel = burnable_item(last)
+    if fuel and not fuel.burnt and chest.get_item_count(last) > 0 then
+      return true
+    end
+  end
   for _, item in pairs(chest.get_contents()) do
     local fuel = burnable_item(item.name)
     -- One that burns into another counts only while the depot has room for what it leaves.
     local burnt = fuel and fuel.burnt
     if fuel and (not burnt or chest.get_insertable_count({ name = burnt, quality = item.quality }) > 0) then
+      depot.last_fuel_item = not burnt and item.name or nil
       return true
     end
   end
+  depot.last_fuel_item = nil
   return false
 end
 
@@ -155,20 +183,26 @@ end
 -- a repainted one is a new entity with no status yet).
 -- `per_tile` and `capacity` are fuel_per_tile() and fuel_capacity() (a normal tank), given when the
 -- caller has read them already (reading a setting makes a table each time).
+local DIODE_GREEN = defines.entity_status_diode.green
+local DIODE_YELLOW = defines.entity_status_diode.yellow
+local DIODE_RED = defines.entity_status_diode.red
 local FUEL_STATUS = { label = { "jatz-gui.freighter-fuel", {}, {} } }
-local function show_fuel(trip, per_tile, capacity)
+local function show_fuel(trip, per_tile, capacity, unit)
   local drone = trip.drone
-  if not drone.valid then
-    return
+  if not unit then
+    if not drone.valid then
+      return
+    end
+    unit = drone.unit_number
   end
-  local unit = drone.unit_number
   local shown = trip.fuel_shown
   if (per_tile or fuel_per_tile()) <= 0 then
     if not (shown and shown.unit == unit and shown.off) then
       drone.custom_status = nil
       shown = shown or {}
       trip.fuel_shown = shown
-      shown.unit, shown.off, shown.diode = unit, true, nil
+      shown.unit, shown.off, shown.diode, shown.energy, shown.capacity, shown.held_tenths =
+        unit, true, nil, nil, nil, nil
     end
     return
   end
@@ -179,18 +213,39 @@ local function show_fuel(trip, per_tile, capacity)
     capacity = capacity * quality.multiplier(grade)
   end
   local energy = trip.energy or capacity
-  local diode = energy <= 0 and "red" or energy < capacity * LOW_FUEL and "yellow" or "green"
-  local held_key, held = energy_text(energy)
-  local full_key, full = energy_text(capacity)
+  if shown and shown.unit == unit and not shown.off and shown.capacity == capacity then
+    if shown.energy == energy then
+      return
+    end
+    if energy < 1e9 then
+      local diode = energy <= 0 and DIODE_RED or energy < capacity * LOW_FUEL and DIODE_YELLOW or DIODE_GREEN
+      local tenths = math.floor(energy / 1e5 + 0.5)
+      if shown.diode == diode and shown.held_tenths == tenths then
+        shown.energy = energy
+        return
+      end
+    end
+  end
+  local diode = energy <= 0 and DIODE_RED or energy < capacity * LOW_FUEL and DIODE_YELLOW or DIODE_GREEN
+  local held_key, held, held_tenths = format_energy(energy)
+  local full_key, full
+  if capacity == last_cap then
+    full_key, full = last_cap_key, last_cap_text
+  else
+    full_key, full = format_energy(capacity)
+    last_cap, last_cap_key, last_cap_text = capacity, full_key, full
+  end
   if
     shown
     and shown.unit == unit
+    and not shown.off
     and shown.diode == diode
     and shown.held_key == held_key
-    and shown.held == held
+    and (held_tenths ~= nil and shown.held_tenths == held_tenths or shown.held == held)
     and shown.full_key == full_key
     and shown.full == full
   then
+    shown.energy, shown.capacity = energy, capacity
     return
   end
   -- The same tables again, filled in: what is shown changes every second or two for every freighter
@@ -198,9 +253,10 @@ local function show_fuel(trip, per_tile, capacity)
   shown = shown or {}
   trip.fuel_shown = shown
   shown.unit, shown.diode, shown.off = unit, diode, nil
+  shown.energy, shown.capacity, shown.held_tenths = energy, capacity, held_tenths
   shown.held_key, shown.held, shown.full_key, shown.full = held_key, held, full_key, full
   local label = FUEL_STATUS.label
-  FUEL_STATUS.diode = defines.entity_status_diode[diode]
+  FUEL_STATUS.diode = diode
   label[2][1], label[2][2], label[3][1], label[3][2] = held_key, held, full_key, full
   drone.custom_status = FUEL_STATUS
 end
@@ -218,22 +274,24 @@ local function fuel_candidates(depot, from, empty)
   for unit_number in pairs(depots_at(surface_index, "fuel")) do
     local fuel = depots[unit_number]
     local candidate = fuel and fuel.entity
-    if
-      fuel
-      and (depot.cooldowns[unit_number] or 0) <= game.tick
-      and candidate.valid
-      and candidate.force_index == force_index
-    then
-      local stocked = has_fuel(fuel)
-      local position, on_road = loading_tile(candidate)
-      if on_road and (stocked or empty) then
-        local dx, dy = position.x - from.x, position.y - from.y
-        found[#found + 1] = {
-          id = unit_number,
-          position = position,
-          distance = math.sqrt(dx * dx + dy * dy),
-          rank = stocked and 0 or 1,
-        }
+    local cooldown = depot.cooldowns[unit_number]
+    if cooldown and cooldown <= game.tick then
+      depot.cooldowns[unit_number] = nil
+      cooldown = nil
+    end
+    if fuel and not cooldown and candidate.valid and candidate.force_index == force_index then
+      local position, on_road = loading_tile(candidate, fuel)
+      if on_road then
+        local stocked = has_fuel(fuel)
+        if stocked or empty then
+          local dx, dy = position.x - from.x, position.y - from.y
+          found[#found + 1] = {
+            id = unit_number,
+            position = position,
+            distance = math.sqrt(dx * dx + dy * dy),
+            rank = stocked and 0 or 1,
+          }
+        end
       end
     end
   end

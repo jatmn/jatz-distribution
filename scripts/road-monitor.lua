@@ -524,4 +524,17 @@ end
 logistics.remote_extra.get_monitor_reading = road_monitor.get_reading
 logistics.remote_extra.set_monitor_reading = road_monitor.set_reading
 
+function road_monitor.on_surface_removed(surface_index)
+  if storage.road_monitor_dirty then
+    storage.road_monitor_dirty[surface_index] = nil
+  end
+  if storage.road_monitors then
+    for id, monitor in pairs(storage.road_monitors) do
+      if not monitor.entity.valid or monitor.entity.surface_index == surface_index then
+        storage.road_monitors[id] = nil
+      end
+    end
+  end
+end
+
 return road_monitor

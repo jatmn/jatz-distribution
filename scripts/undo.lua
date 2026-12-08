@@ -390,4 +390,29 @@ function undo.on_undo_applied(event)
   end
 end
 
+function undo.on_player_removed(player_index)
+  if storage.undo_pending then
+    storage.undo_pending[player_index] = nil
+    if next(storage.undo_pending) == nil then
+      storage.undo_pending = nil
+    end
+  end
+  if storage.undo_mining then
+    storage.undo_mining[player_index] = nil
+    if next(storage.undo_mining) == nil then
+      storage.undo_mining = nil
+    end
+  end
+  if storage.undo_marked then
+    for id, marked in pairs(storage.undo_marked) do
+      if marked.player_index == player_index then
+        storage.undo_marked[id] = nil
+      end
+    end
+    if next(storage.undo_marked) == nil then
+      storage.undo_marked = nil
+    end
+  end
+end
+
 return undo

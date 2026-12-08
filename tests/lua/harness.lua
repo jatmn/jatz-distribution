@@ -967,6 +967,35 @@ local function coming_filed()
       end
     end
   end
+  -- The coming ledger's kept totals (storage.coming_totals) must match storage.coming for item depots.
+  local sums = {}
+  for request, items in pairs(storage.coming) do
+    local depot = storage.depots and storage.depots[request]
+    if not (depot and depot.fluid) then
+      for stock, trips in pairs(items) do
+        local sum = 0
+        for _, amount in pairs(trips) do
+          sum = sum + amount
+        end
+        if sum ~= 0 then
+          sums[request .. " " .. stock] = sum
+        end
+      end
+    end
+  end
+  for request, items in pairs(storage.coming_totals or {}) do
+    for stock, total in pairs(items) do
+      local id = request .. " " .. stock
+      if sums[id] ~= total then
+        return false, "coming at " .. id .. " total " .. tostring(sums[id]) .. ", kept " .. total
+      end
+      sums[id] = nil
+    end
+  end
+  local id, sum = next(sums)
+  if id then
+    return false, "coming at " .. id .. " total " .. sum .. ", none kept"
+  end
   return true
 end
 

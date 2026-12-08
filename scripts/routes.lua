@@ -62,8 +62,45 @@ local function remember_road(search, length)
     known = { lengths = {}, ticks = {} }
     storage.road_lengths[search.surface_index] = known
   end
+  local writes = (known.writes or 0) + 1
+  if writes >= 1024 then
+    local now = game.tick
+    local lengths, ticks = known.lengths, known.ticks
+    for k, tick in pairs(ticks) do
+      if now - tick >= ROAD_MEMORY_TICKS then
+        lengths[k], ticks[k] = nil, nil
+      end
+    end
+    writes = 0
+  end
+  known.writes = writes
   known.lengths[search.road_key] = length or false
   known.ticks[search.road_key] = game.tick
+end
+
+function routes.on_surface_removed(surface_index)
+  if storage.road_lengths then
+    storage.road_lengths[surface_index] = nil
+  end
+  if storage.road_versions then
+    storage.road_versions[surface_index] = nil
+  end
+  if storage.searches then
+    for id, search in pairs(storage.searches) do
+      if search.surface_index == surface_index then
+        storage.searches[id] = nil
+      end
+    end
+  end
+  if storage.road_answers then
+    local kept = {}
+    for _, answer in ipairs(storage.road_answers) do
+      if answer.search.surface_index ~= surface_index then
+        kept[#kept + 1] = answer
+      end
+    end
+    storage.road_answers = kept
+  end
 end
 
 -- Ask the pathfinder for the road route from the search's start to its current candidate, as the
@@ -225,16 +262,17 @@ local function answer_remembered()
   storage.road_answers = {}
   local left = math.max(1, DISPATCH_INTERVAL - (game.tick - answers[1].tick))
   local share = math.max(REMEMBERED_PER_TICK, math.ceil(#answers / left))
+  local now = game.tick
   local waiting, given = {}, 0
   for _, answer in ipairs(answers) do
-    -- A stale one is dropped.
-    if owner_of(answer.search) then
-      if answer.tick <= game.tick and given < share then
+    if answer.tick <= now and given < share then
+      -- A stale one is dropped and takes no one's turn.
+      if owner_of(answer.search) then
         given = given + 1
         give_remembered(answer.search, answer.length)
-      else
-        waiting[#waiting + 1] = answer
       end
+    else
+      waiting[#waiting + 1] = answer
     end
   end
   for _, answer in ipairs(storage.road_answers) do

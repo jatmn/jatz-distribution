@@ -285,8 +285,20 @@ local function cancel_search(depot)
   lifecycle.cancel_search(depot)
 end
 
--- A depot's item inventory: its chest, or a mining depot's output.
+-- A depot's item inventory: its chest, or a mining depot's output. Cached on the depot so repeated
+-- checks don't allocate a new LuaInventory userdata every second.
 local function inventory(entity)
+  local depot = storage.depots and entity.unit_number and storage.depots[entity.unit_number]
+  if depot and depot.entity == entity then
+    local held = depot.stock_inventory
+    if held and held.valid then
+      return held
+    end
+    held = entity.name == MINING_DEPOT and entity.get_output_inventory()
+      or entity.get_inventory(defines.inventory.chest)
+    depot.stock_inventory = held
+    return held
+  end
   if entity.name == MINING_DEPOT then
     return entity.get_output_inventory()
   end
@@ -308,6 +320,7 @@ local function truck_chest(entity)
       force = entity.force,
       create_build_effect_smoke = false,
     })
+    depot.chest_inventory = nil
     if depot.chest then
       depot.chest.destructible = false
     end
@@ -317,7 +330,18 @@ end
 
 -- The inventory robots bring a requesting depot's freighters into (see truck_chest).
 local function freighter_chest(entity)
-  return inventory(truck_chest(entity))
+  local chest = truck_chest(entity)
+  local depot = storage.depots and entity.unit_number and storage.depots[entity.unit_number]
+  if depot and depot.chest == chest then
+    local held = depot.chest_inventory
+    if held and held.valid then
+      return held
+    end
+    held = chest.get_inventory(defines.inventory.chest)
+    depot.chest_inventory = held
+    return held
+  end
+  return inventory(chest)
 end
 
 -- The hidden tank holding a Fuel depot's liquid fuel, facing and flipped as the depot is (made if
@@ -440,11 +464,12 @@ local ROAD_MEMORY_TICKS = 5 * 60 * 60
 -- change only when it turns (its direction) or its surface's road changes (storage.road_versions,
 -- counted up by on_roads_changed), and reading them makes a position, a surface and a tile for Lua
 -- to collect every time. The table returned is shared: don't change it.
-local function loading_tile(entity)
-  local depot = storage.depots and storage.depots[entity.unit_number]
+local function loading_tile(entity, depot)
+  depot = depot or (storage.depots and storage.depots[entity.unit_number])
   local direction = entity.direction
   local versions = storage.road_versions
-  local version = versions and versions[entity.surface_index] or 0
+  local surface_index = depot and depot.surface_index or entity.surface_index
+  local version = versions and versions[surface_index] or 0
   local zone = depot and depot.zone
   if zone and zone.direction == direction and zone.version == version and game.tick - zone.tick < ROAD_MEMORY_TICKS then
     return zone.position, zone.road
@@ -473,6 +498,7 @@ function logistics.add(entity)
   end
   depot = {
     entity = entity,
+    unit_number = entity.unit_number,
     role = role,
     -- Where it stands, for handing back freighters once the entity is gone.
     position = entity.position,
@@ -499,6 +525,9 @@ function logistics.add(entity)
   }
   storage.depots[entity.unit_number] = depot
   index_depot(entity.unit_number, depot, true)
+  if storage.passes then
+    storage.passes.dirty = true
+  end
   script.register_on_object_destroyed(entity)
   -- Robots stay out of a new item provider or buffer depot until it lets them (scripts/robot-access.lua).
   robot_access.set(entity, false)
@@ -674,9 +703,12 @@ local function repaint(id, trip, position, orientation)
   local old = trip.drone
   local name = paint_of(trip)
   if not old.valid or old.name == name then
+    trip.needs_repaint = nil
+    trip.spoil_at = name ~= DRONE and ledger.cargo_spoil_tick(trip) or nil
     return true
   end
   if next(old.stickers or {}) then
+    trip.needs_repaint = true
     return false
   end
   orientation = orientation or old.orientation or 0
@@ -689,8 +721,11 @@ local function repaint(id, trip, position, orientation)
     quality = trip.freighter_quality,
   })
   if not drone then
+    trip.needs_repaint = true
     return false
   end
+  trip.needs_repaint = nil
+  trip.spoil_at = name ~= DRONE and ledger.cargo_spoil_tick(trip) or nil
   drone.orientation = orientation
   drone.health = old.health
   -- A dry freighter crawls (DRY_SPEED): the new one must too.
@@ -786,6 +821,9 @@ function logistics.set_from_buffers(entity, from_buffers)
   depot.from_buffers = from_buffers == true
   depot.cooldowns = {}
   depot.retry_at = 0
+  if storage.passes then
+    storage.passes.dirty = true
+  end
   restart_depot_searches(depot)
   return true
 end
@@ -806,6 +844,9 @@ function logistics.set_full_loads(entity, full_loads)
   depot.full_loads = full_loads == true
   depot.cooldowns = {}
   depot.retry_at = 0
+  if storage.passes then
+    storage.passes.dirty = true
+  end
   restart_depot_searches(depot)
   return true
 end
@@ -863,6 +904,9 @@ function logistics.set_freighter_storage(entity, freighter_storage)
   logistics.fit_request(depot)
   depot.cooldowns = {}
   depot.retry_at = 0
+  if storage.passes then
+    storage.passes.dirty = true
+  end
   restart_depot_searches(depot)
   return true
 end
@@ -991,7 +1035,7 @@ function logistics.get_priority(entity)
 end
 
 -- Depots switched by their circuit condition (scripts/circuit-switch.lua).
-switching.install(logistics, { inventory = inventory, file_promises = ledger.file_promises })
+switching.install(logistics, { inventory = inventory, file_promises = ledger.file_promises, available = available })
 logistics.sample_circuits = switching.sample_circuits
 logistics.enabled = switching.enabled
 logistics.holds_less = switching.holds_less
@@ -1094,6 +1138,9 @@ function logistics.set_request(entity, item, count, grade, comparator)
   end
   depot.cooldowns = {}
   depot.retry_at = 0
+  if storage.passes then
+    storage.passes.dirty = true
+  end
   -- A search under way was for the old request.
   cancel_search(depot)
   -- Freighters on their way out for another item (or for qualities it no longer takes) will load
@@ -1296,13 +1343,14 @@ local function suppliers(surface_index, force_index, fluid, request, stock_only)
     stock_of, of = ledger.available_for, request
   end
   local key = suppliers_cache
-    and table.concat({
-      surface_index,
-      force_index,
-      fluid and "fluid" or "item",
-      request.item,
-      plain and "" or quality.filter_id(request),
-    }, " ")
+    and (
+      surface_index
+      .. " "
+      .. force_index
+      .. (fluid and " fluid " or " item ")
+      .. request.item
+      .. (plain and "" or (" " .. quality.filter_id(request)))
+    )
   if key and suppliers_cache[key] then
     return suppliers_cache[key]
   end
@@ -1324,8 +1372,10 @@ local function suppliers(surface_index, force_index, fluid, request, stock_only)
   local found_ids, found_depots, found_positions, count = {}, {}, {}, 0
   local found = { ids = found_ids, depots = found_depots, positions = found_positions }
   -- (The depots kept are one set, across supplying roles.)
-  for _, role in ipairs(ids and { ids } or SUPPLYING) do
-    for unit_number in pairs(ids or depots_at(surface_index, role)) do
+  local role_count = ids and 1 or #SUPPLYING
+  for role_index = 1, role_count do
+    local pool = ids or depots_at(surface_index, SUPPLYING[role_index])
+    for unit_number in pairs(pool) do
       local provider = depots[unit_number]
       local candidate = provider and provider.entity
       if
@@ -1337,7 +1387,7 @@ local function suppliers(surface_index, force_index, fluid, request, stock_only)
         and stock_of(provider, of, stock_only) > 0
         and (stock_only or enabled(provider, true))
       then
-        local position, on_road = loading_tile(candidate)
+        local position, on_road = loading_tile(candidate, provider)
         if on_road then
           count = count + 1
           found_ids[count], found_depots[count], found_positions[count] = unit_number, provider, position
@@ -1474,6 +1524,8 @@ local function candidates(depot, from, full, passed, carries, fits)
   local supplying = suppliers(entity.surface_index, entity.force_index, depot.fluid, request, stock_only)
   local ids, depots, places = supplying.ids, supplying.depots, supplying.positions
   local found_ids, positions, distances, ranks, count = {}, {}, {}, {}, 0
+  local now = game.tick
+  local cooldowns = depot.cooldowns
   for index = 1, #ids do
     local id, provider = ids[index], depots[index]
     local role = provider.role
@@ -1484,18 +1536,24 @@ local function candidates(depot, from, full, passed, carries, fits)
       and (role ~= "buffer" or (buffers or (floor and (provider.priority or PRIORITY_DEFAULT) < floor)) and id ~= own)
       and (not stock_only or (unpromised_fluid and unpromised_fluid > 0 and enabled(provider, true)))
     then
+      local cooldown = cooldowns[id]
+      if cooldown and cooldown <= now then
+        cooldowns[id] = nil
+        cooldown = nil
+      end
       if fits and ledger.allocate(provider, request, math.huge, nil, fits.size, fits) <= 0 then
         cramped = true
       elseif full and (unpromised_fluid or ledger.allocate(provider, request, full, stacks, size, fits)) < full then
         short = true
-      elseif (depot.cooldowns[id] or 0) > game.tick then
+      elseif cooldown then
         waiting = true
       else
         local position = places[index]
         local dx, dy = position.x - from.x, position.y - from.y
         count = count + 1
         found_ids[count], positions[count] = id, position
-        distances[count] = math.sqrt(dx * dx + dy * dy)
+        -- Store squared distance in the heap; math.sqrt runs only for the nearest candidates popped.
+        distances[count] = dx * dx + dy * dy
         -- Leave a full slider range between tiers so storage always ranks first. A requesting
         -- buffer treats eligible buffers as providers.
         local tier = role == "storage" and -PRIORITY_MAX
@@ -1504,7 +1562,7 @@ local function candidates(depot, from, full, passed, carries, fits)
       end
     end
   end
-  local rest = { ids = found_ids, positions = positions, distances = distances, ranks = ranks }
+  local rest = { ids = found_ids, positions = positions, distances = distances, ranks = ranks, squared = true }
   for index = math.floor(count / 2), 1, -1 do
     logistics.sift_candidate(rest, index, count)
   end
@@ -1520,7 +1578,8 @@ function logistics.candidate(rest)
   if count == 0 then
     return nil
   end
-  local candidate = { id = ids[1], position = positions[1], distance = distances[1], rank = ranks[1] }
+  local dist = rest.squared and math.sqrt(distances[1]) or distances[1]
+  local candidate = { id = ids[1], position = positions[1], distance = dist, rank = ranks[1] }
   ids[1], positions[1], distances[1], ranks[1] = ids[count], positions[count], distances[count], ranks[count]
   ids[count], positions[count], distances[count], ranks[count] = nil, nil, nil, nil
   logistics.sift_candidate(rest, 1, count - 1)
@@ -1597,17 +1656,14 @@ local function trip_phases()
   return phases
 end
 
--- Give a trip setting off the phase with the fewest trips, so the checks stay evenly spread.
+-- Give a trip setting off the next phase in round-robin order so checks stay evenly spread in O(1).
 local function schedule_trip(id, trip)
   trip.id = id
   local phases = trip_phases()
-  local fewest = 1
-  for phase = 2, DISPATCH_INTERVAL do
-    if #phases[phase] < #phases[fewest] then
-      fewest = phase
-    end
-  end
-  phases[fewest][#phases[fewest] + 1] = trip
+  local phase = (storage.trip_phase_next or 0) % DISPATCH_INTERVAL + 1
+  storage.trip_phase_next = phase
+  local list = phases[phase]
+  list[#list + 1] = trip
 end
 
 -- Give a freighter a new command, counting its commands (`trip.command_id`): a failed command is
@@ -1946,8 +2002,8 @@ function logistics.honoured(trip)
     ledger.file_promises()
   end
   local contents = provider.circuit_enabled and provider.circuit_mode == depot_circuit.contents
-  -- What it holds, read once: each read builds a signal for every item in it.
-  local held = contents and switching.own_signals(provider) or nil
+  -- What it holds, read once: single-signal conditions read that item directly.
+  local held = contents and switching.condition_held(provider) or nil
   if not enabled(provider, nil, held) then
     -- Switched off now: nothing for anyone, whatever the promises.
     return false
@@ -2124,8 +2180,10 @@ function logistics.keep_promises(id, depot, held)
   end
   local on = not depot.circuit_enabled or enabled(depot, nil, held)
   local contents = depot.circuit_enabled and depot.circuit_mode == depot_circuit.contents
-  -- (Read from the network, the condition leaves its contents out: the same for every freighter.)
-  if on and not contents then
+  -- (Read from the network, the condition leaves its contents out: the same for every freighter.
+  -- For a monotonic > / ≥ "contents" condition, if stock covers every promise and the condition
+  -- still holds with all promises taken, every prefix in the queue holds too.)
+  if on and (not contents or switching.monotonic_contents(depot)) then
     local short = false
     for item in pairs(items) do
       if available(depot, item) < 0 then
@@ -2133,7 +2191,7 @@ function logistics.keep_promises(id, depot, held)
         break
       end
     end
-    if not short then
+    if not short and (not contents or enabled(depot, true, held)) then
       return
     end
   end
@@ -2159,7 +2217,7 @@ function logistics.keep_promises(id, depot, held)
     return first < second or (first == second and a.key < b.key)
   end)
   -- What it holds, for the condition (only reading its contents do promises matter).
-  local live = on and contents and (held or switching.own_signals(depot)) or nil
+  local live = on and contents and (held or switching.condition_held(depot)) or nil
   -- Every freighter is decided first, and those it no longer has a load for give up only after:
   -- each give-up starts a search, which reads the providers (`suppliers`), so they must see this
   -- provider's promises as they end up, not some still to be let go (Sourcery's review of ac9ab0a).
@@ -2427,7 +2485,7 @@ local function dispatch(depot)
     depot.status = out and logistics.status.delivering or short_status
     return
   end
-  local from, on_road = loading_tile(depot.entity)
+  local from, on_road = loading_tile(depot.entity, depot)
   if not on_road then
     depot.status = logistics.status.no_road
     return
@@ -2477,18 +2535,22 @@ end
 
 -- Burn the fuel a freighter used driving since last time: what the tiles it covered take.
 -- (`per_tile`: fueling.fuel_per_tile(), if the caller has read it already.)
-function burn(trip, per_tile)
-  local drone = trip.drone
-  if not drone.valid then
+function burn(trip, per_tile, known_drone)
+  local drone = known_drone or trip.drone
+  if not known_drone and not drone.valid then
     return
   end
   local position = drone.position
   local last = trip.at or position
   trip.at, trip.at_tick = position, game.tick
-  upgrade(trip)
+  if trip.lifecycle_version ~= 1 or not trip.energy then
+    upgrade(trip)
+  end
   per_tile = per_tile or fueling.fuel_per_tile()
   local dx, dy = position.x - last.x, position.y - last.y
-  trip.energy = math.max(0, trip.energy - math.sqrt(dx * dx + dy * dy) * per_tile)
+  if dx ~= 0 or dy ~= 0 then
+    trip.energy = math.max(0, trip.energy - math.sqrt(dx * dx + dy * dy) * per_tile)
+  end
   if trip.dry and per_tile <= 0 then
     -- Fuel was turned off: nothing to crawl for.
     trip.dry = nil
@@ -2518,16 +2580,22 @@ end
 -- `per_tile` and `capacity`: the fuel settings, read once for every trip checked in the tick;
 -- `polluters`: each surface's pollute by surface index, bound once a tick (a method read off an
 -- object is a new function every time).
+-- Cached per-surface bound pollute methods: Lua only, cleared on surface deletion or reload.
+logistics.polluters = {}
+
 local function check_trip(id, trip, per_tile, capacity, polluters)
-  burn(trip, per_tile)
-  show_fuel(trip, per_tile, capacity)
   local drone = trip.drone
-  if drone.valid then
+  local valid = drone.valid
+  if valid then
+    burn(trip, per_tile, drone)
+    show_fuel(trip, per_tile, capacity, id)
     local surface_index = drone.surface_index
-    local pollute = polluters[surface_index]
+    local entry = polluters[surface_index]
+    local pollute = entry and entry.surface.valid and entry.pollute
     if not pollute then
-      pollute = drone.surface.pollute
-      polluters[surface_index] = pollute
+      local surface = drone.surface
+      pollute = surface.pollute
+      polluters[surface_index] = { surface = surface, pollute = pollute }
     end
     -- Where burn just found it.
     pollute(trip.at, POLLUTION_PER_SECOND * DISPATCH_INTERVAL / 60, DRONE)
@@ -2539,26 +2607,32 @@ local function check_trip(id, trip, per_tile, capacity, polluters)
     search_again(id, trip)
   elseif trip.search and trip.search.again then
     logistics.ask_again(id, trip)
-  elseif trip.planning and drone.valid and not trip.road_cut and game.tick - trip.planning.since >= SEARCH_TIMEOUT then
+  elseif trip.planning and valid and not trip.road_cut and game.tick - trip.planning.since >= SEARCH_TIMEOUT then
     -- Its roads were never measured (a busy pathfinder, say): it asks again. (Not one destroyed,
     -- its on_object_destroyed still to come: Pullfrog's review of 5d10933. Nor one whose road was
     -- cut, still being removed: what it waited on went with the roads measured, tunnels.forget,
     -- and logistics.replan_cut plans its way once the removing stops.)
     drive(trip, trip.planning.to)
-  elseif trip.drone.valid and trip.energy <= 0 and not trip.dry and per_tile > 0 then
+  elseif valid and trip.energy <= 0 and not trip.dry and per_tile > 0 then
     trip.dry = true
-    trip.drone.speed = research.freighter_speed(trip.drone.force, trip.freighter_quality) * DRY_SPEED
+    drone.speed = research.freighter_speed(drone.force, trip.freighter_quality) * DRY_SPEED
     if not (trip.refuel or trip.search or trip.service) then
       fueling.look_for_fuel(id, trip)
     end
   elseif
-    trip.drone.valid
+    (trip.needs_repaint or (trip.spoil_at and game.tick >= trip.spoil_at))
+    and valid
     and trip.destination
     and not trip.search
     and not trip.service
-    and trip.drone.name ~= paint_of(trip)
   then
-    return true
+    if drone.name ~= paint_of(trip) then
+      return true
+    end
+    trip.needs_repaint = nil
+    if trip.spoil_at and game.tick > trip.spoil_at then
+      trip.spoil_at = ledger.cargo_spoil_tick(trip)
+    end
   end
   return false
 end
@@ -2591,8 +2665,10 @@ local function check_depot(id, depot)
     robot_access.sync_storage(depot)
   end
   -- A condition reading the depot's own contents reads them once for its status and its promises
-  -- (nothing in between changes them): each read builds a signal for every item it holds.
-  local held = depot.circuit_enabled and depot.circuit_mode == depot_circuit.contents and switching.own_signals(depot)
+  -- (nothing in between changes them). Single-signal conditions read only that signal.
+  local held = depot.circuit_enabled
+      and depot.circuit_mode == depot_circuit.contents
+      and switching.condition_held(depot)
     or nil
   if depot.circuit_enabled or depot.shown_off then
     switching.show_switched(depot, held)
@@ -2619,7 +2695,7 @@ end
 -- Every trip's and every depot's check at once.
 function logistics.on_tick()
   local pending = {}
-  local per_tile, capacity, polluters = fueling.fuel_per_tile(), fueling.fuel_capacity(), {}
+  local per_tile, capacity, polluters = fueling.fuel_per_tile(), fueling.fuel_capacity(), logistics.polluters
   for id, trip in pairs(storage.trips) do
     if check_trip(id, trip, per_tile, capacity, polluters) then
       pending[#pending + 1] = id
@@ -2685,15 +2761,20 @@ logistics.group_ticks = 15
 local function depots_due(tick)
   local phase = tick % DISPATCH_INTERVAL
   storage.passes = storage.passes or {}
-  local plan = storage.passes.depots
-  if phase == 0 or not plan then
+  local passes = storage.passes
+  local plan = passes.depots
+  if phase == 0 then
+    passes.looks = nil
+  end
+  if not plan or (phase == 0 and passes.dirty) then
     plan = {}
     local depots = storage.depots
-    local index, groups = 0, {}
+    local index, groups, active_groups = 0, {}, {}
     for id, depot in pairs(depots) do
       local at, group = check_phase(depot, index)
       depot.group_ends = nil
       if group then
+        active_groups[group] = true
         local members = groups[group]
         if not members then
           members = { first = at }
@@ -2705,6 +2786,14 @@ local function depots_due(tick)
         plan[at + 1][#plan[at + 1] + 1] = id
       end
       index = index + 1
+    end
+    -- Prune unused group phase assignments so storage.check_phases stays bounded to active groups.
+    if storage.check_phases then
+      for group in pairs(storage.check_phases) do
+        if not active_groups[group] then
+          storage.check_phases[group] = nil
+        end
+      end
     end
     for _, members in ipairs(groups) do
       local ticks = math.min(math.ceil(#members / logistics.group_share), logistics.group_ticks)
@@ -2720,9 +2809,9 @@ local function depots_due(tick)
         end
       end
     end
-    storage.passes.depots, storage.passes.looks = plan, nil
+    passes.depots, passes.looks, passes.dirty = plan, nil, nil
   end
-  return plan[phase + 1] or {}
+  return plan[phase + 1] or NO_DEPOTS
 end
 
 -- Once a second for every trip and depot, spread over the second, so a game with hundreds of
@@ -2735,10 +2824,10 @@ function logistics.on_tick_share(tick)
   robot_access.refresh_storage_access()
   -- The trips whose phase this is; those no longer out leave the list.
   local list = trip_phases()[tick % DISPATCH_INTERVAL + 1]
-  local pending, kept = {}, 0
+  local pending, kept = nil, 0
   local per_tile, capacity, polluters
   if #list > 0 then
-    per_tile, capacity, polluters = fueling.fuel_per_tile(), fueling.fuel_capacity(), {}
+    per_tile, capacity, polluters = fueling.fuel_per_tile(), fueling.fuel_capacity(), logistics.polluters
   end
   for index = 1, #list do
     local trip = list[index]
@@ -2748,11 +2837,14 @@ function logistics.on_tick_share(tick)
       kept = kept + 1
       list[kept] = trip
       if check_trip(id, trip, per_tile, capacity, polluters) then
+        pending = pending or {}
         pending[#pending + 1] = id
       end
     end
   end
-  repaint_now(pending)
+  if pending then
+    repaint_now(pending)
+  end
   local depots = storage.depots
   local phase = tick % DISPATCH_INTERVAL
   suppliers_cache = {}
@@ -3135,6 +3227,7 @@ function logistics.out_of_tunnel(id, trip)
     -- and is painted once that is in (check_trip), as repainting would make the search stale.
     -- Painting keeps its facing, so it is turned now. (A stop keeps a unit's facing; an idle one
     -- drifts round, probed on 2.1.24.)
+    trip.needs_repaint = true
     trip.drone.teleport(tunnel.exit)
     trip.drone.orientation = facing or trip.drone.orientation
     logistics.through_tunnel(trip, tunnel)
@@ -3440,6 +3533,12 @@ end
 
 -- A depot was removed: trips to it go elsewhere now, rather than finding it gone on arrival.
 local function depot_removed(id)
+  for _, other in pairs(storage.depots) do
+    local cooldowns = other.cooldowns
+    if cooldowns and cooldowns[id] then
+      cooldowns[id] = nil
+    end
+  end
   for trip_id, trip in pairs(storage.trips) do
     upgrade(trip)
     if not trip.drone.valid then
@@ -3500,7 +3599,7 @@ local function finish_search(depot, search, owner)
     local fuel = search.best and storage.depots[search.best]
     if fuel and fuel.entity.valid and fueling.has_fuel(fuel) then
       owner.refuel = search.best
-      drive(owner, (loading_tile(fuel.entity)), nil, logistics.search_plan(search, owner))
+      drive(owner, (loading_tile(fuel.entity, fuel)), nil, logistics.search_plan(search, owner))
     elseif search.best and search.best_rank == 0 then
       -- The one found was emptied or removed meanwhile: look again among the rest.
       fueling.look_for_fuel(search.trip, owner)
@@ -3587,7 +3686,7 @@ local function finish_search(depot, search, owner)
     depot.status = logistics.status.unreachable
     return
   end
-  local from, on_road = loading_tile(depot.entity)
+  local from, on_road = loading_tile(depot.entity, depot)
   local _, room = need(depot)
   if not on_road or room <= 0 or (full and room < full) then
     return
@@ -3849,6 +3948,9 @@ function logistics.on_object_destroyed(event)
     switching.remove_output(depot)
     storage.depots[id] = nil
     index_depot(id, depot, false)
+    if storage.passes then
+      storage.passes.dirty = true
+    end
     depot_removed(id)
   elseif storage.trips[id] then
     lose(id, upgrade(storage.trips[id]))
@@ -3860,7 +3962,7 @@ end
 -- Whether there are units at all is asked at the start of each round.
 logistics.on_impact_tick = impact.on_tick
 function logistics.on_impact_share(tick)
-  if not storage.trips then
+  if not storage.trips or (next(storage.trips) == nil and not storage.impact_paused) then
     return
   end
   if not impact.open(tick) then
@@ -3870,7 +3972,9 @@ function logistics.on_impact_share(tick)
   local phases = trip_phases()
   for phase = tick % interval, DISPATCH_INTERVAL - 1, interval do
     local list = phases[phase + 1]
-    impact.run_over(list, 1, #list, storage.impact_fresh)
+    if #list > 0 then
+      impact.run_over(list, 1, #list, storage.impact_fresh)
+    end
   end
 end
 
@@ -3947,6 +4051,10 @@ function logistics.replaced(old_id, entity)
   depot.role = role
   index_depot(id, depot, true)
   depot.entity = entity
+  depot.unit_number = id
+  -- The old entity's inventory, and its custom status, which the new one doesn't show yet. A Fuel
+  -- depot's tank follows its quality (fuel_tank), which the new one may not have.
+  depot.stock_inventory, depot.chest_inventory, depot.shown_off, depot.tank_graded = nil, nil, nil, nil
   local request = depot.request
   if request and exists(depot.fluid, request.item) then
     -- Its request is at most what the new one holds, as set_request makes any request, so "Full
@@ -3955,9 +4063,6 @@ function logistics.replaced(old_id, entity)
     -- scripts/depot-swap.lua).
     request.count = math.min(request.count, request_limit(depot, request.item))
   end
-  -- The old entity's inventory, and its custom status, which the new one doesn't show yet. A Fuel
-  -- depot's tank follows its quality (fuel_tank), which the new one may not have.
-  depot.stock_inventory, depot.shown_off, depot.tank_graded = nil, nil, nil
   -- Its circuit output combinator was wired to the old one: the next check makes a new one.
   switching.remove_output(depot)
   script.register_on_object_destroyed(entity)
@@ -3988,7 +4093,7 @@ function logistics.replaced(old_id, entity)
       trip.passed = id
     end
   end
-  for _, name in ipairs({ "promised", "promise_totals", "coming", "spoiling", "circuit_watch" }) do
+  for _, name in ipairs({ "promised", "promise_totals", "coming", "coming_totals", "spoiling", "circuit_watch" }) do
     local by_depot = storage[name]
     if by_depot and by_depot[old_id] ~= nil then
       by_depot[id], by_depot[old_id] = by_depot[old_id], nil
@@ -3996,7 +4101,7 @@ function logistics.replaced(old_id, entity)
   end
   -- The second's plan of depot checks names the old one: planned again.
   if storage.passes then
-    storage.passes.depots = nil
+    storage.passes.depots, storage.passes.dirty = nil, true
   end
 end
 
@@ -4108,6 +4213,8 @@ function logistics.add_all()
         robot_requests.target(depot)
         truck_chest(depot.entity)
       end
+      depot.unit_number = id
+      depot.stock_inventory, depot.chest_inventory = nil, nil
     end
   end
   for id, trip in pairs(storage.trips) do
@@ -4126,6 +4233,11 @@ function logistics.add_all()
         transfer.spill(trip)
       end
       end_trip(id, trip)
+    else
+      if trip.drone.name ~= paint_of(trip) then
+        trip.needs_repaint = true
+      end
+      trip.spoil_at = trip.drone.name ~= DRONE and ledger.cargo_spoil_tick(trip) or nil
     end
   end
   for _, surface in pairs(game.surfaces) do
@@ -4155,6 +4267,9 @@ function logistics.add_all()
   -- Mods changed: roads, freighters and research may have too. The depot index is built afresh.
   storage.road_lengths, storage.road_answers, storage.research_levels = nil, nil, nil
   storage.depot_index = nil
+  if storage.passes then
+    storage.passes.depots, storage.passes.dirty = nil, true
+  end
   -- What depots send on their wires, at once: a liquid depot from before sending its whole pipe
   -- segment's fluid sends its own tank's from now on (scripts/circuit-output.lua).
   for _, depot in pairs(storage.depots) do
@@ -4613,8 +4728,32 @@ end
 -- Forces reset, made or merged: forget every force's research (scripts/research.lua's research_of).
 -- A reset force has none left (LuaForce.reset raises no research reversed, probed on 2.1.24), so
 -- its open Bonuses windows show that.
+function logistics.on_surface_removed(surface_index)
+  logistics.polluters[surface_index] = nil
+  impact.on_surface_removed(surface_index)
+  routes.on_surface_removed(surface_index)
+  if storage.road_cuts then
+    storage.road_cuts[surface_index] = nil
+  end
+  if storage.depot_index then
+    storage.depot_index[surface_index] = nil
+  end
+  if storage.check_phases then
+    local prefix = tostring(surface_index) .. " "
+    for group in pairs(storage.check_phases) do
+      if group:sub(1, #prefix) == prefix then
+        storage.check_phases[group] = nil
+      end
+    end
+  end
+  if storage.passes then
+    storage.passes.dirty = true
+  end
+end
+
 function logistics.on_forces_changed(event)
   storage.research_levels = nil
+  impact.on_forces_changed()
   if event and event.name == defines.events.on_force_reset then
     bonus_gui.on_research_changed(event.force)
   end
@@ -4625,6 +4764,8 @@ function logistics.register()
   script.on_event(defines.events.on_technology_effects_reset, logistics.on_forces_changed)
   script.on_event(defines.events.on_force_created, logistics.on_forces_changed)
   script.on_event(defines.events.on_forces_merged, logistics.on_forces_changed)
+  script.on_event(defines.events.on_force_cease_fire_changed, impact.on_forces_changed)
+  script.on_event(defines.events.on_force_friends_changed, impact.on_forces_changed)
   script.on_event(defines.events.on_research_finished, logistics.on_research_changed)
   script.on_event(defines.events.on_research_reversed, logistics.on_research_changed)
   script.on_event(defines.events.on_ai_command_completed, logistics.on_ai_command_completed)
