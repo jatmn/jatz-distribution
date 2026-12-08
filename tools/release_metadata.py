@@ -895,9 +895,7 @@ def _release_tag_name(root, version):
     if include is not True:
         # Release Please includes the component in the tag when one is set and the
         # flag is omitted at both levels. Only an explicit false keeps v<version>.
-        if include is None and isinstance(component, str) and component.strip():
-            include = True
-        else:
+        if not (include is None and isinstance(component, str) and component.strip()):
             return tag
     if not isinstance(component, str) or not component.strip() or re.search(r'\s', component):
         raise ValueError('release-please include-component-in-tag needs a component name')

@@ -15,6 +15,7 @@ import zipfile
 
 from package_mod import REPO, build, mod_files
 import publish_mod
+import release_metadata
 from release_metadata import SEPARATOR, finalize, package_metadata, split_notes
 from validate_package import validate
 
@@ -1211,7 +1212,6 @@ class ReleaseDateStamp(unittest.TestCase):
         self.assertNotIn('date', json.loads((self.root / 'info.json').read_text()))
 
     def test_local_retry_restores_changelog_when_info_clear_fails(self):
-        import release_metadata
         self.write_release('0.1.1', info_date='2026-11-04')
         text = (SEPARATOR + 'Version: 0.1.1\nDate:   \n  Info:\n'
                 '    - Pending.\n' + self.history)
