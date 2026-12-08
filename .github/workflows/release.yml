@@ -53,6 +53,13 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
         run: |
           branch=release-please--branches--main
+          # An older run for a main commit that is no longer the tip must not
+          # copy that commit's notes onto a release branch refreshed from later main.
+          main="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
+          if [ "$main" != "$GITHUB_SHA" ]; then
+            echo "::notice::Main advanced. The newer main run will prepare its notes."
+            exit 0
+          fi
           pr_head() {
             gh pr list --base main --head "$branch" --state open --json headRefOid,isCrossRepository --jq '[.[] | select(.isCrossRepository == false)] | .[0].headRefOid // empty'
           }
@@ -147,6 +154,11 @@ jobs:
             git add -A -- changelog/unreleased
           fi
           git commit -m 'chore: finalize player release notes'
+          main="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
+          if [ "$main" != "$GITHUB_SHA" ]; then
+            echo "::notice::Main advanced. The newer main run will prepare its notes."
+            exit 0
+          fi
           git push origin "HEAD:refs/heads/$branch"
 
   publish:

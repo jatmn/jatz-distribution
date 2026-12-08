@@ -308,7 +308,7 @@ class ReleaseBranchGuard(unittest.TestCase):
         start = workflow.index('          branch=release-please--branches--main')
         end = workflow.index('          python3 tools/release_metadata.py', start)
         guard = '\n'.join(line[10:] for line in workflow[start:end].splitlines())
-        for scenario in ('valid', 'code change', 'metadata symlink', 'note symlink', 'stale head'):
+        for scenario in ('valid', 'code change', 'metadata symlink', 'note symlink', 'stale head', 'advanced main'):
             with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as folder:
                 root = Path(folder)
                 repo = root / 'repo'
@@ -343,6 +343,10 @@ class ReleaseBranchGuard(unittest.TestCase):
                 git('commit', '-m', 'release metadata')
                 head = git('rev-parse', 'HEAD')
                 git('checkout', 'main')
+                if scenario == 'advanced main':
+                    (repo / 'later.txt').write_text('later\n')
+                    git('add', 'later.txt')
+                    git('commit', '-m', 'later main')
                 git('remote', 'add', 'origin', str(repo))
                 commands = root / 'bin'
                 commands.mkdir()
@@ -362,6 +366,11 @@ class ReleaseBranchGuard(unittest.TestCase):
                     staged = root / 'player-notes' / 'changelog' / 'unreleased'
                     self.assertFalse((staged / 'README.md').exists())
                     self.assertFalse((staged / '.gitkeep').exists())
+                elif scenario == 'advanced main':
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn('Main advanced', result.stdout)
+                    self.assertNotEqual(git('rev-parse', 'HEAD'), head)
+                    self.assertFalse((root / 'player-notes').exists())
                 else:
                     self.assertNotEqual(result.returncode, 0)
                     self.assertEqual(git('rev-parse', 'HEAD'), base)
@@ -955,6 +964,7 @@ class ReleaseDateStamp(unittest.TestCase):
         self.assertIs(config.get('always-update'), True)
         step = workflow.split('      - name: Finalize player notes on the verified release branch\n', 1)[1]
         step = step.split('\n      - name:', 1)[0]
+        self.assertEqual(step.count('Main advanced. The newer main run will prepare its notes.'), 2)
         self.assertIn('if git merge-base --is-ancestor "$GITHUB_SHA" "$head"; then', step)
         self.assertNotRegex(step, r'(?m)^          git merge-base --is-ancestor')
         docs = (REPO / 'docs/releases.md').read_text()
