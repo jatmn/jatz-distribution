@@ -4226,8 +4226,11 @@ function logistics.add_all()
         transfer.spill(trip)
       end
       end_trip(id, trip)
-    elseif trip.drone.name ~= paint_of(trip) then
-      trip.needs_repaint = true
+    else
+      if trip.drone.name ~= paint_of(trip) then
+        trip.needs_repaint = true
+      end
+      trip.spoil_at = trip.drone.name ~= DRONE and ledger.cargo_spoil_tick(trip) or nil
     end
   end
   for _, surface in pairs(game.surfaces) do

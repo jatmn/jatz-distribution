@@ -1039,6 +1039,10 @@ do -- Spoilable cargo expiring in transit after loading repaint restores empty p
     "spoilable load paints for cargo and records spoil_at",
     trip.drone.name == "jatz-freighter-drone-500" and trip.needs_repaint == nil and trip.spoil_at == 200
   )
+  -- Simulate an upgraded save that predated trip.spoil_at: add_all restores the deadline.
+  trip.spoil_at = nil
+  logistics.add_all()
+  check("add_all restores spoil_at on upgraded saves", trip.spoil_at == 200)
   -- Cargo vanishes on expiry (like Space Age eggs with a spoil trigger and no spoil_result).
   trip.cargo[1].clear()
   game.tick = 201
