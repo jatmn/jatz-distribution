@@ -83,7 +83,6 @@ end
 local function special(signal)
   return signal and signal.type == "virtual" and signal.name or nil
 end
-depot_circuit.special = special
 
 -- A well-formed copy of a condition (from the panel, a blueprint tag or another mod), or nil if
 -- it isn't a table. Anything unusable in it is dropped: an unknown signal, "Each", a special
@@ -212,7 +211,6 @@ local function wrap(value)
   value = value % 4294967296
   return value >= 2147483648 and value - 4294967296 or value
 end
-depot_circuit.wrap = wrap
 
 function depot_circuit.compare(comparator, a, b)
   return (COMPARE[comparator] or COMPARE["<"])(wrap(a), wrap(b))

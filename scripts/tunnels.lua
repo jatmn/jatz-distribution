@@ -79,7 +79,6 @@ local function partner(entity)
   end
   return nil
 end
-tunnels.partner = partner
 
 -- Whether the road beside tile x, y of a flooded network (`tiles`, the tile itself taken out) is
 -- still in one piece without it: its road neighbours all reach each other round it, through the
