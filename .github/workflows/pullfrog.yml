@@ -43,7 +43,7 @@ jobs:
       - name: Run Pullfrog
         if: steps.authorize.outputs.authorized == 'true'
         # Keep this bootstrap and PULLFROG_VERSION in the helper in sync.
-        uses: pullfrog/pullfrog@00ef3986c7a9f5e09f94345df46d2e7856cfff68 # v0.1.153
+        uses: pullfrog/pullfrog@fc2bd4f6df921d1f77adb150f73cdba1caa85b30 # v0.1.168
         with:
           prompt: ${{ steps.authorize.outputs.payload }}
           model: openai/gpt-sol
@@ -86,7 +86,7 @@ jobs:
       - name: Review the pull request
         if: steps.authorize.outputs.authorized == 'true'
         # Keep this pin and PULLFROG_VERSION in the command helper in sync.
-        uses: pullfrog/pullfrog@00ef3986c7a9f5e09f94345df46d2e7856cfff68 # v0.1.153
+        uses: pullfrog/pullfrog@fc2bd4f6df921d1f77adb150f73cdba1caa85b30 # v0.1.168
         with:
           prompt: ${{ inputs.prompt }}
           push: disabled
