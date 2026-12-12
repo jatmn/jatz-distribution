@@ -11,7 +11,7 @@ local constants = require("prototypes.constants")
 local tile_collision_masks = require("__base__/prototypes/tile/tile-collision-masks")
 
 local name = constants.road
-local art = "__jatz-distribution__/assets/roads/pavement/"
+local art = "__" .. constants.mod_name .. "__/" .. constants.road_pavement
 local stone_path = data.raw.tile["stone-path"]
 
 -- Road stacks to 250 and a rocket lifts 2 stacks of it by default (startup settings). The weight is

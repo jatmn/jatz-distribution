@@ -32,6 +32,7 @@ return {
   -- The road a depot lays under its loading zone sign (prototypes/roads.lua, scripts/depot-road.lua).
   depot_road = "jatz-depot-road",
   road_art = "assets/roads/yuoki-railways/",
+  road_pavement = "assets/roads/pavement/",
   -- Collision layer on off-road tiles, which freighter drones cannot cross.
   off_road_layer = "jatz_off_road",
   -- With Asphalt Roads Patched, obstacles a freighter must go around or under.

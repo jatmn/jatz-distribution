@@ -1,4 +1,4 @@
-"""Build the editable Quinityn freighter master. Run with Blender 4.3+."""
+"""Recreate the original pre-Shutter freighter for reference in .local/legacy-freighter/."""
 import math
 import random
 from pathlib import Path
@@ -6,7 +6,9 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 
-ROOT = Path(__file__).resolve().parents[1]
+# The Shutter master is edited directly in Blender. Keep both legacy outputs separate.
+OUTPUT = Path(__file__).resolve().parents[3] / ".local" / "legacy-freighter"
+OUTPUT.mkdir(parents=True, exist_ok=True)
 random.seed(1977)
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.object.delete(use_global=False)
@@ -702,11 +704,11 @@ shadow_mat.node_tree.links.new(emission.outputs[0],output.inputs["Surface"])
 
 root.rotation_euler[2]=math.radians(-225)
 bpy.context.view_layer.update()
-bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'source'/'quinityn-freighter.blend'))
+bpy.ops.wm.save_as_mainfile(filepath=str(OUTPUT / "quinityn-freighter.blend"))
 scene.render.resolution_x=768
 scene.render.resolution_y=768
 scene.render.image_settings.file_format="PNG"
 scene.render.image_settings.color_mode="RGBA"
 scene.render.image_settings.color_depth="8"
-scene.render.filepath=str(ROOT/'previews'/'model-first-pass.png')
+scene.render.filepath=str(OUTPUT / "model-first-pass.png")
 bpy.ops.render.render(write_still=True)
