@@ -1,0 +1,2 @@
+  Graphics:
+    - Gave the freighter a shorter hood, recessed headlights and a steel bumper. Smooth cargo panels make the load color easier to see.

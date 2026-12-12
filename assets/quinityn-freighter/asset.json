@@ -1,6 +1,6 @@
 {
   "asset": "Quinityn sealed freighter",
-  "revision": 3,
+  "revision": 4,
   "created": "2026-11-01",
   "renderer": "Blender 4.3.2 Cycles CPU",
   "directions": 64,
@@ -41,7 +41,7 @@
     ]
   },
   "concept_sha256": "34a919877285ae1eaa807ccaeba8c38e469b26ab427766d0b382643ccf178caa",
-  "reconstruction_note": "Editable reconstruction with armored cab framing and inset paint panels, clear circular service fan, worn materials and smoky armored glass. Unseen surfaces remain interpreted.",
+  "reconstruction_note": "Shutter freighter with a short hood, recessed lamps, a steel impact plate and smooth cargo lids. The exposed service fan separates the cab from the three sealed bays.",
   "factorio_scale": 0.395,
   "tiles_per_blender_unit": 0.4,
   "apply_projection": false
