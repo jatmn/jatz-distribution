@@ -1,2 +1,0 @@
-  Graphics:
-    - Replaced the slag road tiles with worn brown pavement and crushed-stone edges. Darker tires help the freighter stand out in its own shadow.

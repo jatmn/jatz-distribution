@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.1.14](https://github.com/jatmn/jatz-distribution/compare/v0.1.13...v0.1.14) (2026-12-12)
+
+
+### Bug Fixes
+
+* edge worn pavement with crushed stone and darken freighter tires ([#183](https://github.com/jatmn/jatz-distribution/issues/183)) ([b27efe9](https://github.com/jatmn/jatz-distribution/commit/b27efe9db7a606285fa980032be344f23fab7e4e))
+* give the freighter a short hood and smooth cargo bays ([#182](https://github.com/jatmn/jatz-distribution/issues/182)) ([cd323ce](https://github.com/jatmn/jatz-distribution/commit/cd323ce50c7fd2ea60715accbe72b33d0130c167))
+* lower Rotary depots and align round tanks with their pipes ([#181](https://github.com/jatmn/jatz-distribution/issues/181)) ([30eb9ae](https://github.com/jatmn/jatz-distribution/commit/30eb9ae6679c19980595005002fa9fa7df10b8ad))
+
+
+### Performance
+
+* optimize mega-scale UPS hot paths and fix storage memory leaks ([#175](https://github.com/jatmn/jatz-distribution/issues/175)) ([a278843](https://github.com/jatmn/jatz-distribution/commit/a278843e93c1196ff2028f64a75bdd01e19b7ced))
+
+
+### Refactoring
+
+* modularize logistics and depot GUI scripts ([#177](https://github.com/jatmn/jatz-distribution/issues/177)) ([b337426](https://github.com/jatmn/jatz-distribution/commit/b3374263cf6fa21db47dc6e3d7c040a2e62fb12f))
+
+
+### Tests
+
+* add stateful property-test invariant fuzzer and fix P-then-R removal leak ([#176](https://github.com/jatmn/jatz-distribution/issues/176)) ([926d8af](https://github.com/jatmn/jatz-distribution/commit/926d8af57f76b6d12b7ff72a308ff3be93f96b8a))
+* prune redundant tests and cut Mod/UPS CI test runtime in half ([#178](https://github.com/jatmn/jatz-distribution/issues/178)) ([23f3448](https://github.com/jatmn/jatz-distribution/commit/23f3448fa1268b00c5ff57e469421a2496f43c63))
+
+
+### CI
+
+* **release:** backport shared note-copy and date guards ([#174](https://github.com/jatmn/jatz-distribution/issues/174)) ([daa914d](https://github.com/jatmn/jatz-distribution/commit/daa914df0df2c2e3bf88b0aa3cb19b5e3f14ad47))
+* **release:** port settled release-metadata backlog fixes ([#179](https://github.com/jatmn/jatz-distribution/issues/179)) ([d541265](https://github.com/jatmn/jatz-distribution/commit/d541265a9eb06c71e384917f2e7921c9006a0548))
+* **release:** stamp Pacific refresh date in changelog and info.json ([#171](https://github.com/jatmn/jatz-distribution/issues/171)) ([731b643](https://github.com/jatmn/jatz-distribution/commit/731b643cd7fd721ca75f3816b9fa3c656d192828))
+
 ## [0.1.13](https://github.com/jatmn/jatz-distribution/compare/v0.1.12...v0.1.13) (2026-12-06)
 
 
