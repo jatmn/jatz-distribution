@@ -124,9 +124,11 @@ for role in ['fuel','liquid-provider','liquid-request','liquid-buffer']:
  for heading in range(4):
   root.rotation_euler.z=-heading*math.pi/2;bpy.context.view_layer.update();dg=bpy.context.evaluated_depsgraph_get()
   if role=='fuel':
-   drum=bpy.data.objects['Pressure drum']
+   drum=bpy.data.objects['Pressure drum'].evaluated_get(dg)
+   # A mesh can move relative to its origin. Use the center of its evaluated bounds.
+   drum_center=drum.matrix_world @ (sum((Vector(corner) for corner in drum.bound_box),Vector())/8)
    axis_center=sum(((tanks[0].matrix_world@v.co).xy for v in tanks[0].data.vertices[64:128]),Vector((0,0)))/64
-   assert (drum.matrix_world.translation.xy-axis_center).length<1e-5,(role,heading,'drum shifted off tank')
+   assert (drum_center.xy-axis_center).length<1e-5,(role,heading,'drum shifted off tank')
   cache.clear()
   for a,b in pairs:assert not tree(a).overlap(tree(b)),(role,heading,a,b,'projected geometry collision')
   for route,record in zip(routes,route_checks):

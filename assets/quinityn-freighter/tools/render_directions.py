@@ -60,6 +60,12 @@ for material in bpy.data.materials:
 # The depot roof and pipe adapters change shape as the assembly turns.
 # Project them along the same sun rays that light the building.
 sun = root.get("shadow_sun")
+# Only the 1x1 machines and original freighter use the legacy projection.
+if root.get("tile_size") == 3 and (
+    not isinstance(sun, bpy.types.Object) or sun.type != "LIGHT" or sun.data.type != "SUN"
+    or sun.name not in scene.objects
+):
+    raise ValueError("Rotary depots require a shadow_sun reference to a Sun light in the scene")
 shadow_x, shadow_y = 0.5, 2/3
 if sun:
     ray = sun.matrix_world.to_3x3().col[2]
@@ -87,7 +93,7 @@ for obj in parts:
     vertices = np.empty(len(mesh.vertices)*3, dtype=np.float32)
     mesh.vertices.foreach_get("co", vertices)
     vertices = vertices.reshape(-1,3)
-    matrix = np.array(obj.matrix_world)
+    matrix = np.array(evaluated.matrix_world)
     vertices = vertices @ matrix[:3,:3].T + matrix[:3,3]
     shadow_sources.append((obj, len(mesh.vertices)))
     all_vertices.append(vertices)
@@ -144,7 +150,7 @@ for direction in range(args.start, args.end):
                 assert len(mesh.vertices) == count, "Shadow topology changed between headings"
                 points = np.empty(count*3, dtype=np.float32)
                 mesh.vertices.foreach_get("co", points)
-                matrix = np.array(obj.matrix_world)
+                matrix = np.array(evaluated.matrix_world)
                 points = points.reshape(-1,3) @ matrix[:3,:3].T + matrix[:3,3]
                 projected[offset:offset+count,0] = points[:,0] + points[:,2]*shadow_x
                 projected[offset:offset+count,1] = points[:,1] + points[:,2]*shadow_y

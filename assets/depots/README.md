@@ -105,7 +105,7 @@ Open `source/<role>-3.blend`. Things to preserve:
 - **Liquid Provider and Liquid Request** have a cast collar that follows the connector picture's vertical offset. Leave 0.115 tile of pipe between the collar and the socket sleeve in the front and both side views. The north fitting sits behind the tank.
 - **Paint materials** feed the role, clamp and housing coverage outputs. Wear lives in the untinted materials.
 
-**Edit the Rotary models directly.** Running `tools/build_depots.py` for a depot overwrites the master with an older design. The old `lower_depots.py` pass is already accounted for. The assembly's `height_scale` and `height_pivot` tell the inspector where to probe the lowered cargo openings and Fuel chute. The new hatches and valves have their own geometry above this frame.
+**Edit the Rotary models directly.** Running `tools/build_depots.py` for a depot overwrites the master with an older design. The original frame was already scaled by 0.6 above a `height_pivot` of 0.75 tile. Rotary lowered that frame again. The combined `height_scale` for the inspector’s clearance probes is 0.201 for item depots (0.6 × 0.335) and 0.216 for Fuel and liquid depots (0.6 × 0.36). Preserve those values. `lower_depots.py` is a one-time pass for older, unlowered models and rejects these masters. The new hatches and valves have their own geometry above this frame.
 
 ## Re-rendering the sprites
 
