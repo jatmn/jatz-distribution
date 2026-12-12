@@ -4,7 +4,7 @@
   "master": "assets/depots/source/liquid-provider-3.blend",
   "master_sha256": "82c3c2c054ebb5547dbd37fb2e5aae3e134ea9a36be02c879750228a580becee",
   "builder_sha256": "74a72455b8e2a0980d358d05694b8498f94aeea3f23f936c33a2902a7b532bee",
-  "renderer_sha256": "b349725903f95d649d6dac4ef889a48a68450bb5e134e8fad0189e615d5b4f87",
+  "renderer_sha256": "456d2aa7ff35f1eb156f787aa3b8cef32c1a3073be5656bcdf749cc4fcff6375",
   "profile": "depot",
   "seed": 11,
   "resolution": 2048,

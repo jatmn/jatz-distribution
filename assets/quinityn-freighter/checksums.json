@@ -32,7 +32,7 @@
   "tools/create_preview.py": "e6c9a1eba5591ab2afb0eb4bbadf3b9424d97a34145cf0b07ffba80b10e4ac70",
   "tools/inspect_geometry.py": "41f5a8f0cd39c1306ff3ccc1d948afccd5b5b55dd81c21504457150943aa50e6",
   "tools/package_sprites.py": "5aa837bacd93390fd6dd177938a0338d1a94373d5aedcfa6bea1952c1c3a8abe",
-  "tools/render_directions.py": "b349725903f95d649d6dac4ef889a48a68450bb5e134e8fad0189e615d5b4f87",
+  "tools/render_directions.py": "456d2aa7ff35f1eb156f787aa3b8cef32c1a3073be5656bcdf749cc4fcff6375",
   "tools/render_freighter.py": "58892721a5668c152f85399da61ca651d4d5da7d42c0e15467133159b0a74c11",
   "tools/validate_assets.py": "b0c23cbc4ddaa07292dcd820a6a4c0e6ea25311a118693db0e240246d75326ec"
 }
