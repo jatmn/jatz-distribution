@@ -266,21 +266,4 @@ Blender 4.3.2 on Linux rendered [all 64 headings](../assets/quinityn-freighter/p
 
 Factorio 2.1.25 headless passed the freighter fixture with all 64 directions and the alternate palette. The packaged mod passed with the base game and Space Age. In both runs the drivable freighter covered 28.5 tiles and the delivery freighter delivered 30 iron plates by road.
 
-**Graphical review pending.** The 2.1.23 demo rejected the fixture map. Check the turn through north, load colors, day and night shadows, driving and selection boxes in the [full client](testing.md#freighter). The screenshots and graphical results below cover the previous design.
-
-**November 1, 2026.** Tested artwork commit `bc9dfc0`. Environment: Factorio 2.1.24 (build 87808) full client, Windows 11, Direct3D 11, AMD Radeon 780M.
-
-![Default, alternate and single-layer colors](images/freighter-palettes.jpg)
-
-| Check | Result |
-| --- | --- |
-| All 64 directions at two zoom levels match the exported frames, including the 63→0 wrap | Passed |
-| In-game size (20% smaller than the first version) | Passed |
-| Armored cab, fan, glass and wear details | Passed |
-| Tint isolation (default, alternate, white, black and each layer alone) | Passed |
-| Shadows at eight compass headings and at night | Passed |
-| Driving forward, in full circles and in reverse | Passed |
-| Selection and collision boxes | **Failed** in this artwork fixture, which inherits the base car's boxes (they cover only the middle of the truck). The mod's freighter now uses a 1.5 × 4.5 tile box measured from the sprites (scaled with the sprites to 60% in game); that still needs a graphical check (see Mod above). |
-| Wheel animation | Not implemented yet (one static frame per direction) |
-
-![Default and alternate trucks driving](images/freighter-driving.jpg)
+**Graphical review pending.** The 2.1.23 demo rejected the fixture map. Check the turn through north, load colors, driving and day and night shadows in the [full client](testing.md#freighter). Use the packaged mod to check selection and collision boxes. The art fixture inherits the base car’s boxes, which cover only the middle of the truck.
