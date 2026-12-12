@@ -68,7 +68,7 @@ Look for the round hatch on item depots. Red marks a provider, blue a request de
 
 Within a second, a freighter sets off for a provider depot that has the item. It stops for about a second to load what the request depot still needs and has room for, up to two stacks (more with item capacity research), then drives back, unloads and parks in the slot again. If one freighter or one provider isn't enough, the depot sends more, usually one a second, each to the next provider that still has some.
 
-A freighter's cargo bays are light grey while empty and turn the color of its cargo when it loads, like a pipe window: water blue, copper orange, sulfur yellow, and so on. Cargo without an obvious color keeps the truck's slate blue.
+Look at the smooth lids on the three bays behind the cab fan to spot a loaded freighter. The lids and side doors are light grey when empty and take on the cargo's color when loaded, such as blue for water, orange for copper or yellow for sulfur. Cargo without an obvious color keeps the truck's slate blue.
 
 ### Full loads only
 

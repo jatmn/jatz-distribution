@@ -34,7 +34,9 @@ A depot lays `jatz-depot-road` under its loading zone when the tile needs road (
 - Unowned depot road (from a cloned area) is adopted. A replaced depot passes its record on (`depot_road.replaced`).
 - Old records migrate (`storage.depot_roads_version`).
 
-## Freighter size
+## Freighter artwork and size
+
+The drivable car and delivery units use the same [Shutter freighter](../../assets/quinityn-freighter/README.md). Its short hood and steel bumper turn with the body around the original pivot. The broad lids and side doors use the cargo mask. The locks, grille, lamps and bumper stay in the base layer. The renderer projects the ground shadow from the model’s fixed sun, as it does for the Rotary depots.
 
 The freighter is drawn at 60% of the artwork's scale (the owner's choice). One scale serves the drivable and delivering freighters, so they match. The delivering freighter's collision box is a fixed 0.2 tiles each way so it fits a one-tile road. Change the size only via `constants.freighter_scale`, never in the artwork's helper (`assets/quinityn-freighter/factorio/freighter-animation.lua`), which keeps its own scale and checksum.
 

@@ -2,14 +2,14 @@
 
 ![Quinityn freighter](masters/hero-default-palette.png)
 
-An armored eight-wheel freight truck with three cargo bays and an exposed power unit. The sprites are rendered from an editable Blender model in 64 directions, with three tintable paint layers and a matching ground shadow.
+The Shutter freighter has a short hood, recessed headlights and a steel bumper with a central impact plate. Behind the exposed power unit, each of the three cargo bays has two smooth lids and a central lock. The sprites are rendered from an editable Blender model in 64 directions, with three tintable paint layers and a matching ground shadow.
 
 ## Files
 
 | Path | Contents |
 | --- | --- |
 | `source/quinityn-freighter.blend` | **The editable model.** Open this in Blender to make changes. |
-| `source/approved-concept.png` | The approved concept art the model is based on. Keep it unchanged. |
+| `source/approved-concept.png` | Original concept art. Preserve it as a reference for the eight-wheel chassis. |
 | `source/modeling-turnaround.png` | AI-generated front/back/side/top reference used to model unseen surfaces |
 | `source/*-prompt.txt` | Prompts used to generate the two images above |
 | `sheets/` | **Game sprites.** 4096×4096 atlases of 512×512 frames: `base`, three paint masks, `shadow`, and a default-color `preview` |
@@ -60,7 +60,7 @@ You need Blender 4.3.2, whose Python must include NumPy, plus Python 3.13 with t
 
 1. Open `source/quinityn-freighter.blend`. The object `Freighter | rotate this assembly` holds the whole truck. The model faces +Y (north). The camera is orthographic at a 45° elevation with scale 15.8.
 2. Edit geometry or materials. Paint materials start with `PAINT` and feed the cab, trim and cargo coverage outputs that become the masks. Keep those outputs intact. The `Surface pigment` ramp is neutralized during sprite rendering, so wear and glass shading are preserved.
-3. `tools/build_master.py` can rebuild the model from scratch, but it **overwrites** the `.blend`. If you edit the file by hand, either carry the change into the builder or don't run it.
+3. Edit the master directly. Keep the assembly’s `shadow_sun` reference pointed at the fixed sun so the ground shadow follows the lighting as the truck turns. **Do not run `tools/build_master.py` on this master.** It overwrites the file with the earlier design.
 4. After geometry changes near the fan, run the clearance check. It needs at least 0.04 Blender units of gap to the cab and cargo:
 
    ```sh
@@ -77,13 +77,15 @@ A=assets/quinityn-freighter
 python3 $A/tools/render_freighter.py        # add --blender /path/to/blender if needed
 .venv/bin/python $A/tools/package_sprites.py
 .venv/bin/python $A/tools/create_preview.py
+.venv/bin/python tools/make_icons.py --area freighter
 .venv/bin/python $A/tools/validate_assets.py
-.venv/bin/python tools/make_icons.py
 ```
 
 `render_freighter.py` renders all 64 directions and the 2048px presentation render with the recorded settings. Before rendering, it saves the model's SHA-256 in a local `masters/render-inputs.json`. `package_sprites.py` only packages renders whose record matches the committed model, and copies that hash into `validation.json`. CI compares it with the model, so a model edited without re-rendering is caught.
 
 The renderer skips directions that already have output, so the driver refuses to resume over renders from another, or an unknown, model. Before re-rendering a changed model, delete the local `masters/exr`, `masters/shadow-silhouettes` and `masters/render-inputs.json`. Rendering 64 directions takes a while on CPU, and an interrupted run resumes where it stopped.
+
+After a model change, also [regenerate the freighter wreck](../depots/README.md#remnants) with `--name freighter`. Move the wreck’s local `masters/` and `frames/` out of the asset tree before running `validate_assets.py` so the checksum manifest covers only published files.
 
 The default palette appears in five places: `asset.json`, `factorio/freighter-animation.lua`, `tools/package_sprites.py`, `tools/create_preview.py` (as hex colors) and `remnants/freighter/asset.json` (the wreck's preview sheet). Change them together.
 

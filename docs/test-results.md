@@ -260,7 +260,13 @@ The screenshots below, in the README and on the Mod Portal page show the earlier
 
 ![Paint layers changed one at a time](images/depots-paint-channels.jpg)
 
-## Freighter: passed, with one known issue
+## Shutter freighter (December 11, 2026)
+
+Blender 4.3.2 on Linux rendered [all 64 headings](../assets/quinityn-freighter/previews/all-64-directions.png) and the [eight wreck views](../assets/quinityn-freighter/remnants/freighter/previews/directions.png). The fan cleared the cargo bays by 0.055 Blender units and the cab by 0.065. The sprite validator checked all 384 atlas cells, including the three neutral paint masks, against the exported frames.
+
+Factorio 2.1.25 headless passed the freighter fixture with all 64 directions and the alternate palette. The packaged mod passed with the base game and Space Age. In both runs the drivable freighter covered 28.5 tiles and the delivery freighter delivered 30 iron plates by road.
+
+**Graphical review pending.** The 2.1.23 demo rejected the fixture map. Check the turn through north, load colors, day and night shadows, driving and selection boxes in the [full client](testing.md#freighter). The screenshots and graphical results below cover the previous design.
 
 **November 1, 2026.** Tested artwork commit `bc9dfc0`. Environment: Factorio 2.1.24 (build 87808) full client, Windows 11, Direct3D 11, AMD Radeon 780M.
 
