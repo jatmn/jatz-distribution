@@ -1,4 +1,15 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.1.14
+Date: 2026-12-11
+  Graphics:
+    - Replaced the slag road tiles with worn brown pavement and crushed-stone edges. Darker tires help the freighter stand out in its own shadow.
+    - Lowered depot roofs so you can see more of the buildings behind them. Updated the perspective and shadows in all four directions.
+    - Gave item depots rotary hatches and liquid depots round tanks with handwheels. The Fuel depot now has a compact tank beside its hopper.
+    - Gave the freighter a shorter hood, recessed headlights and a steel bumper. Smooth cargo panels make the load color easier to see.
+  Bugfixes:
+    - An open depot panel, including a depot ghost, follows changes made elsewhere: the requested item or fluid, the circuit condition, and a ghost's settings.
+    - Changing a circuit comparator or signal keeps a constant that was saved while that number was still being typed.
+---------------------------------------------------------------------------------------------------
 Version: 0.1.13
 Date: 2026-12-06
   Bugfixes:
