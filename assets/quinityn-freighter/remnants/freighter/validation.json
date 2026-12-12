@@ -2,7 +2,7 @@
   "name": "freighter",
   "asset_sha256": "bdfc09529c0f99bb700835a54396fece0782306947de493c62ff42af9e692832",
   "master": "assets/quinityn-freighter/source/quinityn-freighter.blend",
-  "master_sha256": "cafc8447941eb8836f3813b5fd78c311fb3df4ba31cdcc90d9049ee01bafaa0e",
+  "master_sha256": "aa78d721f9d32f781ae5aad8a7fcdae8529d4bc820f755b591032f1a1c823da4",
   "builder_sha256": "74a72455b8e2a0980d358d05694b8498f94aeea3f23f936c33a2902a7b532bee",
   "renderer_sha256": "456d2aa7ff35f1eb156f787aa3b8cef32c1a3073be5656bcdf749cc4fcff6375",
   "profile": "freighter",
@@ -15,7 +15,7 @@
       "sizes": {
         "1024": {
           "alpha_max_error": 2.8870999813079834e-08,
-          "neutral_rgb_mean_error": 0.00446181181013971,
+          "neutral_rgb_mean_error": 0.004461674287318073,
           "body_bbox": [
             231,
             190,
@@ -36,7 +36,7 @@
         },
         "512": {
           "alpha_max_error": 8.283229802064085e-08,
-          "neutral_rgb_mean_error": 0.004457691861881157,
+          "neutral_rgb_mean_error": 0.004457545987842597,
           "body_bbox": [
             116,
             93,
@@ -62,7 +62,7 @@
       "sizes": {
         "1024": {
           "alpha_max_error": 2.8870999813079834e-08,
-          "neutral_rgb_mean_error": 0.004562437512012808,
+          "neutral_rgb_mean_error": 0.004562342653723204,
           "body_bbox": [
             162,
             228,
@@ -83,7 +83,7 @@
         },
         "512": {
           "alpha_max_error": 8.776366655638412e-08,
-          "neutral_rgb_mean_error": 0.004545146836603919,
+          "neutral_rgb_mean_error": 0.0045449554082859864,
           "body_bbox": [
             79,
             112,
@@ -109,7 +109,7 @@
       "sizes": {
         "1024": {
           "alpha_max_error": 2.8870999813079834e-08,
-          "neutral_rgb_mean_error": 0.00482178294513766,
+          "neutral_rgb_mean_error": 0.004821608550911161,
           "body_bbox": [
             83,
             311,
@@ -130,7 +130,7 @@
         },
         "512": {
           "alpha_max_error": 8.718094968163115e-08,
-          "neutral_rgb_mean_error": 0.004804959146733848,
+          "neutral_rgb_mean_error": 0.004804711580711147,
           "body_bbox": [
             40,
             156,
@@ -156,7 +156,7 @@
       "sizes": {
         "1024": {
           "alpha_max_error": 2.8870999813079834e-08,
-          "neutral_rgb_mean_error": 0.005040961466208326,
+          "neutral_rgb_mean_error": 0.005040463938409047,
           "body_bbox": [
             167,
             196,
@@ -177,7 +177,7 @@
         },
         "512": {
           "alpha_max_error": 8.565140419136696e-08,
-          "neutral_rgb_mean_error": 0.005038591124434002,
+          "neutral_rgb_mean_error": 0.005038036935836423,
           "body_bbox": [
             82,
             96,
@@ -203,7 +203,7 @@
       "sizes": {
         "1024": {
           "alpha_max_error": 2.8870999813079834e-08,
-          "neutral_rgb_mean_error": 0.004553730552228739,
+          "neutral_rgb_mean_error": 0.0045535417997853225,
           "body_bbox": [
             231,
             156,
@@ -224,7 +224,7 @@
         },
         "512": {
           "alpha_max_error": 8.041632970634538e-08,
-          "neutral_rgb_mean_error": 0.004537073094994294,
+          "neutral_rgb_mean_error": 0.004536864380245455,
           "body_bbox": [
             116,
             76,
@@ -250,7 +250,7 @@
       "sizes": {
         "1024": {
           "alpha_max_error": 2.8870999813079834e-08,
-          "neutral_rgb_mean_error": 0.0034802726334640125,
+          "neutral_rgb_mean_error": 0.0034802163750133237,
           "body_bbox": [
             188,
             188,
@@ -271,7 +271,7 @@
         },
         "512": {
           "alpha_max_error": 8.72326193501749e-08,
-          "neutral_rgb_mean_error": 0.0034790728638545098,
+          "neutral_rgb_mean_error": 0.0034789911395377723,
           "body_bbox": [
             92,
             92,
@@ -297,7 +297,7 @@
       "sizes": {
         "1024": {
           "alpha_max_error": 2.8870999813079834e-08,
-          "neutral_rgb_mean_error": 0.0037370247082716976,
+          "neutral_rgb_mean_error": 0.0037370620463556886,
           "body_bbox": [
             100,
             311,
@@ -318,7 +318,7 @@
         },
         "512": {
           "alpha_max_error": 8.227404713068154e-08,
-          "neutral_rgb_mean_error": 0.003738907633926522,
+          "neutral_rgb_mean_error": 0.0037389052082765165,
           "body_bbox": [
             48,
             156,
@@ -344,7 +344,7 @@
       "sizes": {
         "1024": {
           "alpha_max_error": 2.8870999813079834e-08,
-          "neutral_rgb_mean_error": 0.004297368635194723,
+          "neutral_rgb_mean_error": 0.004297349579768548,
           "body_bbox": [
             172,
             223,
@@ -365,7 +365,7 @@
         },
         "512": {
           "alpha_max_error": 8.665499395821286e-08,
-          "neutral_rgb_mean_error": 0.004291243758783943,
+          "neutral_rgb_mean_error": 0.004291221325640649,
           "body_bbox": [
             84,
             109,

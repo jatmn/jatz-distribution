@@ -27,11 +27,12 @@ return {
   loading_zone = "__jatz-distribution__/assets/depots/loading-zone/loading-zone.png",
   -- With Space Age, the freighter's second recipe, fuelled with carbon (prototypes/freighter.lua).
   freighter_carbon_recipe = "jatz-quinityn-freighter-carbon",
-  -- The road tile, its item and recipe; Yuoki slag path art (assets/roads/README.md).
+  -- The road tile, its item and recipe; Yuoki item icon (assets/roads/README.md).
   road = "jatz-road",
   -- The road a depot lays under its loading zone sign (prototypes/roads.lua, scripts/depot-road.lua).
   depot_road = "jatz-depot-road",
   road_art = "assets/roads/yuoki-railways/",
+  road_pavement = "assets/roads/pavement/",
   -- Collision layer on off-road tiles, which freighter drones cannot cross.
   off_road_layer = "jatz_off_road",
   -- With Asphalt Roads Patched, obstacles a freighter must go around or under.

@@ -58,9 +58,9 @@ YuokiTani; currently maintained by jatmn. Copyright (C) YuokiTani and
 others, 2016-2020.
 
 Road artwork (included):
-  The road tile uses the slag path tile art from Yuoki Industries -
-  Railways, copied unchanged into assets/roads/yuoki-railways/ and shipped
-  in the mod:
+  The road item and monitor badge use pslag_icon.png from Yuoki
+  Industries - Railways. Only the icon and Licence.txt ship in the mod.
+  The following files are preserved unchanged in assets/roads/yuoki-railways/:
     slag1.png, slag2.png, slag4.png, concrete-inner-corner.png,
     concrete-outer-corner.png, concrete-side.png, concrete-u.png,
     concrete-o.png, pslag_icon.png

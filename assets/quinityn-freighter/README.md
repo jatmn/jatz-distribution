@@ -2,7 +2,7 @@
 
 ![Quinityn freighter](masters/hero-default-palette.png)
 
-The Shutter freighter has a short hood, recessed headlights and a steel bumper with a central impact plate. Behind the exposed power unit, each of the three cargo bays has two smooth lids and a central lock. The sprites are rendered from an editable Blender model in 64 directions, with three tintable paint layers and a matching ground shadow.
+The Shutter freighter has a short hood, recessed headlights and a steel bumper with a central impact plate. The dark rubber sidewalls and lighter tread blocks keep the wheels visible against worn pavement. Behind the exposed power unit, each of the three cargo bays has two smooth lids and a central lock. The sprites are rendered from an editable Blender model in 64 directions, with three tintable paint layers and a matching ground shadow.
 
 ## Files
 
@@ -60,7 +60,7 @@ You need Blender 4.3.2, whose Python must include NumPy, plus Python 3.13 with t
 
 1. Open `source/quinityn-freighter.blend`. The object `Freighter | rotate this assembly` holds the whole truck. The model faces +Y (north). The camera is orthographic at a 45° elevation with scale 15.8.
 2. Edit geometry or materials. Paint materials start with `PAINT` and feed the cab, trim and cargo coverage outputs that become the masks. Keep those outputs intact. The `Surface pigment` ramp is neutralized during sprite rendering, so wear and glass shading are preserved.
-3. Edit the master directly. Keep the assembly’s `shadow_sun` reference pointed at the fixed sun so the ground shadow follows the lighting as the truck turns. **Do not run `tools/build_master.py` on this master.** It overwrites the file with the earlier design.
+3. Edit the master directly. Keep the assembly’s `shadow_sun` reference pointed at the fixed sun so the ground shadow follows the lighting as the truck turns. Use `tools/render_freighter.py` to render the edited master. The historical `tools/build_master.py` only recreates the earlier design and its preview under `.local/legacy-freighter/` at the repository root.
 4. After geometry changes near the fan, run the clearance check. It needs at least 0.04 Blender units of gap to the cab and cargo:
 
    ```sh
