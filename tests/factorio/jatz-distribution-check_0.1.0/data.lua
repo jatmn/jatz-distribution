@@ -22,6 +22,27 @@ do
   )
 end
 
+-- The crushed stone must cover the concrete edge, including hazard stripes.
+do
+  local tiles = data.raw.tile
+  local road, depot = tiles["jatz-road"], tiles["jatz-depot-road"]
+  assert(depot.transition_merges_with_tile == road.name, "Loading zones should join road without a seam")
+  for _, name in ipairs({
+    "concrete",
+    "hazard-concrete-left",
+    "hazard-concrete-right",
+    "refined-concrete",
+    "refined-hazard-concrete-left",
+    "refined-hazard-concrete-right",
+  }) do
+    local floor = tiles[name]
+    local edge = floor.layer + (floor.transition_overlay_layer_offset or 0)
+    for _, tile in ipairs({ road, depot }) do
+      assert(tile.layer_group == floor.layer_group and tile.layer > edge, tile.name .. " should cover " .. name)
+    end
+  end
+end
+
 -- A sticker like fire, hitting every 10 ticks, mild enough not to upset the deliveries: the check
 -- mod sticks it to a freighter on its way to load, and loading must leave it, and the freighter it
 -- is stuck to, as they were (scripts/logistics.lua, repaint).

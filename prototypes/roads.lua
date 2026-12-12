@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: LGPL-3.0-only
--- Roads: the only ground dispatched freighters drive on. The road is a placeable floor tile
--- like stone path, drawn with the slag path art from Yuoki Industries - Railways
--- (assets/roads/README.md; CC BY-NC-SA 4.0, not covered by this file's licence).
+-- Both roads share a continuous pavement material and crushed-stone shoulders.
+-- Only the item icon uses the original Yuoki art (assets/roads/README.md).
 --
 -- Every other tile gets the "jatz_off_road" collision layer (prototypes/off-road.lua, run in
 -- data-final-fixes so tiles from every mod are included), and the freighter drone collides
@@ -12,7 +11,7 @@ local constants = require("prototypes.constants")
 local tile_collision_masks = require("__base__/prototypes/tile/tile-collision-masks")
 
 local name = constants.road
-local art = "__jatz-distribution__/" .. constants.road_art
+local art = "__jatz-distribution__/assets/roads/pavement/"
 local stone_path = data.raw.tile["stone-path"]
 
 -- Road stacks to 250 and a rocket lifts 2 stacks of it by default (startup settings). The weight is
@@ -43,18 +42,17 @@ local road = {
   layer_group = "ground-artificial",
   decorative_removal_probability = 1,
   variants = {
-    main = {
-      { picture = art .. "slag1.png", count = 16, size = 1 },
-      { picture = art .. "slag2.png", count = 4, size = 2, probability = 0.39 },
-      { picture = art .. "slag4.png", count = 4, size = 4, probability = 1 },
-    },
+    -- Keep patches and cracks continuous even where only a single tile fits.
+    material_texture_width_in_tiles = 16,
+    material_texture_height_in_tiles = 16,
+    material_background = { picture = art .. "asphalt.png", count = 1, scale = 0.5 },
     transition = {
       overlay_layout = {
-        inner_corner = { spritesheet = art .. "concrete-inner-corner.png", count = 8 },
-        outer_corner = { spritesheet = art .. "concrete-outer-corner.png", count = 8 },
-        side = { spritesheet = art .. "concrete-side.png", count = 8 },
-        u_transition = { spritesheet = art .. "concrete-u.png", count = 8 },
-        o_transition = { spritesheet = art .. "concrete-o.png", count = 1 },
+        inner_corner = { spritesheet = art .. "inner.png", count = 8, scale = 0.5 },
+        outer_corner = { spritesheet = art .. "outer.png", count = 8, scale = 0.5 },
+        side = { spritesheet = art .. "side.png", count = 8, scale = 0.5 },
+        u_transition = { spritesheet = art .. "u.png", count = 8, scale = 0.5 },
+        o_transition = { spritesheet = art .. "o.png", count = 8, scale = 0.5 },
       },
     },
   },

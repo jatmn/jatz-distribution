@@ -2,7 +2,7 @@
 
 ![Quinityn freighter](masters/hero-default-palette.png)
 
-The Shutter freighter has a short hood, recessed headlights and a steel bumper with a central impact plate. Behind the exposed power unit, each of the three cargo bays has two smooth lids and a central lock. The sprites are rendered from an editable Blender model in 64 directions, with three tintable paint layers and a matching ground shadow.
+The Shutter freighter has a short hood, recessed headlights and a steel bumper with a central impact plate. The dark rubber sidewalls and lighter tread blocks keep the wheels visible against worn pavement. Behind the exposed power unit, each of the three cargo bays has two smooth lids and a central lock. The sprites are rendered from an editable Blender model in 64 directions, with three tintable paint layers and a matching ground shadow.
 
 ## Files
 

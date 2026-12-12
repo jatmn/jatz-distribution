@@ -201,14 +201,14 @@ Then copy the zip from `dist/` into your [Factorio mods folder](https://wiki.fac
 
 - **Gameplay:** inspired by [Transport Drones](https://mods.factorio.com/mod/Transport_Drones) by Klonan.
 - **Visual style:** inspired by the Yuoki Industries family of mods. The freighter and depots are original models built in Blender for this mod; the concept art and design references are in [concepts/](concepts/README.md).
-- **Road artwork:** the slag path tiles from [Yuoki Industries - Railways](https://github.com/jatmn/Yuoki-Railways-Factorio-2.0), © YuokiTani and others, used under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+- **Road item icon and monitor badge:** from [Yuoki Industries - Railways](https://github.com/jatmn/Yuoki-Railways-Factorio-2.0), © YuokiTani and others, used under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 - Made by **jatmn**. Enjoying it? [Support jatmn on Ko-fi](https://ko-fi.com/jatmn).
 
 ## License
 
 Jat'z Distribution is licensed under the [GNU LGPL v3.0](COPYING.LESSER), the same license as Transport Drones. You're welcome to use, modify and share it, including in modpacks; modified versions you share must stay under the LGPL-3.0, with their source available and these notices intact.
 
-The road artwork in `assets/roads/yuoki-railways/` keeps its own CC BY-NC-SA 4.0 licence, so it can't be used commercially, and changed versions of it must be shared under the same licence. The in-game screenshots also show Factorio's own artwork, which remains Wube Software's. See [NOTICE](NOTICE) for the full details and attributions; the GPL text the LGPL builds on is in [COPYING](COPYING).
+The original slag path artwork in `assets/roads/yuoki-railways/` retains its CC BY-NC-SA 4.0 licence. Use it only for non-commercial purposes and share changes under the same licence. The in-game screenshots also show Factorio's own artwork, which remains Wube Software's. See [NOTICE](NOTICE) for the full details and attributions; the GPL text the LGPL builds on is in [COPYING](COPYING).
 
 ---
 
@@ -221,7 +221,7 @@ Start with [CONTRIBUTING.md](CONTRIBUTING.md), and read [AGENTS.md](AGENTS.md) b
 | `info.json`, `settings.lua`, `data.lua`, `data-final-fixes.lua`, [`prototypes/`](prototypes/), `control.lua`, [`scripts/`](scripts/), [`locale/`](locale/), [`migrations/`](migrations/) | The mod itself. The repository root is the mod's root, so it uses the sprite helpers and sheets in `assets/` directly |
 | [`assets/quinityn-freighter/`](assets/quinityn-freighter/README.md) | Freighter Blender model, game sprites, Lua helper and render tools |
 | [`assets/depots/`](assets/depots/README.md) | Depot, road network monitor and road tunnel Blender models, pipe connector, wrecks, game sprites, Lua helpers and render tools, plus the archived 1×1 depots |
-| [`assets/roads/`](assets/roads/README.md) | The road tile art, from Yuoki Industries - Railways (CC BY-NC-SA 4.0) |
+| [`assets/roads/`](assets/roads/README.md) | Worn pavement, crushed-stone edges and the Yuoki item icon |
 | [`concepts/`](concepts/README.md) | Approved concept art for the depots, with links to the freighter concept |
 | [`docs/`](docs/) | [Player guide](docs/guide.md), [design notes](docs/design/), [runtime states](docs/runtime-state.md), [testing](docs/testing.md), [test results](docs/test-results.md), [UPS benchmark](docs/benchmark.md), [releases](docs/releases.md) and README images |
 | [`portal/`](portal/README.md) | The Mod Portal page: summary, description and screenshots, synced by each release. This README follows it |

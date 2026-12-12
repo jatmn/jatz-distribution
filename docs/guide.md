@@ -41,6 +41,7 @@ A freighter already out keeps the load size it set off with. A **Freighters** pa
 
 Freighters drive **only on road**. Road is a floor tile you craft and place like stone path; it's in our row of the crafting menu. It stacks to 250, and with Space Age a rocket carries two stacks of it (500) to a space platform: **Road stack size** and **Road rocket capacity (stacks)** under **Settings → Mod settings → Startup**. You run 50% faster on road.
 
+- Look for dark, patched pavement edged with crushed stone. The stones overlap nearby concrete but add no driving space. One tile is wide enough for a freighter.
 - A depot lays a road tile under its loading zone sign when the tile needs road, except on space platforms. Road that ends one tile away connects. Removing the depot puts back the ground that was there, unless you laid your own tile over it.
 - Only belts, pipes and train tracks can be built on Jat'z road. Nothing else can, not even depots (only their loading zone sits on road), and road can't be laid under buildings.
 - Road can't be laid through cliffs: use [road tunnels](#road-tunnels).

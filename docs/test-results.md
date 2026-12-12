@@ -260,7 +260,9 @@ The screenshots below, in the README and on the Mod Portal page show the earlier
 
 ![Paint layers changed one at a time](images/depots-paint-channels.jpg)
 
-## Shutter freighter (December 11, 2026)
+## Pavement and Shutter freighter (December 11, 2026)
+
+The worn pavement repeats every 16 tiles. The five crushed-stone transition sheets cover sides, both corner shapes, three-sided gaps and enclosed tiles. A local Factorio 2.1.25 headless fixture checked player and depot roads one, two and four tiles wide against stone path and concrete in both placement orders. All 108 base and 144 Space Age layouts preserved the tiles and ranked road edges above the adjoining floors. Check the edges, loading-zone joins and darker tires on dry dirt and concrete in the graphical client.
 
 Blender 4.3.2 on Linux rendered [all 64 headings](../assets/quinityn-freighter/previews/all-64-directions.png) and the [eight wreck views](../assets/quinityn-freighter/remnants/freighter/previews/directions.png). The fan cleared the cargo bays by 0.055 Blender units and the cab by 0.065. The sprite validator checked all 384 atlas cells, including the three neutral paint masks, against the exported frames.
 

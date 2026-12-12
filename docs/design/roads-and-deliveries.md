@@ -12,6 +12,8 @@ Trip, search, undo and road states: [runtime state](../runtime-state.md). Relate
 
 ## Road tiles and collision layers
 
+Both Jat'z tiles share [one repeating pavement texture](../../assets/roads/README.md). The depot tile merges its edges with the player tile so a loading zone does not get a border across the lane. Their crushed-stone overlays use ground-artificial layers 61 and 62, above concrete and its hazard markings. Only the pavement tile counts for routing.
+
 - `jatz-road` and the hidden `jatz-depot-road` carry `jatz_road`. Asphalt Roads Patched's plain and marked tiles also count as road when installed, and keep their native collision masks. `prototypes/off-road.lua` gives every remaining tile `jatz_off_road`.
 - `scripts/road-tiles.lua` derives the runtime road set from the pathfinder's collision layer when Asphalt Roads Patched is enabled. Loading zones, tile events, tunnels and monitors share it.
 - `scripts/asphalt-obstacles.lua` registers structures that stand on asphalt, including when the asphalt is laid under a structure or already occupied in a save. It remembers their footprint so Factorio's destruction notification can reopen routes even after a script removes a structure silently. Monitors continue to count depots by connected road tiles.
