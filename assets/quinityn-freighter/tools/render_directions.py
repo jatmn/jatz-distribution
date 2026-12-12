@@ -57,20 +57,29 @@ for material in bpy.data.materials:
         ramp.elements[0].color = (.30, .30, .30, 1)
         ramp.elements[1].color = (1, 1, 1, 1)
 
-# Rigid assets can reuse one evaluated mesh. Driven shape keys (depot pipes)
-# must be evaluated again at each heading before projecting their shadows.
+# The depot roof and pipe adapters change shape as the assembly turns.
+# Project them along the same sun rays that light the building.
+sun = root.get("shadow_sun")
+shadow_x, shadow_y = 0.5, 2/3
+if sun:
+    ray = sun.matrix_world.to_3x3().col[2]
+    shadow_x, shadow_y = -ray.x / ray.z, -ray.y / ray.z
 root.rotation_euler[2] = 0
 bpy.context.window.scene = scene
 bpy.context.view_layer.update()
 depsgraph = bpy.context.evaluated_depsgraph_get()
-dynamic_geometry = any(obj.type == "MESH" and obj.data.shape_keys and
-                       obj.data.shape_keys.animation_data and
-                       obj.data.shape_keys.animation_data.drivers for obj in root.children)
+parts = root.children_recursive if sun else root.children
+dynamic_geometry = any(
+    (obj.animation_data and obj.animation_data.drivers) or
+    (obj.type == "MESH" and obj.data.shape_keys and obj.data.shape_keys.animation_data and
+     obj.data.shape_keys.animation_data.drivers)
+    for obj in parts
+)
 shadow_sources = []
 all_vertices = []
 all_faces = []
 offset = 0
-for obj in root.children:
+for obj in parts:
     if obj.type not in {"MESH", "CURVE"}:
         continue
     evaluated = obj.evaluated_get(depsgraph)
@@ -137,14 +146,14 @@ for direction in range(args.start, args.end):
                 mesh.vertices.foreach_get("co", points)
                 matrix = np.array(obj.matrix_world)
                 points = points.reshape(-1,3) @ matrix[:3,:3].T + matrix[:3,3]
-                projected[offset:offset+count,0] = points[:,0] + points[:,2]*0.5
-                projected[offset:offset+count,1] = points[:,1] + points[:,2]*(2/3)
+                projected[offset:offset+count,0] = points[:,0] + points[:,2]*shadow_x
+                projected[offset:offset+count,1] = points[:,1] + points[:,2]*shadow_y
                 offset += count
                 evaluated.to_mesh_clear()
         else:
             cosine, sine = math.cos(angle), math.sin(angle)
-            projected[:,0] = cosine*vertices[:,0] - sine*vertices[:,1] + vertices[:,2]*0.5
-            projected[:,1] = (sine*vertices[:,0] + cosine*vertices[:,1])*args.projection_y_scale + vertices[:,2]*(2/3)
+            projected[:,0] = cosine*vertices[:,0] - sine*vertices[:,1] + vertices[:,2]*shadow_x
+            projected[:,1] = (sine*vertices[:,0] + cosine*vertices[:,1])*args.projection_y_scale + vertices[:,2]*shadow_y
         projected[:,2] = 0.001
         shadow_mesh.vertices.foreach_set("co", projected.astype(np.float32).ravel())
         shadow_mesh.update()

@@ -96,18 +96,16 @@ Open `source/<role>-3.blend`. Things to preserve:
 
 - **`Depot | rotate this assembly`** holds the building and rotates it through 0°, 90°, 180° and 270°.
 - **`PROJECTION | tile grid compensation`** stretches world Y by √2 so ground tiles project evenly. Keep it above the rotating assembly.
+- **`Raised machinery`** holds the hatch or tank hardware. Its drivers shorten the axis facing the camera as the assembly turns. Fuel uses separate pivots for the tank and hopper so both stay centered on their supports. The foundation, belt and pipe sockets stay on the square tile grid.
+- **Round tanks** sit on circular bases. The Liquid Buffer shell has a flat seat below the rim for the two front adapters. Fuel has a separate foundation for the hopper and round pads for the circuit connection. Keep the space beside the tank free so the exposed fitting stays visible.
+- **`Depot sunlight`** lights the model from the left. The rotating assembly's `shadow_sun` property points to this light. The renderer projects every part of the assembly along its rays, including the driven roof and pipe adapters.
 - **The camera** is fixed: orthographic, 45° elevation, scale 7.5. One Blender unit is one game tile, and the model faces +Y (north).
 - **`SOCKET` empties** mark the pipe ports. Pipes must visibly reach the tank.
 - **Pipe shape keys and drivers** keep the pipe diameter and seam matched to vanilla pipes in every direction. They read the assembly rotation, so preserve them when editing tanks or pipe routes.
+- **Liquid Provider and Liquid Request** have a cast collar that follows the connector picture's vertical offset. Leave 0.115 tile of pipe between the collar and the socket sleeve in the front and both side views. The north fitting sits behind the tank.
 - **Paint materials** feed the role, clamp and housing coverage outputs. Wear lives in the untinted materials.
 
-`tools/build_depots.py` rebuilds the models from scratch, but it **overwrites** the `.blend` files. If you edit a file by hand, either carry the change into the builder or don't run it. Use `--role fuel` (for example) to limit a build or render to one depot.
-
-**The masters are lowered.** The depots stood taller than the game's own 3×3 buildings and hid what stood behind them, so `tools/lower_depots.py` squashed every master above 0.75 (the top of the pipes, their adapters, belts and loading floor, which don't move) to 0.6 of its height (the owner's choice, November 7, 2026): item depots rise about 0.9 tiles above their footprint, liquid depots about 0.7. The assembly records it (`height_scale`, `height_pivot`), `inspect_depots.py` moves its clearance probes with it, and the tool refuses a master already lowered. The builder doesn't lower, and it doesn't reproduce the current masters anyway (their `fidelity_pass` is older than its own), so a rebuilt master needs `lower_depots.py -- --scale 0.6` before inspection and rendering:
-
-```sh
-blender -b assets/depots/source/<role>-3.blend --python-exit-code 1 --python assets/depots/tools/lower_depots.py -- --scale 0.6
-```
+**Edit the Rotary models directly.** Running `tools/build_depots.py` for a depot overwrites the master with an older design. The old `lower_depots.py` pass is already accounted for. The assembly's `height_scale` and `height_pivot` tell the inspector where to probe the lowered cargo openings and Fuel chute. The new hatches and valves have their own geometry above this frame.
 
 ## Re-rendering the sprites
 
@@ -115,7 +113,6 @@ Rendering creates EXR masters, PNG layers and frames under each `<role>/3/master
 
 ```sh
 T=assets/depots/tools
-blender -b --python-exit-code 1 --python $T/build_depots.py -- --size 3   # only if rebuilding from the builder
 blender -b --python-exit-code 1 --python $T/inspect_depots.py
 blender -b --python-exit-code 1 --python $T/inspect_junctions.py
 python3 $T/render_depots.py            # add --role <role> for one depot

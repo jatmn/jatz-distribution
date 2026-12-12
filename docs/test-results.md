@@ -226,16 +226,21 @@ In the graphical client:
 | Mining depot priority panel and real drone-mined stock | Untested |
 | Milestones reached and shown | Untested (Milestones tracks only forces with players) |
 
-## Depots: passed
+## Rotary depots (December 11, 2026)
 
-**November 7, 2026: depots lowered to 0.6 of their height above 0.75** (`assets/depots/tools/lower_depots.py`), with the item and Fuel depots' circuit connector 3 px lower. Factorio 2.1.24 headless on Linux: `tools/test_depot_art.py` passed (28 depots placed, 28 ghosts, 112 rotation steps, 20 pipe connections, reload), and `tools/test_mod.py` passed with the base game and with Space Age, its undo scenario included. The geometry and junction inspectors passed on the lowered masters.
+Blender 4.3.2 on Linux. The geometry and junction inspectors passed for all seven masters. Storage uses Provider with yellow paint. The mask probe passed on 84 layers across 28 views.
+
+- The round pressure walls, loading paths, socket projections and pipe clearances passed in all four directions. The Fuel drum stays centered as it turns. Liquid Provider and Liquid Request leave 0.115 tile between the cast collar and the connector sleeve in the front and side views.
+- The [render comparison](../assets/depots/previews/all-depots-3.png) shows the exported sprites and connector pictures. All 28 views cover less of the row behind the depot than the previous sheets at `bd7be2c`.
+- Factorio 2.1.25 headless on Linux passed `tools/test_depot_art.py` with 28 default placements, seven alternate palettes, 28 ghosts, 112 rotation steps, 20 pipe connections and a save reload.
+- The packaged mod passed `tools/test_mod.py` with the base game and with Space Age. Each run placed 32 depots, rotated them 128 times and checked 20 pipe connections. The freighter artwork fixture also passed.
 
 | Check | Result |
 | --- | --- |
-| Lowered depots in the graphical client: all seven in four rotations, what stands behind them visible, pipes seated, shadows, cargo openings, ghosts | Untested |
-| Item and Fuel depots' circuit connector on the pillar, below the painted band, with wires attached | Untested in the graphical client (placed from the sprite sheets) |
+| All eight roles in four rotations, clearance behind them, pipe covers, shadows, cargo openings and ghosts | Pending graphical review. The 2.1.23 demo rejected the fixture map. |
+| Circuit attachments and wires on the new supports | Pending graphical review |
 
-The screenshots below, in the README and on the Mod Portal page still show the depots at their old height.
+The screenshots below, in the README and on the Mod Portal page show the earlier designs. The following graphical results apply only to that artwork.
 
 **November 3, 2026.** Tested artwork commit `b3159d0`. Environment: Factorio 2.1.24 (build 87808) full client, Windows 11, Direct3D 11, AMD Radeon 780M.
 

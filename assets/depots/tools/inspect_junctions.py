@@ -40,11 +40,28 @@ for role in ['fuel','liquid-provider','liquid-request','liquid-buffer']:
  markers=[o for o in root.children if o.name.startswith('SOCKET |')]
  tanks=[o for o in root.children if o.name.startswith('Broad domed pressure vessel')]
  assert len(tanks)==1,(role,'requires one pressure vessel')
+ # The pressure wall stays round below the handwheel. Liquid Buffer has
+ # a flat seat across the front for its two coplanar pipe adapters.
+ wall=[(tanks[0].matrix_world@v.co).xy for v in tanks[0].data.vertices[64:128]]
+ left=min(wall,key=lambda p:p.x)
+ right=max(wall,key=lambda p:p.x)
+ center=(left+right)/2
+ radius=(right-left).length/2
+ front=max(p.y for p in wall)
+ for point in wall:
+  if role=='liquid-buffer' and abs(point.y-front)<1e-5:
+   assert front-center.y>=.8*radius and (point-center).length<=radius+1e-5
+  else:
+   assert abs((point-center).length-radius)<1e-5,(role,'noncircular pressure wall',point)
+ assert not any(o.name.startswith(('Open skid','Open scaffold','Machinery frame upright','Rear scaffold rail'))
+                for o in root.children_recursive),(role,'square frame around tank')
  assert not any(o.name.startswith(('Full bore intertank bridge','Instrument enclosure mounting foot','Protected automation instrument enclosure')) for o in root.children)
- obstacles=[o for o in root.children if o.type=='MESH' and o.name.startswith((
+ # Include the Rotary deck and all of its driven hardware in every pose.
+ obstacles=[o for o in root.children_recursive if o.type in {'MESH','CURVE'} and (o.parent!=root or o.name.startswith((
+  'Plate','Casting','Return line','Circular tank',
   'Open ','Rear ','Side structural','Tank load','Pressure shell base','Tank foot','Orange frame','Machinery frame',
   'Cast octagonal','Bolted skid','Low steel foundation','Hopper ','Fuel hopper','Chute ','Connected open',
-  'Protected automation','Instrument enclosure','Heavy lower shell flange','Midsection binding |'))]
+  'Protected automation','Instrument enclosure','Heavy lower shell flange','Midsection binding |')))]
  route_checks=[];pairs=[]
  for route in routes:
   bm=bmesh.new();bm.from_mesh(route.data)
@@ -56,8 +73,7 @@ for role in ['fuel','liquid-provider','liquid-request','liquid-buffer']:
     assert abs((vertex.co-center).length-native_radius)<1e-5,(role,route.name,'bore reduction',i)
   start=route.matrix_world@centers[0];end=route.matrix_world@centers[-1]
   owner=min(tanks,key=lambda o:abs(sum((o.matrix_world@v.co).x for v in o.data.vertices[64:128])/64-start.x))
-  # Actual shell cross section at each vertex height, including the capsule
-  # and the lower bevel. No radius assumption can hide a detached wide-tank inlet.
+  # Check the actual cross section, including the adapter seat and lower bevel.
   def inlet_clearance(owner,points):
    ring0=[owner.matrix_world@v.co for v in owner.data.vertices[:64]]
    ring1=[owner.matrix_world@v.co for v in owner.data.vertices[64:128]]
@@ -95,22 +111,22 @@ for role in ['fuel','liquid-provider','liquid-request','liquid-buffer']:
   pairs += [(route.name,o.name) for o in tanks if o!=owner]
   route_checks.append({'route':route.name,'tank':owner.name,'socket_direction':marker['direction'],'diameter_tiles':2*native_radius,'minimum_inlet_embed':min(inlet_depth),'constant_radius_rings':len(centers),'anchor':[ax,ay],'join_distance':join,'straight_route_length':(end-start).length})
  flanges=[o for o in root.children if 'machined flange' in o.name]
- if role=='liquid-buffer':
-  # Pressure-shell clearance includes the retained elevated service rails.
-  rails=[o for o in root.children if o.name.startswith(('Rear service bay rail','Open scaffold diagonal','Rear scaffold rail'))]
-  pairs += [(o.name,tanks[0].name) for o in rails]
  for obj in flanges:
   bm=bmesh.new();bm.from_mesh(obj.data)
   assert all(e.is_manifold for e in bm.edges) and bm.calc_volume(signed=True)>0,(role,obj.name,'invalid annular plate');bm.free()
  for a,b in pairs:
   overlaps=tree(a).overlap(tree(b));assert not overlaps,(role,a,b,len(overlaps))
- covers=[o for o in root.children if o.name.startswith('Bolted manway lid')]
+ covers=[o for o in root.children_recursive if o.name.startswith('Bolted manway lid')]
  assert len(covers)==len(tanks)
  assert all(o.dimensions.z<.051 for o in covers),(role,'raised tank cover')
  # Audit actual evaluated projections at both ends, not just the radius parameter.
  widths=[];registrations=[];seats=[];visibility=[];weld_checks=[];service_gaps=[];projection.scale.y=math.sqrt(2)
  for heading in range(4):
   root.rotation_euler.z=-heading*math.pi/2;bpy.context.view_layer.update();dg=bpy.context.evaluated_depsgraph_get()
+  if role=='fuel':
+   drum=bpy.data.objects['Pressure drum']
+   axis_center=sum(((tanks[0].matrix_world@v.co).xy for v in tanks[0].data.vertices[64:128]),Vector((0,0)))/64
+   assert (drum.matrix_world.translation.xy-axis_center).length<1e-5,(role,heading,'drum shifted off tank')
   cache.clear()
   for a,b in pairs:assert not tree(a).overlap(tree(b)),(role,heading,a,b,'projected geometry collision')
   for route,record in zip(routes,route_checks):
@@ -159,6 +175,11 @@ for role in ['fuel','liquid-provider','liquid-request','liquid-buffer']:
    roots=[neck.matrix_world@v.co for v in neck_mesh.vertices[:count]]
    root_embed=min(inlet_clearance(tanks[0],roots))
    tips=[neck.matrix_world@v.co for v in neck_mesh.vertices[-count:]]
+   if role in ('liquid-provider','liquid-request') and heading in (1,2,3):
+    # The socket picture is shifted down on screen. Measure from the cast
+    # shoulder to its sleeve in projected tiles, including that shift.
+    gap=(entry_world-sum(tips,Vector())/len(tips)).dot(outward)/axial_scale
+    assert abs(gap-.115)<.001,(role,heading,'unequal exposed pipe length',gap)
    for point in tips:
     delta=point-tail[1];radial=delta-outward*delta.dot(outward)
     assert abs(radial.length-native_radius)<1e-5,(role,heading,'weld neck narrows barrel')
