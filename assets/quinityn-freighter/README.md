@@ -8,8 +8,8 @@ The Shutter freighter has a short hood, recessed headlights and a steel bumper w
 
 | Path | Contents |
 | --- | --- |
-| `source/quinityn-freighter.blend` | **The editable model.** Open this in Blender to make changes. |
-| `source/approved-concept.png` | Original concept art. Preserve it as a reference for the eight-wheel chassis. |
+| [`source/quinityn-freighter.blend`](source/quinityn-freighter.blend) | **Current Shutter design.** Edit this Blender master to change the model. |
+| [`source/approved-concept.png`](source/approved-concept.png) | Preserve the original image from the [concept guide](../../concepts/README.md#freighter) as a reference for the eight-wheel chassis only. |
 | `source/modeling-turnaround.png` | AI-generated front/back/side/top reference used to model unseen surfaces |
 | `source/*-prompt.txt` | Prompts used to generate the two images above |
 | `sheets/` | **Game sprites.** 4096×4096 atlases of 512×512 frames: `base`, three paint masks, `shadow`, and a default-color `preview` |
