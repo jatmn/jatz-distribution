@@ -58,6 +58,11 @@ class Releases(unittest.TestCase):
         (self.root / '.github/release-please-manifest.json').write_text(json.dumps({'.': version}))
         return version
 
+    def test_unfinished_pavement_cannot_ship(self):
+        (self.root / 'assets/roads/pavement/.pavement-staging').mkdir()
+        with self.assertRaisesRegex(SystemExit, 'Incomplete pavement build'):
+            build(self.output, self.root)
+
     def test_repeat_build_preserves_bytes_and_licences(self):
         archive, count = build(self.output, self.root)
         first = archive.read_bytes()

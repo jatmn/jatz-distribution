@@ -2,11 +2,15 @@
 // Worn asphalt and crushed stone. Run from assets/roads/pavement as described in ../README.md.
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
+#include <iostream>
 #include <png.h>
 #include <stdexcept>
 #include <vector>
 
 using namespace std;
+namespace fs = std::filesystem;
+const fs::path staging = ".pavement-staging";
 constexpr int tile = 64;
 constexpr int L = 16 * tile; // Noise periods wrap across the full material.
 struct Color {
@@ -244,7 +248,7 @@ struct Sheet {
     image.width = width;
     image.height = height;
     image.format = PNG_FORMAT_RGBA;
-    if (!png_image_write_to_file(&image, name, 0, bytes.data(), 0, nullptr))
+    if (!png_image_write_to_file(&image, (staging / name).string().c_str(), 0, bytes.data(), 0, nullptr))
       throw runtime_error(image.message);
   }
 };
@@ -252,7 +256,7 @@ struct Sheet {
 // The overlay occupies the adjacent terrain tile. Row zero touches the
 // north edge, northeast corner, or all edges except south. Rotate clockwise.
 enum Shape { Side, Inner, Outer, U, O };
-void edges(const char *name, Shape shape) {
+Sheet edges(Shape shape) {
   int rows = shape == O ? 1 : 4;
   Sheet sheet(8 * tile, rows * tile);
   for (int row = 0; row < rows; ++row)
@@ -287,20 +291,40 @@ void edges(const char *name, Shape shape) {
           }
           sheet.at(i * tile + x, row * tile + y) = edge;
         }
-  sheet.save(name);
+  return sheet;
 }
 
-int main() {
-  Sheet road(L, L);
-  for (int y = 0; y < L; ++y)
-    for (int x = 0; x < L; ++x) {
-      Surface p = pavement(x + .5f, y + .5f);
-      road.at(x, y) = {p.c, p.height, 1};
-    }
-  road.save("asphalt.png");
-  edges("side.png", Side);
-  edges("inner.png", Inner);
-  edges("outer.png", Outer);
-  edges("u.png", U);
-  edges("o.png", O);
+int main() try {
+  // A previous interrupted publication needs inspection before another run.
+  if (!fs::create_directory(staging)) {
+    cerr << staging << " already exists. Check for an unfinished pavement build.\n";
+    return 1;
+  }
+
+  const char *names[] = {"side.png", "inner.png", "outer.png", "u.png", "o.png"};
+  try {
+    Sheet road(L, L);
+    for (int y = 0; y < L; ++y)
+      for (int x = 0; x < L; ++x) {
+        Surface p = pavement(x + .5f, y + .5f);
+        road.at(x, y) = {p.c, p.height, 1};
+      }
+    road.save("asphalt.png");
+    for (Shape shape : {Side, Inner, Outer, U, O})
+      edges(shape).save(names[shape]);
+  } catch (const exception &error) {
+    cerr << error.what() << '\n';
+    fs::remove_all(staging);
+    return 1;
+  }
+
+  // Publish only after all six writes succeeded. Leave the staging directory
+  // in place if a rename fails so the packager rejects a partial set.
+  fs::rename(staging / "asphalt.png", "asphalt.png");
+  for (const char *name : names)
+    fs::rename(staging / name, name);
+  fs::remove(staging);
+} catch (const fs::filesystem_error &error) {
+  cerr << error.what() << '\n';
+  return 1;
 }

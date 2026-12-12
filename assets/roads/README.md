@@ -12,6 +12,8 @@ c++ -std=c++17 -O2 -ffp-contract=off assets/roads/tools/pavement.cpp -lpng -o .l
 (cd assets/roads/pavement && ../../../.local/draw-pavement)
 ```
 
+The generator writes all six sheets into `.pavement-staging` before replacing any PNGs. Packaging stops if that directory exists. If a run was interrupted, first check that the generator has stopped. Move the staging directory outside the repository, then rerun the generator to completion before packaging.
+
 - `asphalt.png` covers 16 by 16 tiles at 64 pixels per tile. Its noise and relief lighting wrap across both axes.
 - `side.png`, `inner.png`, `outer.png` and `u.png` have eight variations across and four orientations down, clockwise from north or northeast. The U opens south in the first row. `o.png` has a single row of eight enclosed edges.
 - Check single lanes, wide stretches, junctions and loading zones on dirt, concrete, hazard stripes and refined concrete. Look for breaks where the material repeats and for concrete edges above the stones.

@@ -55,6 +55,8 @@ def mod_files(root=REPO):
     for metadata in sorted(depots.glob('remnants/*/asset.json')) + sorted(freighter.glob('remnants/*/asset.json')):
         files += [metadata.parent / f'sheets/{layer}.png' for layer in LAYERS]
     roads = root / 'assets/roads'
+    if (roads / 'pavement/.pavement-staging').exists():
+        raise SystemExit('Incomplete pavement build. See assets/roads/README.md for recovery.')
     files += [roads / 'pavement' / f'{name}.png' for name in ('asphalt', 'inner', 'outer', 'side', 'u', 'o')]
     # The road item and monitor badge still use the Yuoki icon (CC BY-NC-SA 4.0).
     files += [roads / 'yuoki-railways' / name for name in ('pslag_icon.png', 'Licence.txt')]

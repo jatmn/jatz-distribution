@@ -1,10 +1,12 @@
 # Concept art
 
-These are the approved concept images that the Blender models were built from. They were generated with an AI image generator from text prompts, which are kept alongside them. The 3D models interpret the concepts' finer details and unseen surfaces, so the final sprites differ from them in places.
+These images show the original designs for the Blender models. They were generated with an AI image generator from text prompts, which are kept alongside them. The 3D models interpret the concepts' finer details and unseen surfaces, so the final sprites differ from them in places.
 
 ## Freighter
 
-The approved Quinityn concept lives next to its model: [`assets/quinityn-freighter/source/approved-concept.png`](../assets/quinityn-freighter/source/approved-concept.png), with its prompt and a modeling turnaround in the same folder.
+Use the [Shutter Blender model](../assets/quinityn-freighter/source/quinityn-freighter.blend) as the current design reference. It has a short hood, recessed headlights and smooth lids on all three cargo bays. See the [freighter guide](../assets/quinityn-freighter/README.md) for editing instructions.
+
+Keep the [original Quinityn concept](../assets/quinityn-freighter/source/approved-concept.png) as a reference for the eight-wheel chassis. Its prompt and modeling turnaround are in the same folder.
 
 ## Depots
 
