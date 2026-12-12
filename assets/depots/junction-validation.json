@@ -4,20 +4,20 @@
   "connector_rear_entry": 0.3399999737739563,
   "native_diameter_tiles": 0.61,
   "variants": 4,
-  "nonintersecting_pairs": 707,
+  "nonintersecting_pairs": 1812,
   "scope": "Every pipe ring retains native radius; full inlet ring enters tank; routes overlap straight rotating connector sleeves. All routes are horizontal and straight at ground-pipe height; complete inlet rings remain inside the single actual pressure-shell cross section in every heading. Native overlap and diameter checked. Structural/flange clearance and flat covers checked. Intentional tank welds excluded; not a hydraulic simulation or full-client acceptance.",
   "results": [
     {
       "role": "fuel",
       "size": 3,
-      "source_sha256": "86e7000822c6d7da6e3b6dfc7efa39ecf28f13851f03d4a91551cc2955a754db",
+      "source_sha256": "9fd7fc1d0ab3b25c806c45d4f81dfc7c45b50920642b0daaaade8019e297659d",
       "connected_routes": [
         {
           "route": "Factory full bore tank route -1",
           "tank": "Broad domed pressure vessel",
           "socket_direction": 12,
           "diameter_tiles": 0.61,
-          "minimum_inlet_embed": 0.3174982325124465,
+          "minimum_inlet_embed": 0.17924330712112438,
           "constant_radius_rings": 2,
           "anchor": [
             -1,
@@ -27,8 +27,8 @@
           "straight_route_length": 0.6999999216624625
         }
       ],
-      "nonintersecting_pairs": 162,
-      "projected_nonintersecting_pairs": 648,
+      "nonintersecting_pairs": 256,
+      "projected_nonintersecting_pairs": 1024,
       "closed_outward_flange_meshes": 0,
       "pressure_vessels": 1,
       "flat_tank_covers": 1,
@@ -178,39 +178,39 @@
       "fuel_side_service_gaps": [
         {
           "heading": 0,
-          "native_exposed_pixels": 8.959999084472656
+          "native_exposed_pixels": 8.191997528076172
         },
         {
           "heading": 2,
-          "native_exposed_pixels": 8.959999084472656
+          "native_exposed_pixels": 8.191997528076172
         }
       ],
       "weld_necks": [
         {
           "heading": 0,
           "route": "Factory full bore tank route -1",
-          "root_embed": 0.011989088853560646,
+          "root_embed": 0.011171058190733767,
           "exposed": true,
           "tail_radius": 0.305
         },
         {
           "heading": 1,
           "route": "Factory full bore tank route -1",
-          "root_embed": 0.011989002574679237,
-          "exposed": true,
+          "root_embed": 0.010996773214737235,
+          "exposed": false,
           "tail_radius": 0.305
         },
         {
           "heading": 2,
           "route": "Factory full bore tank route -1",
-          "root_embed": 0.011989093638049293,
+          "root_embed": 0.009668236865584923,
           "exposed": true,
           "tail_radius": 0.305
         },
         {
           "heading": 3,
           "route": "Factory full bore tank route -1",
-          "root_embed": 0.01198912152374185,
+          "root_embed": 0.011197859454436212,
           "exposed": true,
           "tail_radius": 0.305
         }
@@ -220,14 +220,14 @@
     {
       "role": "liquid-provider",
       "size": 3,
-      "source_sha256": "d15bff2609e2c8153088899b7901da38ddae1922b500320bd755ea81314f4521",
+      "source_sha256": "82c3c2c054ebb5547dbd37fb2e5aae3e134ea9a36be02c879750228a580becee",
       "connected_routes": [
         {
           "route": "Factory full bore tank route 0",
           "tank": "Broad domed pressure vessel",
           "socket_direction": 0,
           "diameter_tiles": 0.61,
-          "minimum_inlet_embed": 0.4758169251645435,
+          "minimum_inlet_embed": 0.4758169173352921,
           "constant_radius_rings": 2,
           "anchor": [
             0,
@@ -237,8 +237,8 @@
           "straight_route_length": 0.8199999259157845
         }
       ],
-      "nonintersecting_pairs": 70,
-      "projected_nonintersecting_pairs": 280,
+      "nonintersecting_pairs": 188,
+      "projected_nonintersecting_pairs": 752,
       "closed_outward_flange_meshes": 0,
       "pressure_vessels": 1,
       "flat_tank_covers": 1,
@@ -290,28 +290,28 @@
         {
           "heading": 0,
           "route": "Factory full bore tank route 0",
-          "root_embed": 0.011484673074094617,
+          "root_embed": 0.011484994114141977,
           "exposed": false,
           "tail_radius": 0.305
         },
         {
           "heading": 1,
           "route": "Factory full bore tank route 0",
-          "root_embed": 0.011958215498505568,
+          "root_embed": 0.011958226450572547,
           "exposed": true,
           "tail_radius": 0.305
         },
         {
           "heading": 2,
           "route": "Factory full bore tank route 0",
-          "root_embed": 0.011020980512812414,
+          "root_embed": 0.0114848971853842,
           "exposed": true,
           "tail_radius": 0.305
         },
         {
           "heading": 3,
           "route": "Factory full bore tank route 0",
-          "root_embed": 0.011876465272696118,
+          "root_embed": 0.011958226982964436,
           "exposed": true,
           "tail_radius": 0.305
         }
@@ -321,14 +321,14 @@
     {
       "role": "liquid-request",
       "size": 3,
-      "source_sha256": "f5c8f1a8af7389adae56d797ea2228eb2b221f534f59aacd0c4046295877af5a",
+      "source_sha256": "7c83a9fc8e8cb4590eacc119c2e2c6debd4c3c00723c9090d1da43fee9dcbc15",
       "connected_routes": [
         {
           "route": "Factory full bore tank route 0",
           "tank": "Broad domed pressure vessel",
           "socket_direction": 0,
           "diameter_tiles": 0.61,
-          "minimum_inlet_embed": 0.4758169251645435,
+          "minimum_inlet_embed": 0.4758169173352921,
           "constant_radius_rings": 2,
           "anchor": [
             0,
@@ -338,8 +338,8 @@
           "straight_route_length": 0.8199999259157845
         }
       ],
-      "nonintersecting_pairs": 70,
-      "projected_nonintersecting_pairs": 280,
+      "nonintersecting_pairs": 188,
+      "projected_nonintersecting_pairs": 752,
       "closed_outward_flange_meshes": 0,
       "pressure_vessels": 1,
       "flat_tank_covers": 1,
@@ -391,28 +391,28 @@
         {
           "heading": 0,
           "route": "Factory full bore tank route 0",
-          "root_embed": 0.011484673074094617,
+          "root_embed": 0.011484994114141977,
           "exposed": false,
           "tail_radius": 0.305
         },
         {
           "heading": 1,
           "route": "Factory full bore tank route 0",
-          "root_embed": 0.011958215498505568,
+          "root_embed": 0.011958226450572547,
           "exposed": true,
           "tail_radius": 0.305
         },
         {
           "heading": 2,
           "route": "Factory full bore tank route 0",
-          "root_embed": 0.011020980512812414,
+          "root_embed": 0.0114848971853842,
           "exposed": true,
           "tail_radius": 0.305
         },
         {
           "heading": 3,
           "route": "Factory full bore tank route 0",
-          "root_embed": 0.011876465272696118,
+          "root_embed": 0.011958226982964436,
           "exposed": true,
           "tail_radius": 0.305
         }
@@ -422,14 +422,14 @@
     {
       "role": "liquid-buffer",
       "size": 3,
-      "source_sha256": "86d5cab2527a7bd308dadcefe2924c7949c411b7d1e54f09e8bb72c223fbbf28",
+      "source_sha256": "6d8811c13e7b00f2bb75b92fcbd9a4beb6aad68b27904d91ff9b93901996d80e",
       "connected_routes": [
         {
           "route": "Factory full bore tank route -1",
           "tank": "Broad domed pressure vessel",
           "socket_direction": 0,
           "diameter_tiles": 0.61,
-          "minimum_inlet_embed": 0.17487513712809913,
+          "minimum_inlet_embed": 0.18078186531506837,
           "constant_radius_rings": 2,
           "anchor": [
             -1,
@@ -443,7 +443,7 @@
           "tank": "Broad domed pressure vessel",
           "socket_direction": 0,
           "diameter_tiles": 0.61,
-          "minimum_inlet_embed": 0.17487513712809913,
+          "minimum_inlet_embed": 0.18078186531506837,
           "constant_radius_rings": 2,
           "anchor": [
             1,
@@ -453,8 +453,8 @@
           "straight_route_length": 1.4199999508387597
         }
       ],
-      "nonintersecting_pairs": 405,
-      "projected_nonintersecting_pairs": 1620,
+      "nonintersecting_pairs": 1180,
+      "projected_nonintersecting_pairs": 4720,
       "closed_outward_flange_meshes": 2,
       "pressure_vessels": 1,
       "flat_tank_covers": 1,
@@ -542,56 +542,56 @@
         {
           "heading": 0,
           "route": "Factory full bore tank route -1",
-          "root_embed": 0.010356047807509258,
+          "root_embed": 0.009877462347818396,
           "exposed": false,
           "tail_radius": 0.305
         },
         {
           "heading": 0,
           "route": "Factory full bore tank route 1",
-          "root_embed": 0.010080834379194787,
+          "root_embed": 0.009877465892811887,
           "exposed": false,
           "tail_radius": 0.305
         },
         {
           "heading": 1,
           "route": "Factory full bore tank route -1",
-          "root_embed": 0.010194153137585479,
+          "root_embed": 0.00897168914213014,
           "exposed": true,
           "tail_radius": 0.305
         },
         {
           "heading": 1,
           "route": "Factory full bore tank route 1",
-          "root_embed": 0.006721751309256896,
+          "root_embed": 0.011892317348991014,
           "exposed": true,
           "tail_radius": 0.305
         },
         {
           "heading": 2,
           "route": "Factory full bore tank route -1",
-          "root_embed": 0.010356177257163868,
+          "root_embed": 0.009719350916607012,
           "exposed": true,
           "tail_radius": 0.305
         },
         {
           "heading": 2,
           "route": "Factory full bore tank route 1",
-          "root_embed": 0.009393211730064837,
+          "root_embed": 0.009877506775242288,
           "exposed": true,
           "tail_radius": 0.305
         },
         {
           "heading": 3,
           "route": "Factory full bore tank route -1",
-          "root_embed": 0.00789230337533233,
+          "root_embed": 0.010411545173174344,
           "exposed": true,
           "tail_radius": 0.305
         },
         {
           "heading": 3,
           "route": "Factory full bore tank route 1",
-          "root_embed": 0.01193903623577685,
+          "root_embed": 0.01193613913072956,
           "exposed": true,
           "tail_radius": 0.305
         }

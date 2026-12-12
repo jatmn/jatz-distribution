@@ -11,17 +11,16 @@ from mathutils import Vector
 ROOT=Path(__file__).resolve().parents[1]
 results=[]
 def roof_signature():
-    prefixes=('Provider sealed circular lid','Hatch locking bridge','Central rotary lock','Segmented outer lock ring',
-              'Heavy orange radial lock clamp','Radial lock reinforcement','Raised north south roof lock')
     parts={o.name:[[round(c,6) for c in o.matrix_basis@v.co] for v in o.data.vertices]
-           for o in bpy.data.objects if o.type=='MESH' and o.name.startswith(prefixes)}
+           for o in bpy.data.objects if o.type=='MESH' and o.name.startswith('Rotary hatch |')}
+    assert sum(name.startswith('Rotary hatch | radial lock') for name in parts)==6, 'incomplete rotary hatch'
     return hashlib.sha256(json.dumps(parts,sort_keys=True).encode()).hexdigest()
 bpy.ops.wm.open_mainfile(filepath=str(ROOT/'source/provider-3.blend'))
 roof_reference=roof_signature()
 
 
 def inspect_transfer_paths(scene, role, size):
-    """Probe usable cargo/fuel paths and open-frame bays in logical tile coordinates."""
+    """Probe cargo and fuel paths and the clearance around tanks in logical tiles."""
     factor=size/3
     bpy.data.objects['PROJECTION | tile grid compensation'].scale.y=1
     bpy.data.objects['Depot | rotate this assembly'].rotation_euler.z=0
@@ -62,7 +61,7 @@ def inspect_transfer_paths(scene, role, size):
             # remaining open bay behind each port and between the two front drops.
             for y in [-1.08 if role=='liquid-buffer' else -.95,.95]:
                 if role=='liquid-buffer' and y>0:
-                    # Front pipe bays are occupied; the open central frame remains clear.
+                    # Keep the gap between the two pipe adapters clear.
                     clear((sign*.40,1.49,.48),(sign*.40,1.23,.48))
                 else:clear((sign*1.49,y,.48),(sign*1.10,y,.48))
             xs=[-.15,.15] if role=='liquid-buffer' and sign==1 else [-1.04,1.04]
@@ -81,7 +80,7 @@ for metadata_path in sorted(ROOT.glob('*/3/asset.json')):
     depsgraph=bpy.context.evaluated_depsgraph_get()
     minimum=Vector((100,100,100));maximum=Vector((-100,-100,-100))
     mesh_objects=0
-    for obj in root.children:
+    for obj in root.children_recursive:
         if obj.type not in {'MESH','CURVE'}: continue
         evaluated=obj.evaluated_get(depsgraph)
         mesh=evaluated.to_mesh()
@@ -116,7 +115,7 @@ for metadata_path in sorted(ROOT.glob('*/3/asset.json')):
             checked+=1
     if meta['role'] in ['provider','request','buffer']:
         assert not any(o.name.startswith(('Split hatch','Chamfered colored access panel','Buffer circular lid','Central roof spine','Spine roof')) for o in root.children)
-        assert roof_signature()==roof_reference, (meta['role'],'roof differs from preserved Provider geometry')
+        assert roof_signature()==roof_reference, (meta['role'],'rotary hatch differs from Provider geometry')
     transfer=inspect_transfer_paths(scene,meta['role'],meta['size'])
     assert all(image.packed_file or image.source in {'GENERATED','VIEWER'} for image in bpy.data.images), 'External image dependency'
     results.append({'role':meta['role'],'size':meta['size'],'source_sha256':hashlib.sha256(source.read_bytes()).hexdigest(),

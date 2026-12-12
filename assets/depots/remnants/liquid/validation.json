@@ -2,9 +2,9 @@
   "name": "liquid",
   "asset_sha256": "23280debb16a9f86896f2193e6138052f6161492d009e89173cd0b28f960cc82",
   "master": "assets/depots/source/liquid-provider-3.blend",
-  "master_sha256": "d15bff2609e2c8153088899b7901da38ddae1922b500320bd755ea81314f4521",
+  "master_sha256": "82c3c2c054ebb5547dbd37fb2e5aae3e134ea9a36be02c879750228a580becee",
   "builder_sha256": "74a72455b8e2a0980d358d05694b8498f94aeea3f23f936c33a2902a7b532bee",
-  "renderer_sha256": "c9c49e6a420aa03274bff6a3426ea163497dbd4bc0753406c6b14fc373ebe6dd",
+  "renderer_sha256": "456d2aa7ff35f1eb156f787aa3b8cef32c1a3073be5656bcdf749cc4fcff6375",
   "profile": "depot",
   "seed": 11,
   "resolution": 2048,
@@ -14,45 +14,45 @@
       "direction": 0,
       "sizes": {
         "2048": {
-          "alpha_max_error": 2.7939677238464355e-08,
-          "neutral_rgb_mean_error": 0.0007716537313180757,
+          "alpha_max_error": 2.8870999813079834e-08,
+          "neutral_rgb_mean_error": 0.003414272077676994,
           "body_bbox": [
-            455,
-            450,
-            1620,
-            1587
+            519,
+            538,
+            1512,
+            1507
           ],
           "shadow_bbox": [
-            632,
-            446,
-            1628,
-            1573
+            518,
+            607,
+            1522,
+            1447
           ],
           "mask_pixels": {
-            "cab": 15052,
-            "trim": 14834,
-            "cargo": 189085
+            "cab": 55524,
+            "trim": 20386,
+            "cargo": 97121
           }
         },
         "512": {
-          "alpha_max_error": 8.303539544840532e-08,
-          "neutral_rgb_mean_error": 0.0010090422669330513,
+          "alpha_max_error": 1.2642061109069402e-07,
+          "neutral_rgb_mean_error": 0.0035747852665112875,
           "body_bbox": [
-            114,
-            110,
-            407,
-            397
+            127,
+            134,
+            378,
+            377
           ],
           "shadow_bbox": [
-            157,
-            111,
-            408,
-            394
+            129,
+            151,
+            381,
+            363
           ],
           "mask_pixels": {
-            "cab": 1644,
-            "trim": 1253,
-            "cargo": 13650
+            "cab": 5420,
+            "trim": 1921,
+            "cargo": 7667
           }
         }
       }
@@ -62,44 +62,44 @@
       "sizes": {
         "2048": {
           "alpha_max_error": 2.8870999813079834e-08,
-          "neutral_rgb_mean_error": 0.000737877320932635,
+          "neutral_rgb_mean_error": 0.0036325723912594503,
           "body_bbox": [
-            455,
-            451,
-            1595,
-            1617
+            539,
+            515,
+            1512,
+            1507
           ],
           "shadow_bbox": [
-            475,
-            589,
-            1602,
-            1622
+            609,
+            514,
+            1580,
+            1443
           ],
           "mask_pixels": {
-            "cab": 13374,
-            "trim": 14326,
-            "cargo": 197027
+            "cab": 58053,
+            "trim": 19307,
+            "cargo": 108162
           }
         },
         "512": {
-          "alpha_max_error": 7.8579832751835e-08,
-          "neutral_rgb_mean_error": 0.000969233706081288,
+          "alpha_max_error": 1.0458391619394547e-07,
+          "neutral_rgb_mean_error": 0.003808039840550184,
           "body_bbox": [
-            114,
-            113,
-            400,
-            407
+            135,
+            126,
+            378,
+            377
           ],
           "shadow_bbox": [
-            118,
-            147,
-            401,
-            406
+            152,
+            128,
+            396,
+            362
           ],
           "mask_pixels": {
-            "cab": 1568,
-            "trim": 1213,
-            "cargo": 14042
+            "cab": 5544,
+            "trim": 1864,
+            "cargo": 8395
           }
         }
       }
@@ -109,44 +109,44 @@
       "sizes": {
         "2048": {
           "alpha_max_error": 2.8870999813079834e-08,
-          "neutral_rgb_mean_error": 0.000731154771929928,
+          "neutral_rgb_mean_error": 0.00353232750203229,
           "body_bbox": [
-            428,
-            451,
-            1595,
-            1587
+            539,
+            538,
+            1529,
+            1507
           ],
           "shadow_bbox": [
-            425,
-            459,
-            1462,
-            1593
+            622,
+            603,
+            1540,
+            1497
           ],
           "mask_pixels": {
-            "cab": 13434,
-            "trim": 12269,
-            "cargo": 199436
+            "cab": 65030,
+            "trim": 14449,
+            "cargo": 106527
           }
         },
         "512": {
-          "alpha_max_error": 8.574907550684685e-08,
-          "neutral_rgb_mean_error": 0.0009674854775489625,
+          "alpha_max_error": 1.3849884084038422e-07,
+          "neutral_rgb_mean_error": 0.0037155229238503263,
           "body_bbox": [
-            105,
-            112,
-            399,
-            399
+            135,
+            134,
+            384,
+            377
           ],
           "shadow_bbox": [
-            106,
-            114,
-            366,
-            399
+            155,
+            150,
+            386,
+            375
           ],
           "mask_pixels": {
-            "cab": 1496,
-            "trim": 1117,
-            "cargo": 14189
+            "cab": 6004,
+            "trim": 1417,
+            "cargo": 8359
           }
         }
       }
@@ -156,44 +156,44 @@
       "sizes": {
         "2048": {
           "alpha_max_error": 2.8870999813079834e-08,
-          "neutral_rgb_mean_error": 0.0008135214177142846,
+          "neutral_rgb_mean_error": 0.0036658106155132704,
           "body_bbox": [
-            455,
-            424,
-            1595,
-            1587
+            539,
+            538,
+            1512,
+            1525
           ],
           "shadow_bbox": [
-            455,
-            421,
-            1590,
-            1416
+            613,
+            608,
+            1491,
+            1534
           ],
           "mask_pixels": {
-            "cab": 13065,
-            "trim": 15698,
-            "cargo": 199517
+            "cab": 60978,
+            "trim": 14735,
+            "cargo": 104826
           }
         },
         "512": {
-          "alpha_max_error": 7.948445202021759e-08,
-          "neutral_rgb_mean_error": 0.0010629557632978728,
+          "alpha_max_error": 8.600315282158988e-08,
+          "neutral_rgb_mean_error": 0.003831760299068051,
           "body_bbox": [
-            112,
-            104,
-            399,
-            397
+            135,
+            134,
+            378,
+            384
           ],
           "shadow_bbox": [
-            113,
-            104,
-            398,
-            355
+            152,
+            151,
+            374,
+            384
           ],
           "mask_pixels": {
-            "cab": 1405,
-            "trim": 1350,
-            "cargo": 14169
+            "cab": 5563,
+            "trim": 1477,
+            "cargo": 8261
           }
         }
       }

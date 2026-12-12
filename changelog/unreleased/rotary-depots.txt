@@ -1,0 +1,3 @@
+  Graphics:
+    - Lowered depot roofs so you can see more of the buildings behind them. Updated the perspective and shadows in all four directions.
+    - Gave item depots rotary hatches and liquid depots round tanks with handwheels. The Fuel depot now has a compact tank beside its hopper.

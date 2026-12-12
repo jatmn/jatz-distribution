@@ -1,51 +1,51 @@
 {
   "role": "provider",
   "size": 3,
-  "source_sha256": "9cdddcb6cab68e01274a2b9a7299fda92531998cd38ed8cf15878a4a816fca35",
+  "source_sha256": "c4cacd9fea03c38aed1855d15401f9267c85d3b6dadc7e5dfd4fe365e0a49444",
   "directions": [
     {
       "direction": 0,
       "sizes": {
         "2048": {
-          "alpha_max_error": 2.421438694000244e-08,
-          "neutral_rgb_mean_error": 0.0010053604817104004,
+          "alpha_max_error": 1.862645149230957e-08,
+          "neutral_rgb_mean_error": 0.0030230107018784464,
           "body_bbox": [
             623,
-            343,
+            427,
             1425,
             1421
           ],
           "shadow_bbox": [
             622,
-            428,
-            1614,
-            1426
+            618,
+            1668,
+            1433
           ],
           "mask_pixels": {
-            "cab": 141625,
-            "trim": 18418,
-            "cargo": 64043
+            "cab": 109697,
+            "trim": 5600,
+            "cargo": 50999
           }
         },
         "512": {
-          "alpha_max_error": 7.702346138671601e-08,
-          "neutral_rgb_mean_error": 0.0009866738989699972,
+          "alpha_max_error": 7.965712356394761e-08,
+          "neutral_rgb_mean_error": 0.003068298000173867,
           "body_bbox": [
             153,
-            83,
+            105,
             359,
             358
           ],
           "shadow_bbox": [
             155,
-            106,
-            404,
-            357
+            154,
+            418,
+            359
           ],
           "mask_pixels": {
-            "cab": 10223,
-            "trim": 1820,
-            "cargo": 4376
+            "cab": 9012,
+            "trim": 595,
+            "cargo": 3934
           }
         }
       }
@@ -54,45 +54,45 @@
       "direction": 1,
       "sizes": {
         "2048": {
-          "alpha_max_error": 2.60770320892334e-08,
-          "neutral_rgb_mean_error": 0.0009568939759617229,
+          "alpha_max_error": 2.2351741790771484e-08,
+          "neutral_rgb_mean_error": 0.0028646700423289053,
           "body_bbox": [
             623,
-            356,
+            448,
             1434,
             1421
           ],
           "shadow_bbox": [
             622,
-            446,
-            1630,
-            1426
+            620,
+            1674,
+            1448
           ],
           "mask_pixels": {
-            "cab": 162772,
-            "trim": 21574,
-            "cargo": 28391
+            "cab": 114842,
+            "trim": 12748,
+            "cargo": 26883
           }
         },
         "512": {
-          "alpha_max_error": 7.925253653340292e-08,
-          "neutral_rgb_mean_error": 0.0009465431544853667,
+          "alpha_max_error": 7.702161930467355e-08,
+          "neutral_rgb_mean_error": 0.002934696527290597,
           "body_bbox": [
             153,
-            87,
+            110,
             361,
             358
           ],
           "shadow_bbox": [
             155,
-            111,
-            408,
-            357
+            154,
+            419,
+            363
           ],
           "mask_pixels": {
-            "cab": 12079,
-            "trim": 2211,
-            "cargo": 2187
+            "cab": 9415,
+            "trim": 1212,
+            "cargo": 2175
           }
         }
       }
@@ -101,45 +101,45 @@
       "direction": 2,
       "sizes": {
         "2048": {
-          "alpha_max_error": 2.421438694000244e-08,
-          "neutral_rgb_mean_error": 0.0007610417427474511,
+          "alpha_max_error": 0.0,
+          "neutral_rgb_mean_error": 0.0028088372918666847,
           "body_bbox": [
             623,
-            364,
+            465,
             1425,
             1421
           ],
           "shadow_bbox": [
             622,
-            454,
-            1614,
-            1426
+            620,
+            1667,
+            1463
           ],
           "mask_pixels": {
-            "cab": 146404,
-            "trim": 26289,
-            "cargo": 3056
+            "cab": 111477,
+            "trim": 12973,
+            "cargo": 17074
           }
         },
         "512": {
-          "alpha_max_error": 7.703366156075475e-08,
-          "neutral_rgb_mean_error": 0.0007794117261386414,
+          "alpha_max_error": 7.690111147873324e-08,
+          "neutral_rgb_mean_error": 0.0028948314904854813,
           "body_bbox": [
             153,
-            89,
+            114,
             359,
             358
           ],
           "shadow_bbox": [
             155,
-            113,
-            404,
-            357
+            154,
+            418,
+            366
           ],
           "mask_pixels": {
-            "cab": 10860,
-            "trim": 2650,
-            "cargo": 319
+            "cab": 9316,
+            "trim": 1309,
+            "cargo": 1427
           }
         }
       }
@@ -148,45 +148,45 @@
       "direction": 3,
       "sizes": {
         "2048": {
-          "alpha_max_error": 2.8870999813079834e-08,
-          "neutral_rgb_mean_error": 0.0009773557658511146,
+          "alpha_max_error": 1.5832483768463135e-08,
+          "neutral_rgb_mean_error": 0.0030362714050544536,
           "body_bbox": [
             614,
-            356,
+            448,
             1425,
             1421
           ],
           "shadow_bbox": [
             622,
-            446,
-            1605,
-            1426
+            620,
+            1655,
+            1448
           ],
           "mask_pixels": {
-            "cab": 162851,
-            "trim": 21481,
-            "cargo": 28324
+            "cab": 114820,
+            "trim": 12743,
+            "cargo": 26906
           }
         },
         "512": {
-          "alpha_max_error": 7.538615909297164e-08,
-          "neutral_rgb_mean_error": 0.000969630006196491,
+          "alpha_max_error": 8.088054670452038e-08,
+          "neutral_rgb_mean_error": 0.003128589062761958,
           "body_bbox": [
             151,
-            87,
+            110,
             359,
             358
           ],
           "shadow_bbox": [
             155,
-            111,
-            402,
-            357
+            154,
+            414,
+            363
           ],
           "mask_pixels": {
-            "cab": 12105,
-            "trim": 2215,
-            "cargo": 2168
+            "cab": 9425,
+            "trim": 1210,
+            "cargo": 2185
           }
         }
       }
