@@ -63,6 +63,17 @@ class Releases(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, 'Incomplete pavement build'):
             build(self.output, self.root)
 
+    def test_failed_writer_preserves_previous_package(self):
+        build(self.output, self.root)
+        previous = {file.name: file.read_bytes() for file in self.output.iterdir()}
+        writer = self.root / 'tools/write-zip.mjs'
+        writer.parent.mkdir(exist_ok=True)
+        writer.write_text('await Bun.stdin.json(); console.log("partial"); process.exit(23);')
+        with patch('package_mod.REPO', self.root), self.assertRaises(subprocess.CalledProcessError) as failed:
+            build(self.output, self.root)
+        self.assertEqual(failed.exception.returncode, 23)
+        self.assertEqual(previous, {file.name: file.read_bytes() for file in self.output.iterdir()})
+
     def test_repeat_build_preserves_bytes_and_licences(self):
         archive, count = build(self.output, self.root)
         first = archive.read_bytes()
