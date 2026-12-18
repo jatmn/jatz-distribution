@@ -32,6 +32,10 @@ jobs:
           gh release view "$TAG" --json isDraft,isPrerelease --jq 'if (.isDraft or .isPrerelease) then error("Stable published release required") else . end'
           git merge-base --is-ancestor "refs/tags/$TAG" origin/main
           git checkout --detach "refs/tags/$TAG"
+      - name: Install Bun for packaging
+        # Older tags use the original Python-only packager.
+        if: hashFiles('tools/ci-setup-bun.sh') != ''
+        run: bash tools/ci-setup-bun.sh
       - name: Build and verify the exact tagged package
         run: |
           python3 tools/package_mod.py

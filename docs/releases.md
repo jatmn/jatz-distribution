@@ -1,5 +1,10 @@
 # Releases
 
+Packaging requires Python and [Bun 1.5.0](https://github.com/oven-sh/bun/releases/tag/bun-v1.5.0).
+Python selects and verifies the files. Bun's experimental `node:zlib` ZIP
+writer sets fixed timestamps and permissions. Keep the runtime pinned for
+byte-identical release retries. Older tags retain their own packager.
+
 Release Please follows the same workflow as [yuoki-quinityn](https://github.com/jatmn/yuoki-quinityn): ordinary changes merge to `main`, a bot prepares a release PR, and the maintainer reviews and merges that PR to publish. Versions rise by one patch per release (`always-bump-patch` in `.github/release-please-config.json`); the released version is in `.github/release-please-manifest.json`. Each release is published on GitHub and on the [Factorio Mod Portal](https://mods.factorio.com/mod/jatz-distribution).
 
 ## Prepare a release

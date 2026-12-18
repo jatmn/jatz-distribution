@@ -73,6 +73,9 @@ class Releases(unittest.TestCase):
         info, _ = validate(self.output, self.tag, self.root)
         with zipfile.ZipFile(archive) as zipped:
             self.assertGreater(count, 80)
+            for entry in zipped.infolist():
+                self.assertEqual(entry.date_time, (1980, 1, 1, 0, 0, 0))
+                self.assertEqual((entry.external_attr >> 16) & 0o777, 0o644)
             for name in ('COPYING', 'COPYING.LESSER', 'NOTICE', 'assets/roads/yuoki-railways/Licence.txt'):
                 self.assertEqual(zipped.read(f'{info["name"]}_{self.version}/{name}'), (self.root / name).read_bytes())
             self.assertFalse(any('/tools/' in name or '/masters/' in name for name in zipped.namelist()))
