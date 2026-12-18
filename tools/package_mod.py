@@ -12,6 +12,7 @@ import json
 import hashlib
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import zipfile
@@ -68,6 +69,10 @@ def mod_files(root=REPO):
 
 
 def build(output, root=REPO):
+    bun = shutil.which('bun')
+    if not bun:
+        version = (REPO / '.bun-version').read_text().strip()
+        raise SystemExit(f'Install Bun {version} for packaging (see docs/releases.md).')
     info, notes = package_metadata(root)
     overrides = {'changelog.txt': notes.encode()}
     if info['version'] != json.loads((root / 'info.json').read_text())['version']:
@@ -83,13 +88,15 @@ def build(output, root=REPO):
     try:
         # Factorio expects one top-level folder inside the zip.
         manifest = {
+            'root': str(root.resolve()),
             'name': folder,
             'files': [path.relative_to(root).as_posix() for path in files],
             'overrides': {name: data.decode('utf-8') for name, data in overrides.items()},
         }
         with open(temporary, 'wb') as archive:
             subprocess.run(
-                ['bun', '--no-env-file', '--no-install', str(REPO / 'tools/write-zip.mjs')],
+                [bun, '--no-env-file', '--no-install', '--disable-warning=ExperimentalWarning',
+                 str(REPO / 'tools/write-zip.mjs')],
                 cwd=root, input=json.dumps(manifest).encode(), stdout=archive, check=True,
             )
         with zipfile.ZipFile(temporary) as archive:

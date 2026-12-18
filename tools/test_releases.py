@@ -13,6 +13,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 import zipfile
+import zlib
 
 from package_mod import REPO, build, mod_files
 import publish_mod
@@ -62,6 +63,22 @@ class Releases(unittest.TestCase):
         (self.root / 'assets/roads/pavement/.pavement-staging').mkdir()
         with self.assertRaisesRegex(SystemExit, 'Incomplete pavement build'):
             build(self.output, self.root)
+
+    def test_missing_bun_explains_prerequisite(self):
+        with patch('shutil.which', return_value=None):
+            with self.assertRaisesRegex(SystemExit, 'Install Bun'):
+                build(self.output, self.root)
+
+    def test_archive_is_independent_of_host_deflate(self):
+        # Model another valid encoder using uncompressed DEFLATE blocks.
+        compress = zlib.compressobj
+
+        def alternate(level, *args, **kwargs):
+            return compress(0, *args, **kwargs)
+
+        original = build(self.output, self.root)[0].read_bytes()
+        with patch.object(zlib, 'compressobj', alternate):
+            self.assertEqual(build(self.output, self.root)[0].read_bytes(), original)
 
     def test_failed_writer_preserves_previous_package(self):
         build(self.output, self.root)

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # Package jobs run on Ubuntu x64 and allow a limited set of Actions.
 set -euo pipefail
-version=1.5.0
+version="$(cat .bun-version)"
 archive="$(mktemp -d "${RUNNER_TEMP:?}/jatz-bun.XXXXXXXX")"
 cd "$archive"
 curl --fail --silent --show-error --location --retry 3 \

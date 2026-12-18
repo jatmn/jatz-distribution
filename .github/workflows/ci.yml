@@ -294,6 +294,8 @@ jobs:
         run: bash tools/ci-setup-bun.sh
       - name: Build the complete installable ZIP and verify its contents
         run: |
+          bun lint --no-script --max-warnings 0 tools/write-zip.mjs
+          bun fmt --no-script --check tools/write-zip.mjs
           python3 tools/test_releases.py
           python3 tools/test_portal_page.py
           python3 tools/portal_page.py --check
