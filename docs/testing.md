@@ -1,5 +1,7 @@
 # Testing
 
+The mod test runner packages the mod. Install [the pinned Bun release](releases.md) alongside Python before running it.
+
 Three runners check the mod and its artwork in the real game: `tools/test_mod.py` for the mod, `tools/test_factorio.py` for the freighter artwork and `tools/test_depot_art.py` for the depots. Each builds an isolated Factorio setup under `.local/`, so your normal mods, settings and saves are never touched. Other checks run without Factorio.
 
 You need Factorio 2.1 (recent runs used 2.1.25; see [test-results.md](test-results.md)), Python 3.13 and, for the engine-free Lua tests, Lua 5.2 (`lua5.2` on your `PATH`). The free headless server is enough for the automated runs. Automated (headless) runs prove the prototypes load and behave, but only the graphical client shows whether the sprites *look* right. Both are needed after visual changes.

@@ -1,5 +1,7 @@
 # UPS benchmark
 
+The in-game benchmark packages the mod. Install [the pinned Bun release](releases.md) alongside Python before running it.
+
 Players may run hundreds of depots and thousands of freighters on several surfaces for hundreds of hours, so the deliveries' cost per game tick matters as much as their behaviour. This page describes the benchmark, the baseline it was established with, and what pull requests must report.
 
 ## The map
