@@ -37,8 +37,20 @@ if road_tiles.enabled then
   road_tiles.magnetic_names = { constants.magnetic_road }
 end
 
+-- Blueprint Sandboxes creates personal and force labs as plain surfaces. A lab
+-- can contain a simulated platform and a ground network side by side.
+local sandboxes = road_tiles.enabled and script.active_mods["blueprint-sandboxes"]
+function road_tiles.is_lab(surface)
+  return sandboxes and not surface.planet and surface.name:find("^bpsb%-lab%-[pf]%-") ~= nil
+end
+
+function road_tiles.lab_deck(surface, tile)
+  return tile.name == "space-platform-foundation" and road_tiles.is_lab(surface)
+end
+
 function road_tiles.allowed(surface)
-  return road_tiles.enabled and (surface.platform ~= nil or (road_tiles.planets and surface.planet ~= nil))
+  return road_tiles.enabled
+    and (surface.platform ~= nil or (road_tiles.planets and surface.planet ~= nil) or road_tiles.is_lab(surface))
 end
 
 -- Factorio replaces a removed tile prototype with grass-1 before configuration
@@ -48,7 +60,11 @@ function road_tiles.track(surface_index, position, paved)
   local all = storage.magnetic_paving
   local rows = all and all[surface_index]
   if not rows then
-    if not paved or not game.surfaces[surface_index].planet then
+    if not paved then
+      return
+    end
+    local surface = game.surfaces[surface_index]
+    if not surface.planet and not road_tiles.is_lab(surface) then
       return
     end
     rows = {}

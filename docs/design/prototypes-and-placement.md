@@ -24,11 +24,11 @@ The Storage depot uses the Provider depot's geometry and sprite layers with yell
 
 The Rotary depots keep the 3×3 footprint and the same ground pivot in every view. Blender shortens the raised machinery along the viewing direction and projects its shadow from the model's sun. The game draws the shadow separately at the same scale and shift as the body. Lowering the roof leaves the loading zone, circuit attachments and pipe positions in place.
 
-## Platform foundation and Truss
+## Platform foundation and Vortizer freighter
 
-The [maglev artwork](../../assets/maglev/README.md) uses separate sheets for the three paint regions, shadow, body and blue glow. `constants.truss_scale` scales all six together. A Truss is a depot unit with no player placement result.
+The [maglev artwork](../../assets/maglev/README.md) uses separate sheets for the three paint regions, shadow, body and blue glow. `constants.truss_scale` scales all six together. The Vortizer freighter is a depot unit with no player placement result. The item and recipe keep the ID `jatz-truss-freighter`. All cargo colors use the same localized vehicle name and description.
 
-The optional magnetic tile covers platform foundation. The dedicated `jatz_platform_deck` layer identifies the foundation for the placement condition and keeps ordinary ground coverings off it. Mining the pavement lets the engine restore the underlying foundation. Depots never pave platforms automatically.
+The optional magnetic tile covers platform foundation. The dedicated `jatz_platform_deck` layer identifies the foundation for the placement condition and keeps ordinary ground coverings off it. Mining the pavement lets the engine restore the underlying foundation. Depots leave platform foundation bare, including simulated decks in [Blueprint Sandboxes](compatibility.md#blueprint-sandboxes) labs.
 
 ## Depot road
 

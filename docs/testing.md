@@ -49,7 +49,7 @@ What needs a player or input a script can't raise (Copy and Paste settings, blue
 
 ### Scenarios with a player
 
-- **`maglev`** checks research, platform construction, player crafting restrictions, a destroyed Truss and its replacement from the hub, painted cargo, three-wide fluid delivery, mining, the planetary opt-in, a gap in the road, and vehicle orders placed before paving. The Space Age run also creates one save with planetary use enabled in the private check mod using `maglev-save.lua`. It reloads that save with both settings enabled, with planetary use disabled and with maglev disabled to check deliveries, vehicle counts and the terrain under the removed road.
+- **`maglev`** checks research, platform construction, player crafting restrictions, a destroyed Vortizer and its replacement from the hub, painted cargo, three-wide fluid delivery, mining, the planetary opt-in, a gap in the road, and vehicle orders placed before paving. The Space Age run also creates one save with planetary use enabled in the private check mod using `maglev-save.lua`. It reloads that save with both settings enabled, with planetary use disabled and with maglev disabled to check deliveries, vehicle counts and the terrain under the removed road.
 
 - **`undo`:** depots cut, mined by hand, replaced (from the hand, a ghost or an upgrade planner) or upgraded by a script (`apply_upgrade`) keep their settings on the player's undo actions, also with the undo history at its 100-item limit, and get them back when rebuilt; with Space Age, also on a space platform. The undo key press itself can't be scripted.
 - **`bonuses`:** the "Freighters" panel beside the Bonuses window follows research, undone levels and force changes. That it looks right needs the graphical client.
@@ -64,6 +64,8 @@ With `--mod path/to/Mining_Drones_2.1.1.zip` (or Mining Drones 2 Remastered's or
 With `--mod path/to/Milestones_1.5.2.zip`, Milestones must log that it loaded our preset addon. Milestones only tracks forces with players, so whether the milestones are reached needs the graphical client: start a new game with Milestones, craft a freighter, and check that the "first freighter" milestone is announced and listed under Progress. Every run also checks that each item in the addon is a real item.
 
 With `--mod path/to/AsphaltRoadsPatched_1.6.0.zip`, the same suite verifies asphalt collision masks, depot loading zones, mixed-road deliveries through tunnel mouths, a road cut and repair, a road network monitor connected across asphalt, and dispatch recovery after a wall is destroyed with or without a raised event, including a wall already standing when the lane is paved.
+
+With `--mod path/to/blueprint-sandboxes_3.3.0.zip` and Space Age, `drop-freighters` checks a force lab's slot icon, tooltip, pipette ghost, robot order and manual insertion. Without that mod the same surface name must still select a Quinityn. The `maglev` scenario checks a delivery in a personal lab, both before and after paving, alongside a ground depot.
 
 The option can be repeated for other mods, which then only have to load.
 

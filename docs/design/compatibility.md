@@ -1,10 +1,10 @@
 # Compatibility
 
-Mining Drones, Milestones and Asphalt Roads Patched are optional dependencies in `info.json`. The Transport Drones mods are marked incompatible. What players see is in the [guide](../guide.md).
+Mining Drones, Milestones, Asphalt Roads Patched and Blueprint Sandboxes are optional dependencies in `info.json`. The Transport Drones mods are marked incompatible. What players see is in the [guide](../guide.md).
 
 ## Code
 
-- `info.json`: `? Mining_Drones`, `? Mining_Drones_Remastered`, `? Mining_Drones_Mod`, `? Milestones` and `? AsphaltRoadsPatched`.
+- `info.json`: `? Mining_Drones`, `? Mining_Drones_Remastered`, `? Mining_Drones_Mod`, `? Milestones`, `? AsphaltRoadsPatched` and `? blueprint-sandboxes`.
 - `scripts/loading-zone.lua`, `scripts/logistics.lua`, `scripts/request-gui.lua`: the mining depot.
 - `control.lua`: the `jatz-distribution-milestones` remote interface.
 - `prototypes/off-road.lua` and `scripts/road-tiles.lua`: asphalt collision and routing.
@@ -12,6 +12,10 @@ Mining Drones, Milestones and Asphalt Roads Patched are optional dependencies in
 ## Space Age
 
 Space Age supplies both maglev startup settings. Disabling maglev omits the research, vehicle family, road, recipes and collision layers. In the default configuration only platform foundation accepts the magnetic pavement. The planetary option also allows ordinary land. Planetary delivery requires a planet surface and a magnetic loading zone.
+
+## Blueprint Sandboxes
+
+[Blueprint Sandboxes](https://github.com/cameronleger/blueprint-sandboxes/blob/HEAD/scripts/lab.lua) creates personal and force labs as plain surfaces. With that mod and maglev enabled, `scripts/road-tiles.lua` recognizes the `bpsb-lab-p-` and `bpsb-lab-f-` prefixes on surfaces without a planet. An empty depot on lab foundation or magnetic road selects the Vortizer for the slot, pipette and robot orders. Only the road permits dispatch. Other loading zones in the lab keep their ordinary fleet. This does not change recipe conditions or planetary use.
 
 ## Mining Drones
 

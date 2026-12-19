@@ -1,6 +1,6 @@
-# Truss and magnetic road
+# Vortizer freighter and magnetic road
 
-The wheel-free Truss uses its own master in [source/truss.blend](source/truss.blend). Its folded bumper, visor, yoke, exposed winding, diagonal frame and induction rails rotate as one assembly. The model reuses the original freighter's camera, lighting rig and three paint channels. The [daylight](masters/day.png) and [night](masters/night.png) views are Blender renders. The game uses a higher camera and its own lighting.
+The wheel-free Vortizer freighter uses its own master in [source/truss.blend](source/truss.blend). The Blender materials, build scripts and prototype IDs keep the original working name `truss`. Its folded bumper, visor, yoke, exposed winding, diagonal frame and induction rails rotate as one assembly. The model reuses the original freighter's camera, lighting rig and three paint channels. The [daylight](masters/day.png) and [night](masters/night.png) views are Blender renders. The game uses a higher camera and its own lighting.
 
 The [glass shader](tools/glazing.py) uses local coordinates and the shelter of the window seals to break up reflections. The tiny chips sit on the rake of the windshield. Exposed pivot shoulders and steel edges pick up light, while oxidation in the recesses softens it. Check both ends after changing the geometry. The aft lamp bezels, foot sockets and towing pin have to clear the guide shoes.
 

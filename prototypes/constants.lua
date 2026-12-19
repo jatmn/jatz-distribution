@@ -6,7 +6,7 @@ return {
   freighter_sheets = "assets/quinityn-freighter/sheets/",
   -- The freighter is drawn at 60% of the artwork's scale (prototypes/freighter-art.lua).
   freighter_scale = 0.6,
-  -- The long Truss spans about four and a half magnetic panels.
+  -- The long Vortizer spans about four and a half magnetic panels.
   truss_scale = 0.35,
   -- string.format pattern taking (role, size), relative to the mod root.
   depot_sheets = "assets/depots/%s/%d/sheets/",

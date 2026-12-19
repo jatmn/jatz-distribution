@@ -55,6 +55,7 @@ local function recipe(name, seconds, amount, parts)
   end
   return {
     type = "recipe",
+    localised_description = name == truck and { "item-description." .. truck } or nil,
     name = name,
     enabled = false,
     energy_required = seconds,

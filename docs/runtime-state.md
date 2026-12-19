@@ -5,7 +5,7 @@ crossing a tunnel, which one combined `driving/loading/searching` enum would los
 
 ## Magnetic paving
 
-`storage.magnetic_paving[surface_index][y][x]` marks planetary magnetic roads for recovery when the prototype disappears. Tile removal, replacement, surface clearing and deletion forget those positions. Only a migration reporting the magnetic road removed triggers recovery. A hidden platform foundation identifies paved deck tiles without a second index. Switching off planetary use alone leaves the paving and parked vehicles in place and ends planetary Truss trips.
+`storage.magnetic_paving[surface_index][y][x]` marks magnetic roads on planets and in Blueprint Sandboxes labs for recovery when the prototype disappears. Tile removal, replacement, surface clearing and deletion forget those positions. Only a migration reporting the magnetic road removed triggers recovery. On a real platform the hidden foundation identifies paved deck tiles without a second index. In a sandbox, `depot.zone.lab_deck` marks bare foundation so an empty depot can accept a Vortizer before there is a road to drive on. Switching off planetary use alone leaves the paving and parked vehicles in place and ends planetary Vortizer trips.
 
 ## Freighters
 
@@ -15,7 +15,7 @@ and `scripts/routes.lua` use the same transitions when they start, finish or inv
 
 | Dimension | Representation | States and data |
 | --- | --- | --- |
-| Vehicle | `depot.maglev`, `trip.maglev` | True selects Truss items, units and searches. Absent on ground fleets and older saves. A depot can switch types only after its fleet empties. |
+| Vehicle | `depot.maglev`, `trip.maglev` | True selects Vortizer items, units and searches. Absent on ground fleets and older saves. A depot can switch types only after its fleet empties. |
 | Mission | `trip.state` | `to-provider`, `to-request`, `returning`; provider/request IDs and item remain on the trip |
 | Search | `owner.search` (trip or depot) | absent = idle; `{kind = provider/fuel, phase = pending/retry, token, since}`; only pending owns a token; a trip's pending search may hold `again` (see `ask_again`). The search itself is a separate table, in `storage.searches` by path request or in `storage.road_answers` |
 | Service | `trip.service` | absent = no service stop; `{kind = loading/unloading/refueling, since}`, only while `movement` is `road`; the engine’s timed command controls completion. A blocked unload sets `service.blocked` once and holds one count in `depot.blocked_unloads` until `travel` clears the stop. |

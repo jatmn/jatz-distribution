@@ -1,2 +1,4 @@
   Features:
-    - Space Age players can research Maglev freight and craft Truss freighters and magnetic roads on space platforms. Startup settings can disable both or allow their use on planets.
+    - Space Age players can research Maglev freight and craft Vortizer freighters and magnetic roads on space platforms. Startup settings can disable both or allow their use on planets.
+  Compatibility:
+    - Depots in Blueprint Sandboxes labs accept Vortizer freighters on simulated platforms and show the matching slot and pipette ghost.

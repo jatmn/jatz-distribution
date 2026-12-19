@@ -52,20 +52,24 @@ With [Asphalt Roads Patched](https://mods.factorio.com/mod/AsphaltRoadsPatched) 
 
 ## Space platform freight
 
+> Originally designed for cargo handling aboard the merchant vessel Vortizer. Rated for continuous industrial service. Passenger evacuation is excluded under the terms of your contract.
+
 With Space Age enabled, research **Maglev freight** after Freight system, Space platform, Electric engine and Space science pack. Set up assembling machines aboard the platform. Ship up any ingredients you lack by rocket.
 
 | Product | Ingredients | Time |
 | --- | --- | --- |
 | 10 magnetic road tiles | 20 steel plates, 60 copper cables, 5 advanced circuits, 5 batteries | 10 s |
-| 1 Truss maglev freighter | 20 low density structures, 10 electric engine units, 10 processing units, 20 batteries, 50 copper cables, 10 carbon | 30 s |
+| 1 Vortizer freighter | 20 low density structures, 10 electric engine units, 10 processing units, 20 batteries, 50 copper cables, 10 carbon | 30 s |
 
 1. Lay foundation and place the usual depots. Cover the marked loading zones with magnetic road and connect them. One tile wide works. Wider runs share a striped outside edge.
-2. Put the Truss in the platform hub. Request a freighter from the receiving depot, then set what it should collect. The depot reuses its freighter on each trip.
-3. Connect a Fuel depot to the same magnetic road for refuelling. Truss freighters use the usual upgrades and carry items or fluids. A gap, ordinary road or road tunnel breaks the magnetic route. Mining a magnetic tile uncovers the foundation.
+2. Put a Vortizer freighter in the platform hub. Request a freighter from the receiving depot, then set what it should collect. The depot reuses its freighter on each trip.
+3. Connect a Fuel depot to the same magnetic road for refuelling. Vortizer freighters use the usual upgrades and carry items or fluids. A gap, ordinary road or road tunnel breaks the magnetic route. Mining a magnetic tile uncovers the foundation.
 
 Under **Settings → Mod settings → Startup**, **Enable maglev freight** starts on. Back up an existing save before turning it off because the roads, items and vehicles are removed. **Allow maglev freight on planets** starts off. If you turn it on, send the finished items down from a platform. Empty an existing ground fleet before changing the road under its loading zone. Each fleet uses one kind of freighter. If you pave an empty depot after requesting vehicles, the order switches to the new type and keeps its quality. Turning planetary use off again stops planet deliveries. You can still remove the parked vehicles and mine the roads.
 
-A destroyed Truss is lost with its cargo. Keep a spare in the platform hub so it can fill a replacement order. The **Place freighters as cars** setting applies only to the Quinityn.
+In a [Blueprint Sandboxes](https://mods.factorio.com/mod/blueprint-sandboxes) lab, put platform foundation under the marked loading zone. An empty depot shows the Vortizer there. Lay magnetic road over the foundation to run deliveries. Click the slot with a Vortizer in hand to park it, or press **Q** over the slot to pick up the matching freighter or its ghost. Ordinary roads in the same lab still use the Quinityn. You can leave planetary use off.
+
+A destroyed Vortizer is lost with its cargo. Keep a spare in the platform hub so it can fill a replacement order. The **Place freighters as cars** setting applies only to the Quinityn.
 
 ## Road tunnels
 

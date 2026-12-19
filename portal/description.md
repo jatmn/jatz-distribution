@@ -28,7 +28,7 @@ You'll feel at home: roads, provider and request depots, buffers, fluids and fue
 
 | | Transport Drones | Jat'z Distribution |
 | --- | --- | --- |
-| **The vehicle** | Small drones | The eight-wheel Quinityn and the wheel-free Space Age Truss, both rendered in 64 directions |
+| **The vehicle** | Small drones | The eight-wheel Quinityn and the wheel-free Vortizer (Space Age), both rendered in 64 directions |
 | **Load per trip** | 1 stack (or 500 fluid) to start | **2 stacks** (or 750 fluid) to start, up to 12 stacks (or 4,500 fluid) with research |
 | **Fuel** | Delivered to each request depot, which fuels its drones | **Each freighter carries its own tank** and stops at the nearest fuel depot by road when it runs low. Nothing has to deliver fuel to your request depots |
 | **What burns** | One fuel fluid, petroleum gas by default | **Any fuel item or burnable fluid**, from any mod: coal, solid fuel, rocket fuel, petroleum gas and more |
@@ -111,9 +111,9 @@ Use an assembling machine on a platform. Send up missing components by rocket.
 | Product | Ingredients | Time |
 | --- | --- | --- |
 | 10 magnetic road tiles | 20 steel plates, 60 copper cables, 5 advanced circuits, 5 batteries | 10 s |
-| 1 Truss maglev freighter | 20 low density structures, 10 electric engine units, 10 processing units, 20 batteries, 50 copper cables, 10 carbon | 30 s |
+| 1 Vortizer freighter | 20 low density structures, 10 electric engine units, 10 processing units, 20 batteries, 50 copper cables, 10 carbon | 30 s |
 
-Connect the depot loading zones with magnetic road over platform foundation. A single lane works. Wider roads share a striped perimeter. Stock the hub with Truss freighters and request them from the receiving depot. They carry items and fluids and use the usual Fuel depots and upgrades. Ordinary roads and tunnels cannot bridge a magnetic route.
+Connect the depot loading zones with magnetic road over platform foundation. A single lane works. Wider roads share a striped perimeter. Stock the hub with Vortizer freighters and request them from the receiving depot. They carry items and fluids and use the usual Fuel depots and upgrades. Ordinary roads and tunnels cannot bridge a magnetic route.
 
 **Liquid depots** (Liquid freight)
 
@@ -129,7 +129,7 @@ Connect the depot loading zones with magnetic road over platform foundation. A s
 | **Liquid freight** | Freight system, Fluid handling | 200 × red and green, 30 s | The three liquid depots |
 | **Road network monitor** | Freight system, Circuit network | 500 × red and green, 30 s | The road network monitor |
 | **Road tunnels** | Freight system, Logistics | 300 × red and green, 30 s | Road tunnels |
-| **Maglev freight** (Space Age) | Freight system, Space platform, Electric engine, Space science pack | 200 × red, green, blue and space, 30 s | Magnetic road and the Truss freighter |
+| **Maglev freight** (Space Age) | Freight system, Space platform, Electric engine, Space science pack | 200 × red, green, blue and space, 30 s | Magnetic road and the Vortizer freighter |
 | **Freighter speed** 1–4, then infinite | Freight system | From 200 × red and green | +20% freighter speed per level, freighters already on the road included |
 | **Freighter item capacity** 1–10 | Freight system | From 200 × red and green | +1 stack per trip per level |
 | **Freighter fluid capacity** 1–10 | Liquid freight | From 200 × red and green | +375 fluid per trip per level |
@@ -181,6 +181,7 @@ Fuel depots also send the liquid fuel in their tank, and liquid depots send thei
 
 - Freighters can use plain and marked asphalt as part of the road network when the optional Asphalt Roads Patched mod is installed. [Asphalt Roads Patched](https://mods.factorio.com/mod/AsphaltRoadsPatched)
 - **Space Age** adds the carbon recipe for the Quinityn. **Enable maglev freight** is on by default. **Allow maglev freight on planets** is off by default. Enable it to send the finished items down from a platform and use them on planets. Both recipes always require a platform.
+- **[Blueprint Sandboxes](https://mods.factorio.com/mod/blueprint-sandboxes)** supports both fleets in personal and force labs. With Space Age and maglev enabled, use platform foundation and magnetic roads to test Vortizer freighters even when planetary use is off.
 - **Quality:** optional. Requests can name a quality, compare qualities or take any quality, whatever the quality of the depots and freighters carrying them. Better freighters carry more, drive faster and hold more fuel; better depots hold more. Changing a depot's quality keeps its settings and freighters; its request stays within what the new depot holds.
 - **[Mining Drones](https://mods.factorio.com/mod/Mining_Drones)**, **[Mining Drones 2 Remastered](https://mods.factorio.com/mod/Mining_Drones_Remastered)** and **[Mining Drones Mod](https://mods.factorio.com/mod/Mining_Drones_Mod)**: every mining depot becomes a provider depot for whatever its drones mine.
 - **[Milestones](https://mods.factorio.com/mod/Milestones):** tracks your first freighter, 100 freighters and 1,000 road, whichever preset you use.

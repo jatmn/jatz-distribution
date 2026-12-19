@@ -479,7 +479,7 @@ local function loading_tile(entity, depot, inspect_only)
   local version = versions and versions[surface_index] or 0
   local zone = depot and depot.zone
   if zone and zone.direction == direction and zone.version == version and game.tick - zone.tick < ROAD_MEMORY_TICKS then
-    return zone.position, zone.road, zone.magnetic
+    return zone.position, zone.road, zone.magnetic or zone.lab_deck
   end
   local x, y = loading_zone.tile_centre(entity)
   local surface = entity.surface
@@ -487,36 +487,40 @@ local function loading_tile(entity, depot, inspect_only)
   local position = { x = x, y = y }
   local magnetic = tile.valid and tile.name == roads.magnetic and roads.allowed(surface) or false
   local road = magnetic or (tile.valid and roads.by_name[tile.name] or false)
+  -- Bare foundation selects the vehicle in a lab but still needs paving for dispatch.
+  local lab_deck = tile.valid and roads.lab_deck(surface, tile) or nil
   if depot and not inspect_only then
     depot.zone = {
       position = position,
       road = road,
       magnetic = magnetic,
+      lab_deck = lab_deck,
       direction = direction,
       version = version,
       tick = game.tick,
     }
   end
-  return position, road, magnetic
+  return position, road, magnetic or lab_deck
 end
 
 -- A slot has one vehicle type, including trucks out on delivery. When the loading
 -- tile changes, the old fleet remains removable and can never turn into the other item.
--- Platforms can request their first Truss from the hub before paving the loading zone.
+-- Platforms can request their first Vortizer from the hub before paving the loading zone.
 function logistics.freighter_for(entity)
   if not roads.enabled then
     return FREIGHTER
   end
   local depot = storage.depots and storage.depots[entity.unit_number]
-  if not depot then
-    return entity.surface.platform and roads.truss or FREIGHTER
-  end
   -- A blueprint or a script can fill the slot before laying its road. Never
   -- populate the dispatch cache from that early inspection.
-  local wanted = entity.surface.platform ~= nil
-  if not wanted and roads.planets then
+  local surface = entity.surface
+  local wanted = surface.platform ~= nil
+  if not wanted and (roads.planets or roads.is_lab(surface)) then
     local _, _, magnetic = loading_tile(entity, depot, true)
     wanted = magnetic or false
+  end
+  if not depot then
+    return wanted and roads.truss or FREIGHTER
   end
   if
     wanted ~= (depot.maglev or false)

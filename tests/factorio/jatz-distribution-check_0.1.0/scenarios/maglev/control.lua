@@ -34,7 +34,7 @@ local function setup(player)
   assert(not force.recipes[ROAD].enabled and not force.recipes[TRUSS].enabled)
   force.technologies["jatz-maglev"].researched = true
   local platform =
-    force.create_space_platform({ name = "Truss", planet = "nauvis", starter_pack = "space-platform-starter-pack" })
+    force.create_space_platform({ name = "Vortizer", planet = "nauvis", starter_pack = "space-platform-starter-pack" })
   platform.apply_starter_pack()
   local surface = platform.surface
   local tiles = {}
@@ -132,6 +132,18 @@ script.on_event(defines.events.on_tick, function(event)
       return
     end
     setup(game.get_player(1))
+    if script.active_mods["blueprint-sandboxes"] then
+      local lab = game.create_surface("bpsb-lab-p-check", { width = 64, height = 64 })
+      lab.request_to_generate_chunks({ 0, 0 }, 2)
+      lab.force_generate_chunk_requests()
+      line(lab, "space-platform-foundation")
+      storage.lab_request = deliver(lab)
+      assert(lab.get_tile(20, 0).name == "space-platform-foundation", "depot paved over the lab deck")
+      local ordinary = depot(lab, "request", 14, 8)
+      assert(call("request_freighters", ordinary, 1) == 1)
+      local order = lab.find_entities_filtered({ name = "item-request-proxy", position = ordinary.position })[1]
+      assert(order.item_requests[1].name == "jatz-quinityn-freighter", "ordinary lab road changed fleet")
+    end
   end
   local surface = storage.surface
   if not surface then
@@ -144,6 +156,11 @@ script.on_event(defines.events.on_tick, function(event)
     for x = 8, 20 do
       local tile = surface.get_tile(x, 0)
       assert(tile.name == ROAD and tile.hidden_tile == "space-platform-foundation", "platform did not pave " .. x)
+    end
+    if storage.lab_request then
+      assert(call("freighter_counts", storage.lab_request) == 1, "lab did not accept a parked Vortizer")
+      assert(storage.lab_request.get_item_count("iron-plate") == 0, "drove on bare foundation")
+      line(storage.lab_request.surface, ROAD)
     end
     storage.request = deliver(surface, surface.platform.hub)
     local provider = depot(surface, "liquid-provider", 8, 9)
@@ -176,12 +193,15 @@ script.on_event(defines.events.on_tick, function(event)
     assert(storage.planet_request.get_item_count("iron-plate") == 0, "crossed ordinary paving")
     line(storage.ground, ROAD)
   elseif tick == 1320 then
-    assert(storage.lost and storage.seen and storage.loaded, "replacement Truss never drove both ways")
-    assert(surface.platform.hub.get_item_count(TRUSS) == 0, "did not use the spare Truss")
+    if storage.lab_request then
+      assert(storage.lab_request.get_item_count("iron-plate") == 25, "missing sandbox delivery")
+    end
+    assert(storage.lost and storage.seen and storage.loaded, "replacement Vortizer never drove both ways")
+    assert(surface.platform.hub.get_item_count(TRUSS) == 0, "did not use the spare Vortizer")
     assert(storage.liquid.get_fluid_count("water") == 500, "missing three-wide fluid delivery")
     assert(
       storage.request.get_item_count("iron-plate") == 25 and call("freighter_counts", storage.request) == 1,
-      "missing delivery or parked Truss"
+      "missing delivery or parked Vortizer"
     )
     if storage.planet_request then
       assert(storage.planet_request.get_item_count("iron-plate") == 25, "planetary delivery")
@@ -202,7 +222,7 @@ script.on_event(defines.events.on_tick, function(event)
       assert(surface.get_tile(truck.position).name == ROAD, "left magnetic road")
       if truck.position.y < 2 then
         if not storage.lost then
-          assert(truck.name == MAGLEV and truck.die(), "could not destroy the first Truss")
+          assert(truck.name == MAGLEV and truck.die(), "could not destroy the first Vortizer")
           storage.lost = true
         elseif truck.name == MAGLEV then
           storage.seen = true

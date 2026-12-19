@@ -133,15 +133,13 @@ local function status_caption(entity)
   then
     status = "storage-" .. status
   end
-  if roads.enabled then
-    if status == "no-trucks" and logistics.freighter_counts(entity) > 0 then
-      return { "jatz-request-status.wrong-fleet" }
-    end
-    if status == "no-road" and entity.surface.platform then
-      return { "jatz-request-status.no-magnetic-road" }
-    end
+  if roads.enabled and status == "no-trucks" and logistics.freighter_counts(entity) > 0 then
+    return { "jatz-request-status.wrong-fleet" }
   end
   local magnetic = logistics.freighter_for(entity) == roads.truss
+  if status == "no-road" and magnetic then
+    return { "jatz-request-status.no-magnetic-road" }
+  end
   return {
     "jatz-request-status." .. status,
     magnetic and "[item=" .. roads.truss .. "]" or "[item=" .. logistics.freighter .. "]",
