@@ -12,21 +12,21 @@ This folder is the mod's page on the [Factorio Mod Portal](https://mods.factorio
 
 ## Writing the description
 
-Link to files in this repository with paths relative to this folder, such as `images/quinityn-freighter.png`, `../docs/guide.md#fuel` or `../assets/depots/provider/3/previews/four-directions.png`, so the page previews correctly on GitHub. For the portal, `tools/portal_page.py` turns them into GitHub URLs pinned to the release tag: pictures (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`) as raw image URLs, other files as GitHub pages. Each release's page keeps showing that release's pictures even after they change on `main`.
+Link to files in this repository with paths relative to this folder, such as `images/freighters.png`, `../docs/guide.md#fuel` or `../assets/depots/provider/3/previews/four-directions.png`, so the page previews correctly on GitHub. For the portal, `tools/portal_page.py` turns them into GitHub URLs pinned to the release tag: pictures (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`) as raw image URLs, other files as GitHub pages. Each release's page keeps showing that release's pictures even after they change on `main`.
 
 - Use inline links (`[text](path)`). Reference-style links and paths with spaces are refused, since they wouldn't be rewritten.
 - Every linked file must be committed, or GitHub can't serve it.
 - The portal doesn't render HTML, so use Markdown only.
 - Keep pictures for the description reasonably small (well under 1 MB where possible): every visitor downloads them.
 
-`images/quinityn-freighter.png` is the freighter's hero render, `assets/quinityn-freighter/masters/hero-default-palette.png`, trimmed and scaled for the page:
+The README and portal share `images/freighters.png`. Render it from the repository root with Blender 4.3.2 and ImageMagick whenever either freighter changes. The script brings the Quinityn into the Vortizer's lighting rig without saving either master.
 
 ```sh
-convert assets/quinityn-freighter/masters/hero-default-palette.png -trim +repage -resize 760x760 \
-  -depth 8 -strip -define png:compression-level=9 portal/images/quinityn-freighter.png
+blender -b assets/maglev/source/truss.blend --python-exit-code 1 -P assets/maglev/tools/render_fleet.py
+convert .local/freighters.png -strip -define png:compression-level=9 portal/images/freighters.png
 ```
 
-Make it again whenever the freighter's art changes. The other pictures come from in-game screenshots (Factorio 2.1.24, graphical client):
+The other pictures come from in-game screenshots (Factorio 2.1.24, graphical client).
 
 | Picture | Made from |
 | --- | --- |

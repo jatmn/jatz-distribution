@@ -16,6 +16,13 @@ local function panel(player)
   if not frame then
     return "none"
   end
+  local icons = frame.children[1].children[1].children
+  assert(icons[1].sprite == "item/jatz-quinityn-freighter")
+  if prototypes.item["jatz-truss-freighter"] then
+    assert(#icons == 2 and icons[2].sprite == "item/jatz-truss-freighter")
+  else
+    assert(#icons == 1)
+  end
   local lines = {}
   for _, element in ipairs(frame.children[1].children) do
     if element.type == "label" then

@@ -6,6 +6,10 @@ The latest test result for each area of the mod. When you test an area again, re
 
 Factorio 2.1.25 headless on Linux passed the packaged 0.1.15 development build with and without Space Age. The base game had no maglev settings or prototypes. The Space Age run checked the technology, science cost, two recipe unlocks, English names, bills of materials and startup defaults. Platform assemblers crafted both products. On Nauvis, player settings paste and handcrafting failed for both recipes, including with planetary use enabled.
 
+A separate headless scenario compared 16 deliveries by normal-quality Quinityns on Nauvis and Vortizers on a platform. Both fleets changed speed in transit at levels 1, 4 and 6, reaching 1.2, 1.8 and 2.2 times base speed. Each trip kept its original load. At capacity levels 0, 1 and 10, each fleet delivered 200, 300 and 1,200 iron plates per trip or 750, 1,125 and 4,500 water.
+
+The check mod verified the vehicle icons on all 25 upgrade entries and their effects. The Bonuses panel also showed both vehicles with Vortizers enabled, including with planetary use on. Opting out or disabling Space Age left just the Quinityn in all three places.
+
 A platform hub paved 52 tiles and supplied a replacement after a Vortizer was destroyed. The replacement delivered 25 iron plates. An uncommon Vortizer delivered 500 water on a separate three-wide lane. On Nauvis, a depot had a rare Quinityn awaiting pickup when magnetic paving arrived. Its order for one uncommon truck switched to exactly one uncommon Vortizer and the rare Quinityn pickup stayed intact. A break in the route blocked the delivery until repaired. Reloading the same save with planetary use disabled stopped only planetary trips. Disabling the whole feature restored the platform foundation and the original sand on Nauvis.
 
 Headless translation checks resolved **Enable Vortizer freighters** and **Allow Vortizer freighters on planets** with the Vortizer icon. **Road stack size** showed both icon references with Space Age. Both sprites stayed available after opt-out. Without Space Age, the ordinary road setting kept its original label and icon. The two road items matched at 1, 80, 250 and 10,000 tiles per stack. Magnetic road kept its original weight.
@@ -16,12 +20,12 @@ In a personal lab with planetary use off, a Vortizer parked on bare foundation a
 
 The six sprite sheets passed clipping and layer checks across all 64 headings. The owner approved the daylight and night artwork shown in Blender renders. Graphical inspection in Factorio is still pending and was waived for the draft.
 
-The standard in-game benchmark delivered 265,200 items per minute with 1,512 vehicles out on both `73b112a` and the feature branch. The table gives medians over three runs per version.
+The standard in-game benchmark delivered 265,200 items per minute with 1,512 vehicles out on both `4881bb9` and the feature branch. The table gives medians over three runs per version.
 
 | Build | Mean update | 99th percentile | Slowest tick |
 | --- | --- | --- | --- |
-| `73b112a` | 1.212 ms | 2.996 ms | 7.167 ms |
-| With sandbox support | 1.214 ms (+0.2%) | 3.005 ms | 5.929 ms |
+| `4881bb9` | 1.208 ms | 3.255 ms | 5.983 ms |
+| With shared research icons | 1.220 ms (+1.0%) | 2.958 ms | 7.247 ms |
 
 ## Depot panel refresh (December 8, 2026)
 

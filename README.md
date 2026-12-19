@@ -1,10 +1,12 @@
 # Jat'z Distribution
 
-[![The Quinityn sealed freighter: an armored eight-wheel truck with three cargo bays](portal/images/quinityn-freighter.png)](portal/images/quinityn-freighter.png)
+[![The eight-wheel Quinityn on the left and the wheel-free Vortizer with its exposed copper coil on the right](portal/images/freighters.png)](portal/images/freighters.png)
 
 **Heavy freighters. Your roads. A factory that supplies itself.**
 
-Build depots where goods are made and where they're needed, lay road between them, and armored **Quinityn freighters** do the hauling. Jat'z Distribution is a road logistics system for **Factorio 2.1**, inspired by Klonan's [Transport Drones](https://mods.factorio.com/mod/Transport_Drones) and rebuilt around big trucks, big loads and big factories.
+Build depots where goods are made and where they're needed, then connect them by road. Armored **Quinityn freighters** haul cargo on eight wheels. With **Space Age**, **Vortizer freighters** glide along magnetic roads on space platforms. Both fleets share speed, item capacity and fluid capacity research.
+
+Jat'z Distribution is a road logistics system for **Factorio 2.1**, inspired by Klonan's [Transport Drones](https://mods.factorio.com/mod/Transport_Drones) and rebuilt around big trucks, big loads and big factories.
 
 - **Request** an item or fluid at a depot, and freighters fetch it from the provider that's nearest **by road**.
 - **Haul** two stacks of items or 750 fluid a trip from the start, and up to 12 stacks or 4,500 fluid with research.

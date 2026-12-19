@@ -30,7 +30,7 @@ Everything you need to know to run Jat'z Distribution in your factory. New to th
 
 Research **Freight system** (after Engine, with red and green science) to unlock the provider, request, buffer, storage and fuel depots, the freighter and road. **Liquid freight** (after Freight system and Fluid handling) adds the liquid depots. **Road network monitor** (after Freight system and Circuit network) unlocks the [road network monitor](#road-network-monitor). In a game started before research came to the mod, these three are already researched. **Road tunnels** (after Freight system and Logistics) unlocks [road tunnels](#road-tunnels).
 
-Space Age adds [Maglev freight](#space-platform-freight). Each of its 200 research units takes 30 seconds and one automation, logistic, chemical and space science pack. Both freighter types share the following upgrades.
+Space Age adds [Maglev freight](#space-platform-freight). Each of its 200 research units takes 30 seconds and one automation, logistic, chemical and space science pack. When Vortizers are enabled, look for both vehicles on the upgrade icons and in the Bonuses window. Your first Vortizer benefits from every level you've already researched for the Quinityn.
 
 - **Freighter speed:** each level makes delivering freighters 20% faster, those already on the road included. After four levels it goes on forever, each level costing twice the last.
 - **Freighter item capacity:** each of ten levels adds one stack of items (two to start with, twelve at the last).

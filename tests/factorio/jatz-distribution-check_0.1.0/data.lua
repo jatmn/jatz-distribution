@@ -22,6 +22,32 @@ do
   )
 end
 
+-- The unlocks show their own vehicle. Shared upgrades and their effects show every available one.
+do
+  local system = data.raw.technology["jatz-freight-system"]
+  local maglev = data.raw.technology["jatz-maglev"]
+  local truck = data.raw["item-with-entity-data"]["jatz-quinityn-freighter"]
+  assert(#system.icons == 1 and system.icons[1].icon:find("quinityn", 1, true))
+  for upgrade, levels in pairs({ speed = 5, ["item-capacity"] = 10, ["fluid-capacity"] = 10 }) do
+    for level = 1, levels do
+      local name = "jatz-freighter-" .. upgrade .. "-" .. level
+      local tech = data.raw.technology[name]
+      local effect = tech.effects[1]
+      local badges = upgrade == "fluid-capacity" and 2 or 1
+      assert(#tech.icons == badges + (maglev and 2 or 1) and tech.icons[1].icon == system.icons[1].icon, name)
+      if maglev then
+        assert(tech.icons[2].icon == maglev.icon, name)
+        assert(
+          effect.icons[1].icon == truck.icon and effect.icons[2].icon == data.raw.item["jatz-truss-freighter"].icon,
+          name
+        )
+      else
+        assert(effect.icon == truck.icon and not effect.icons, name)
+      end
+    end
+  end
+end
+
 -- The crushed stone must cover the concrete edge, including hazard stripes.
 do
   local tiles = data.raw.tile

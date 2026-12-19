@@ -38,6 +38,8 @@ Factorio resets every force's technology effects on load when unlocks change, so
 
 A scaled-up 64 px icon was too blurry for the owner, so icons are 256 px. Fluid capacity adds the game's water icon: with only the liquid depot, the owner read it as the depot holding more.
 
+Each unlock shows its own vehicle. When Maglev freight is available, the shared upgrades pair the two 256 px vehicle renders. The diagonal spacing leaves room for the water and upgrade badges. The effect rows use the same layout with the 64 px item icons. The Freighters panel beside the Bonuses window shows both items under the same startup condition. All three views show just the Quinityn when Vortizers are disabled.
+
 ## Recipes
 
 The owner approved the depot, freighter, road and monitor recipes on November 6, 2026, and the road tunnel recipe with road tunnels. The numbers are on the Mod Portal page (`portal/description.md`) and in `tools/test_mod.py`'s `RECIPES`; the check mod reports each recipe for it to compare, so change both together.

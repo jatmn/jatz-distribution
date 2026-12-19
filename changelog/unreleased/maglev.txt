@@ -1,5 +1,6 @@
   Features:
     - The Vortizer freighter carries items and fluids along magnetic roads in Space Age. Research Maglev freight to craft both on space platforms.
+    - The Quinityn and Vortizer share speed, item capacity and fluid capacity research. The upgrade icons and Bonuses panel show both vehicles when Vortizers are enabled.
     - Look for the Vortizer icon beside both startup settings. "Enable Vortizer freighters" starts on. "Allow Vortizer freighters on planets" starts off and lets you use both the vehicles and roads on planets. Crafting still requires a platform.
     - "Road stack size" applies to both ordinary and magnetic roads. Both default to 250 tiles per stack.
   Compatibility:
