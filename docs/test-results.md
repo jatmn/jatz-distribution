@@ -2,6 +2,21 @@
 
 The latest test result for each area of the mod. When you test an area again, replace its entry rather than adding another; superseded rounds stay in git history. Screenshots and reports from before November 3, 2026 are kept in the private `jatz-distribution-archive` repository.
 
+## Space platform freight (December 19, 2026)
+
+Factorio 2.1.25 headless on Linux passed the packaged 0.1.15 development build with and without Space Age. The base game had no maglev settings or prototypes. The Space Age run checked the technology, science cost, two recipe unlocks, English names, bills of materials and startup defaults. Platform assemblers crafted both products. On Nauvis, player settings paste and handcrafting failed for both recipes, including with planetary use enabled.
+
+A platform hub paved 52 tiles and supplied a replacement after a Truss was destroyed. The replacement delivered 25 iron plates. An uncommon Truss delivered 500 water on a separate three-wide lane. On Nauvis, a depot had a rare Quinityn awaiting pickup when magnetic paving arrived. Its order for one uncommon truck switched to exactly one uncommon Truss and the rare Quinityn pickup stayed intact. A break in the route blocked the delivery until repaired. Reloading the same save with planetary use disabled stopped only planetary trips. Disabling the whole feature restored the platform foundation and the original sand on Nauvis.
+
+The six sprite sheets passed clipping and layer checks across all 64 headings. The owner approved the daylight and night artwork shown in Blender renders. Graphical inspection in Factorio is still pending and was waived for the draft.
+
+The standard in-game benchmark delivered 265,200 items per minute with 1,512 vehicles out on both `73b112a` and the feature branch. Each comparison used three runs per version. The median of the slowest ticks rose in both comparisons, with a smaller gap on the repeat.
+
+| Comparison | Mean update, base → branch | 99th percentile, base → branch | Slowest tick, base → branch |
+| --- | --- | --- | --- |
+| First | 1.220 → 1.218 ms | 3.101 → 3.021 ms | 5.719 → 8.992 ms |
+| Repeat | 1.181 → 1.207 ms | 3.012 → 3.050 ms | 6.991 → 7.362 ms |
+
 ## Depot panel refresh (December 8, 2026)
 
 Branch `cursor/panel-refresh-0a5a` (PR #170), rebased onto `main` after #177 split the depot GUI into `scripts/depot-gui-circuit.lua` and `scripts/depot-gui-fleet.lua`. Lua 5.2.4. No Factorio binary in this environment, so the headless GUI scenario was not re-run.

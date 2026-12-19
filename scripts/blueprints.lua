@@ -17,7 +17,7 @@ local blueprints = {}
 local item_name, freighter_total = robot_requests.item_name, robot_requests.freighter_total
 
 -- scripts/logistics.lua, and its helpers, from blueprints.install.
-local logistics, request_depot, fleet_depot, supplying_depot, PRIORITY_DEFAULT, FREIGHTER, LIQUID
+local logistics, request_depot, fleet_depot, supplying_depot, PRIORITY_DEFAULT, LIQUID
 
 -- Blueprints (and copy and paste) of request depots keep their request and their freighters (in
 -- the slot, out and coming) as tags: the depot built from the ghost asks robots for the freighters
@@ -169,7 +169,7 @@ function ghost.get_freighters(entity)
     -- Construction moves old item request and buffer depots' freighter plans into the fleet.
     if logistics.requesting[name] and not LIQUID[name] then
       for _, plan in pairs(entity.insert_plan) do
-        if item_name(plan.id.name) == FREIGHTER then
+        if logistics.is_freighter(item_name(plan.id.name)) then
           for _, position in pairs(plan.items.in_inventory or {}) do
             count = count + (position.count or 1)
           end
@@ -183,7 +183,7 @@ end
 function blueprints.install(owner, shared)
   logistics = owner
   request_depot, fleet_depot, supplying_depot = shared.request_depot, shared.fleet_depot, shared.supplying_depot
-  PRIORITY_DEFAULT, FREIGHTER, LIQUID = shared.priority_default, shared.freighter, shared.liquid
+  PRIORITY_DEFAULT, LIQUID = shared.priority_default, shared.liquid
   local priority = logistics.priority
   ghost.get_priority, ghost.set_priority = number_option(PRIORITY_TAG, priority.min, priority.max, priority.default)
 end
@@ -300,7 +300,7 @@ local function plan_settings(planned, entity, include_defaults)
     -- (Copilot's review of db40d7c). A freighter plan from before goes; other items' are kept.
     local items = {}
     for _, plan in pairs(planned.items or {}) do
-      if item_name(plan.id.name) ~= FREIGHTER then
+      if not logistics.is_freighter(item_name(plan.id.name)) then
         items[#items + 1] = plan
       end
     end

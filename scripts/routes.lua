@@ -8,6 +8,7 @@
 local routes = {}
 local lifecycle = require("scripts.trip-state")
 local tunnels = require("scripts.tunnels")
+local paint = require("scripts.freighter-paint")
 
 -- scripts/logistics.lua's helpers, from routes.install.
 local owner_of, cancel_search, route_answered
@@ -21,7 +22,7 @@ end
 
 -- The freighter's box and collision mask, read from its prototype once (prototypes don't change
 -- while the game runs; reading them makes new tables every time).
-local drone_shape
+local drone_shape, maglev_shape
 
 -- Road lengths the pathfinder found, so the same question isn't asked again and again (a depot
 -- asks about the same providers every time it sends a freighter, and every answer carries the
@@ -106,7 +107,14 @@ end
 -- Ask the pathfinder for the road route from the search's start to its current candidate, as the
 -- freighter would drive it, unless its length is known. Only a depot's searches are remembered:
 -- they start from its loading zone, while a freighter's start wherever it stands.
-function routes.drone_shape()
+function routes.drone_shape(maglev)
+  if maglev then
+    if not maglev_shape then
+      local drone = prototypes.entity[paint.truss(DRONE)]
+      maglev_shape = { box = drone.collision_box, mask = drone.collision_mask }
+    end
+    return maglev_shape
+  end
   if not drone_shape then
     local drone = prototypes.entity[DRONE]
     drone_shape = { box = drone.collision_box, mask = drone.collision_mask }
@@ -115,6 +123,8 @@ function routes.drone_shape()
 end
 
 local function ask_route(search, surface, force)
+  local owner = search.trip and storage.trips[search.trip] or storage.depots[search.request]
+  search.maglev = owner and owner.maglev
   local goal = search.candidates[search.index].position
   if not search.trip then
     -- Asked by a depot of a group checked over several ticks, before the group's last: the answer
@@ -125,6 +135,9 @@ local function ask_route(search, surface, force)
       search.hold, search.held = hold, hold - game.tick
     end
     local key = road_key(search.from, goal)
+    if search.maglev then
+      key = "maglev:" .. key
+    end
     local surface_index = surface.index
     local known = storage.road_lengths and storage.road_lengths[surface_index]
     local length = known and known.lengths[key]
@@ -145,7 +158,7 @@ local function ask_route(search, surface, force)
     search.road_key, search.surface_index = key, surface_index
     search.road_version = (storage.road_versions or {})[surface_index]
   end
-  local shape = routes.drone_shape()
+  local shape = routes.drone_shape(search.maglev)
   local id = surface.request_path({
     bounding_box = shape.box,
     collision_mask = shape.mask,

@@ -9,6 +9,10 @@ Mining Drones, Milestones and Asphalt Roads Patched are optional dependencies in
 - `control.lua`: the `jatz-distribution-milestones` remote interface.
 - `prototypes/off-road.lua` and `scripts/road-tiles.lua`: asphalt collision and routing.
 
+## Space Age
+
+Space Age supplies both maglev startup settings. Disabling maglev omits the research, vehicle family, road, recipes and collision layers. In the default configuration only platform foundation accepts the magnetic pavement. The planetary option also allows ordinary land. Planetary delivery requires a planet surface and a magnetic loading zone.
+
 ## Mining Drones
 
 All three Mining Drones mods name their depot `mining-depot`, an `assembling-machine`. It is an item provider depot.

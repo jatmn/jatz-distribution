@@ -68,8 +68,13 @@ function fleet_gui.show_freighters(inner, entity)
   if not row or in_slot == nil then
     return
   end
+  local item = logistics.freighter_for(entity)
+  if row[SLOT].sprite ~= "item/" .. item then
+    row[SLOT].sprite = "item/" .. item
+    row[SLOT].elem_tooltip = { type = "item", name = item }
+  end
   local coming, leaving = logistics.requested_freighters(entity)
-  local breakdown = { "jatz-gui.freighters", in_slot, out, coming, leaving, capacity }
+  local breakdown = { "jatz-gui.freighters", in_slot, out, coming, leaving, capacity, "[item=" .. item .. "]" }
   -- Which qualities are in the slot, best first, when there are others than normal.
   local by_quality = quality.available() and logistics.freighters_by_quality(entity)
   if by_quality and #by_quality > 0 then
@@ -199,10 +204,10 @@ function fleet_gui.add_freighter_slot(inner, entity)
     type = "sprite-button",
     name = SLOT,
     style = "inventory_slot",
-    sprite = "item/" .. logistics.freighter,
+    sprite = "item/" .. logistics.freighter_for(entity),
     tooltip = { "jatz-gui.freighter-slot-tooltip" },
     -- The freighter's own tooltip, and hover events so pipette works over the slot.
-    elem_tooltip = { type = "item", name = logistics.freighter },
+    elem_tooltip = { type = "item", name = logistics.freighter_for(entity) },
     raise_hover_events = true,
   })
   freighters.add({ type = "label", name = SLOT_LABEL })
@@ -336,7 +341,7 @@ function fleet_gui.on_click(event)
   local right = event.button == defines.mouse_button_type.right
   local ghost = player.cursor_ghost
   local ghost_name = ghost and (type(ghost.name) == "string" and ghost.name or ghost.name.name)
-  if ghost_name == logistics.freighter then
+  if ghost_name == logistics.freighter_for(entity) then
     -- A freighter ghost in the cursor: robots bring them, of its quality.
     local grade = ghost.quality and (type(ghost.quality) == "string" and ghost.quality or ghost.quality.name) or nil
     logistics.request_freighters(entity, right and 1 or nil, grade)
@@ -387,8 +392,9 @@ end
 -- (as in remote view), like pipette over any inventory slot.
 function fleet_gui.on_pipette(event)
   local player = game.get_player(event.player_index)
-  if storage.slot_hovered and storage.slot_hovered[event.player_index] and opened_depot(player) then
-    player.pipette(prototypes.item[logistics.freighter], nil, true)
+  local entity = storage.slot_hovered and storage.slot_hovered[event.player_index] and opened_depot(player)
+  if entity then
+    player.pipette(prototypes.item[logistics.freighter_for(entity)], nil, true)
   end
 end
 
@@ -419,7 +425,7 @@ function fleet_gui.on_inventory_action(event)
   end
   local pockets = element.inventory
   local clicked = pockets and pockets[event.slot]
-  if not (clicked and clicked.valid_for_read and clicked.name == logistics.freighter) then
+  if not (clicked and clicked.valid_for_read and clicked.name == logistics.freighter_for(entity)) then
     return
   end
   local function give(stack, limit)
@@ -434,7 +440,7 @@ function fleet_gui.on_inventory_action(event)
       local total = 0
       for index = 1, #pockets do
         local stack = pockets[index]
-        if stack.valid_for_read and stack.name == logistics.freighter then
+        if stack.valid_for_read and stack.name == logistics.freighter_for(entity) then
           total = total + stack.count
         end
       end
@@ -444,7 +450,7 @@ function fleet_gui.on_inventory_action(event)
           break
         end
         local stack = pockets[index]
-        if stack.valid_for_read and stack.name == logistics.freighter then
+        if stack.valid_for_read and stack.name == logistics.freighter_for(entity) then
           left = left - give(stack, left)
         end
       end

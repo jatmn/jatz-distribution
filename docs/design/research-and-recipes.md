@@ -6,7 +6,7 @@ Every recipe is locked until research unlocks it. The tree follows Transport Dro
 
 - `prototypes/technologies.lua`: technologies; `scripts/research.lua`: names, levels, bonuses, pre-research unlocks.
 - `scripts/logistics.lua`: applies bonuses (`start_trip`, `on_research_changed`); `scripts/bonus-gui.lua`: the Freighters panel.
-- Recipes: `prototypes/depots.lua` (`INGREDIENTS`), `freighter.lua`, `roads.lua`, `road-monitor.lua`, `road-tunnel.lua`.
+- Recipes: `prototypes/depots.lua` (`INGREDIENTS`), `freighter.lua`, `roads.lua`, `road-monitor.lua`, `road-tunnel.lua`, `maglev.lua`.
 - `tools/make_icons.py`: 256 px technology icons.
 
 ## Technologies
@@ -15,6 +15,12 @@ Every recipe is locked until research unlocks it. The tree follows Transport Dro
 - Item and fluid capacity stay separate upgrades, ten levels each; item capacity adds one stack a level, from 2 up to 12 (the owner's choice, November 8, 2026).
 - An infinite level's `level` is the next one to research, so one less is done. Quality also scales bonuses ([Quality](quality.md)).
 - A trip keeps the cargo size it set off with. `storage.research_levels` caches levels; research and force events clear it.
+
+## Maglev freight
+
+With Space Age and the maglev startup setting enabled, `prototypes/maglev.lua` unlocks both [platform recipes](../guide.md#space-platform-freight) for 200 sets of automation, logistic, chemical and space science at 30 seconds per set. Only the space platform surface prototype supplies the required value of `jatz-space-platform`. A planet with zero gravity still has the default value of zero. Allowing planetary use leaves both recipe conditions intact.
+
+The prerequisites are Freight system, Space platform, Electric engine and Space science pack. The two recipes stay out of the legacy unlock list so existing saves research them normally. The engine enforces the surface restriction for players, including pasting machine settings. Factorio 2.1.25 allows other mods to force a recipe with `LuaEntity.set_recipe`. The test uses player paste and checks handcrafting with all ingredients available.
 
 ## Bonuses panel
 

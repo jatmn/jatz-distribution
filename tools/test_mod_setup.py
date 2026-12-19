@@ -308,6 +308,22 @@ class LocaleTests(unittest.TestCase):
                 self.assertIn(f'entity-name.{name}', keys)
                 self.assertIn(f'entity-description.{name}', keys)
 
+    def test_maglev_translations(self):
+        keys = locale_keys()
+        for section, names in {
+            'technology': ('jatz-maglev',),
+            'mod-setting': ('jatz-maglev', 'jatz-maglev-on-planets'),
+            'tile': ('jatz-magnetic-road',),
+            'item': ('jatz-magnetic-road', 'jatz-truss-freighter'),
+            'entity': ('jatz-truss-freighter',),
+        }.items():
+            for name in names:
+                for part in ('name', 'description'):
+                    self.assertIn(f'{section}-{part}.{name}', keys)
+        for key in ('surface-property-name.jatz-space-platform', 'surface-property-unit.jatz-space-platform',
+                    'jatz-request-status.no-magnetic-road', 'jatz-request-status.wrong-fleet'):
+            self.assertIn(key, keys)
+
     def test_roads_and_request_panel_have_text(self):
         keys = locale_keys()
         for key in ('tile-name.jatz-road', 'tile-description.jatz-road', 'item-name.jatz-road',

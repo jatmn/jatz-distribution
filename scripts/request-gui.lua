@@ -32,6 +32,7 @@
 -- what the condition reads (the circuit network without the depot's own contents, or its own
 -- contents) and the condition (a signal compared with another signal or a constant), with a light
 -- saying whether the depot is enabled now.
+local roads = require("scripts.road-tiles")
 local logistics = require("scripts.logistics")
 local ghost_settings = require("scripts.blueprints").ghost
 local blueprint_settings = require("scripts.depot-settings")
@@ -132,7 +133,20 @@ local function status_caption(entity)
   then
     status = "storage-" .. status
   end
-  return { "jatz-request-status." .. status }
+  if roads.enabled then
+    if status == "no-trucks" and logistics.freighter_counts(entity) > 0 then
+      return { "jatz-request-status.wrong-fleet" }
+    end
+    if status == "no-road" and entity.surface.platform then
+      return { "jatz-request-status.no-magnetic-road" }
+    end
+  end
+  local magnetic = logistics.freighter_for(entity) == roads.truss
+  return {
+    "jatz-request-status." .. status,
+    magnetic and "[item=" .. roads.truss .. "]" or "[item=" .. logistics.freighter .. "]",
+    magnetic and "[item=" .. roads.magnetic .. "]" or "[item=jatz-road]",
+  }
 end
 
 -- The status light beside the request: the game's own status indicators, answering "can I get
@@ -193,8 +207,12 @@ end
 local function carried(player)
   local pockets = player.get_main_inventory()
   local cursor = player.cursor_stack
-  local held = cursor and cursor.valid_for_read and cursor.name == logistics.freighter and cursor.count or 0
-  return (pockets and logistics.count_freighters(pockets) or 0) + held, pockets
+  local held = cursor and cursor.valid_for_read and logistics.is_freighter(cursor.name) and cursor.count or 0
+  local count = pockets and logistics.count_freighters(pockets) or 0
+  if pockets and roads.enabled then
+    count = count + logistics.count_freighters(pockets, roads.truss)
+  end
+  return count + held, pockets
 end
 
 -- Count a player's freighters before they can move any: when they open a request depot or point

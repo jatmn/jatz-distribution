@@ -4,6 +4,7 @@ Everything you need to know to run Jat'z Distribution in your factory. New to th
 
 - [Research](#research)
 - [Roads](#roads)
+- [Space platform freight](#space-platform-freight)
 - [Road tunnels](#road-tunnels)
 - [Setting up a delivery](#setting-up-a-delivery)
 - [The freighter slot](#the-freighter-slot)
@@ -29,7 +30,7 @@ Everything you need to know to run Jat'z Distribution in your factory. New to th
 
 Research **Freight system** (after Engine, with red and green science) to unlock the provider, request, buffer, storage and fuel depots, the freighter and road. **Liquid freight** (after Freight system and Fluid handling) adds the liquid depots. **Road network monitor** (after Freight system and Circuit network) unlocks the [road network monitor](#road-network-monitor). In a game started before research came to the mod, these three are already researched. **Road tunnels** (after Freight system and Logistics) unlocks [road tunnels](#road-tunnels).
 
-Upgrades make freighters better:
+Space Age adds [Maglev freight](#space-platform-freight). Each of its 200 research units takes 30 seconds and one automation, logistic, chemical and space science pack. Both freighter types share the following upgrades.
 
 - **Freighter speed:** each level makes delivering freighters 20% faster, those already on the road included. After four levels it goes on forever, each level costing twice the last.
 - **Freighter item capacity:** each of ten levels adds one stack of items (two to start with, twelve at the last).
@@ -48,6 +49,23 @@ Freighters drive **only on road**. Road is a floor tile you craft and place like
 - On the map and minimap, road shows light green and freighters violet.
 
 With [Asphalt Roads Patched](https://mods.factorio.com/mod/AsphaltRoadsPatched) installed, freighters can drive on plain and marked asphalt. These tiles connect to Jat'z roads and work at loading zones, tunnel mouths, and beside road network monitors. Asphalt keeps its own building placement rules. A wall across an asphalt lane blocks freighter traffic until the lane is clear or another route is available.
+
+## Space platform freight
+
+With Space Age enabled, research **Maglev freight** after Freight system, Space platform, Electric engine and Space science pack. Set up assembling machines aboard the platform. Ship up any ingredients you lack by rocket.
+
+| Product | Ingredients | Time |
+| --- | --- | --- |
+| 10 magnetic road tiles | 20 steel plates, 60 copper cables, 5 advanced circuits, 5 batteries | 10 s |
+| 1 Truss maglev freighter | 20 low density structures, 10 electric engine units, 10 processing units, 20 batteries, 50 copper cables, 10 carbon | 30 s |
+
+1. Lay foundation and place the usual depots. Cover the marked loading zones with magnetic road and connect them. One tile wide works. Wider runs share a striped outside edge.
+2. Put the Truss in the platform hub. Request a freighter from the receiving depot, then set what it should collect. The depot reuses its freighter on each trip.
+3. Connect a Fuel depot to the same magnetic road for refuelling. Truss freighters use the usual upgrades and carry items or fluids. A gap, ordinary road or road tunnel breaks the magnetic route. Mining a magnetic tile uncovers the foundation.
+
+Under **Settings → Mod settings → Startup**, **Enable maglev freight** starts on. Back up an existing save before turning it off because the roads, items and vehicles are removed. **Allow maglev freight on planets** starts off. If you turn it on, send the finished items down from a platform. Empty an existing ground fleet before changing the road under its loading zone. Each fleet uses one kind of freighter. If you pave an empty depot after requesting vehicles, the order switches to the new type and keeps its quality. Turning planetary use off again stops planet deliveries. You can still remove the parked vehicles and mine the roads.
+
+A destroyed Truss is lost with its cargo. Keep a spare in the platform hub so it can fill a replacement order. The **Place freighters as cars** setting applies only to the Quinityn.
 
 ## Road tunnels
 
@@ -300,10 +318,10 @@ The in-game mod browser shows a day beside each version in the changelog. That d
 
 ## Good to know
 
-- Freighters are for depots to send out: you can't place one and drive it yourself unless you turn on **Place freighters as cars** under **Settings → Mod settings → Startup**. Freighters already placed stay drivable either way.
+- Depots dispatch freighters automatically. To drive a Quinityn yourself, turn on **Place freighters as cars** under **Settings → Mod settings → Startup**. Vehicles already placed stay drivable either way.
 - Construction robots repair damaged freighters, mostly while they stop to load or unload.
 - Enemies can destroy freighters. Freighters never fight back or turn aside, and run over enemy units in their way, as a train does, but never harm players or other freighters.
-- A freighter destroyed by enemies leaves a wreck for 15 minutes and is lost with its cargo. Its request depot asks construction robots for a replacement.
+- A Quinityn destroyed by enemies leaves a wreck for 15 minutes and is lost with its cargo. Its request depot asks construction robots for a replacement.
 - Freighters taken out of a depot and put back come with a full tank again.
 - Freighters out on deliveries make a little pollution.
 - Cargo keeps its data on the way: armor keeps its equipment, food how far it has spoiled.

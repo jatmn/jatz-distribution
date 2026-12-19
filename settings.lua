@@ -179,3 +179,23 @@ data:extend({
     order = "b[fuel]-b[use]",
   },
 })
+
+-- luacheck: read_globals mods
+if mods["space-age"] then
+  data:extend({
+    {
+      type = "bool-setting",
+      name = "jatz-maglev",
+      setting_type = "startup",
+      default_value = true,
+      order = "m[maglev]-a",
+    },
+    {
+      type = "bool-setting",
+      name = "jatz-maglev-on-planets",
+      setting_type = "startup",
+      default_value = false,
+      order = "m[maglev]-b",
+    },
+  })
+end

@@ -165,6 +165,9 @@ local function check_research(result)
   -- Road tunnels came after research, so they aren't among the unlocks of saves from before it.
   local unlocking = { table.unpack(research.unlocks) }
   unlocking[#unlocking + 1] = research.tunnels
+  if script.active_mods["space-age"] then
+    unlocking[#unlocking + 1] = "jatz-maglev"
+  end
   for _, name in ipairs(unlocking) do
     local technology = prototypes.technology[name]
     local unlocks = { prerequisites = {}, recipes = {}, locked = 0, unlocked = 0 }
@@ -4029,6 +4032,40 @@ script.on_init(function()
   local box = prototypes.entity[FREIGHTER].collision_box
   result.freighter_box = { box.right_bottom.x - box.left_top.x, box.right_bottom.y - box.left_top.y }
   check_road(result)
+  if script.active_mods["space-age"] then
+    assert(settings.startup["jatz-maglev"].value and not settings.startup["jatz-maglev-on-planets"].value)
+    local tech = prototypes.technology["jatz-maglev"]
+    assert(tech.enabled and tech.research_unit_count == 200 and tech.research_unit_energy == 30 * 60)
+    local packs = {
+      ["automation-science-pack"] = true,
+      ["logistic-science-pack"] = true,
+      ["chemical-science-pack"] = true,
+      ["space-science-pack"] = true,
+    }
+    for _, pack in ipairs(tech.research_unit_ingredients) do
+      assert(packs[pack.name] and pack.amount == 1)
+      packs[pack.name] = nil
+    end
+    assert(next(packs) == nil)
+    for _, name in ipairs({ "jatz-truss-freighter", "jatz-magnetic-road" }) do
+      record_recipe(name, name, result)
+      local names = {
+        item = locale_key(prototypes.item[name].localised_name),
+        recipe = locale_key(prototypes.recipe[name].localised_name),
+        description = locale_key(prototypes.item[name].localised_description),
+      }
+      if name == "jatz-truss-freighter" then
+        names.entity = locale_key(prototypes.entity["jatz-truss-freighter-drone"].localised_name)
+      else
+        names.tile = locale_key(prototypes.tile[name].localised_name)
+      end
+      result.localised_names[name] = names
+    end
+  else
+    assert(not settings.startup["jatz-maglev"] and not settings.startup["jatz-maglev-on-planets"])
+    assert(not prototypes.tile["jatz-magnetic-road"] and not prototypes.item["jatz-truss-freighter"])
+    assert(not prototypes.technology["jatz-maglev"] and not prototypes.surface_property["jatz-space-platform"])
+  end
   check_recipe(MONITOR, result)
   check_recipe(TUNNEL, result)
   -- With Space Age, the freighter fuelled with carbon.
