@@ -183,12 +183,15 @@ do -- A storage fleet collects live trash, reserves space, and offers it to requ
   )
   assert(in_storage.insert(stack("a", 1)) == 1)
   arrive(logistics, trip)
-  arrive(logistics, trip)
   check(
-    "when storage fills in transit, cargo comes back at its original quality",
-    in_source.get_item_count(rare) == 6
-      and in_storage.get_item_count("a") == 1
-      and logistics.freighter_counts(collector) == 2
+    "full storage leaves rare cargo aboard",
+    trip.cargo.get_item_count(rare) == 6 and in_source.get_item_count(rare) == 0
+  )
+  in_storage[1].clear()
+  logistics.on_ai_command_completed({ unit_number = trip.drone.unit_number, result = defines.behavior_result.success })
+  check(
+    "the original quality reaches storage",
+    in_storage.get_item_count(rare) == 6 and logistics.freighter_counts(collector) == 2
   )
 end
 
@@ -433,7 +436,10 @@ do -- A changed request lets go of what its outbound freighters promised.
   assert(logistics.set_request(second, "a", 30))
   assert(logistics.put_freighters(second, stack("jatz-quinityn-freighter", 1)) == 1)
   assert(logistics.set_request(first, "b", 10))
-  check("changing the request drops the old promise", trips_from(first)[1].planned == 0)
+  check(
+    "changing the request destroys the outbound truck",
+    not has_trip(first) and logistics.freighter_counts(first) == 4
+  )
   game.tick = 60
   logistics.on_tick()
   answer(logistics, #requests, "route")
@@ -1044,10 +1050,7 @@ do -- A freighter killed by a script (LuaEntity::die, from the console, the edit
   check("which on_object_destroyed doesn't lose twice", logistics.freighter_counts(request) == 1)
 end
 
-do -- A failed command is acted on the tick after only if it is still the freighter's latest: a
-  -- newer one given meanwhile replaces it. A loaded freighter whose way home fails, its request
-  -- depot then removed in the same tick, takes its cargo back to the provider, and the old failure
-  -- neither ends that nor spills the cargo (Pullfrog's review of 66d57e9).
+do -- Removing the destination between a failed command and its deferred callback spills once.
   local logistics = reset()
   local request, near = supplied(logistics, 5)
   logistics.on_tick()
@@ -1057,26 +1060,26 @@ do -- A failed command is acted on the tick after only if it is still the freigh
   trip.state = "to-request"
   trip.cargo[1].name, trip.cargo[1].count, trip.cargo[1].valid_for_read = "a", 10, true
   local fail = defines.behavior_result.fail
+  trip.drone.position = { x = 7.5, y = 2.5 }
   logistics.on_ai_command_completed({ unit_number = trip.drone.unit_number, result = fail })
   request.valid = false
   logistics.on_object_destroyed({ type = defines.target_type.entity, useful_id = request.unit_number })
-  check("setup: its depot gone, it takes its cargo back", trip.state == "returning")
+  check(
+    "removal destroys the loaded freighter at once",
+    surface.deaths == 1 and not trip.drone.valid and not storage.trips[trip.id]
+  )
   logistics.failed_commands()
-  check("the old failure doesn't end its way back", storage.trips[trip.id] == trip and trip.state == "returning")
-  -- (The depot's own freighters are left where it stood, as for any depot destroyed.)
   local cargo_spilled = 0
   for _, item in ipairs(surface.spilled) do
-    cargo_spilled = cargo_spilled + (item.name == "a" and item.count or 0)
+    if item.name == "a" then
+      check("the spill follows the truck", item.position.x == 7.5 and item.position.y == 2.5)
+      cargo_spilled = cargo_spilled + item.count
+    end
   end
-  check("nor spill its cargo", cargo_spilled == 0 and trip.cargo[1].count == 10)
-  local drive = trip.drone.commands[#trip.drone.commands]
-  check(
-    "it drives on to the provider",
-    drive.type == defines.command.go_to_location and drive.destination.x == near.position.x
-  )
+  check("the deferred failure doesn't spill again", cargo_spilled == 10)
 end
 
-do -- The same for any newer command: re-planned (its depot turned, say) before the next tick, a
+do -- A newer command replaces a failed one. Re-planned before the next tick, a
   -- freighter keeps its new route; the old failure neither sends it back nor puts its provider on
   -- cooldown. A failure that is still the latest is acted on as before.
   local logistics = reset()
@@ -1116,7 +1119,7 @@ do -- The slot holds 100 freighters, counting freighters out.
   check("taking half", logistics.take_freighters(request, taken, 5) == 5 and taken.count == 5)
 end
 
-do -- Mined: every freighter, in the slot and out, goes to whoever mined it.
+do -- Only parked freighters go to the miner.
   local logistics = reset()
   local request = supplied(logistics, 5)
   logistics.on_tick()
@@ -1125,12 +1128,12 @@ do -- Mined: every freighter, in the slot and out, goes to whoever mined it.
   logistics.on_depot_mined({ entity = request, buffer = buffer })
   request.valid = false
   logistics.on_object_destroyed({ type = defines.target_type.entity, useful_id = request.unit_number })
-  check("mining a request depot hands over all its freighters", buffer.get_item_count() == 5)
+  check("mining hands over the parked freighters", buffer.get_item_count() == 4 and surface.deaths == 1)
   check("and drops none", #surface.spilled == 0)
   check("its freighter out leaves", next(storage.trips) == nil)
 end
 
-do -- Destroyed: its freighters are left on the ground where it stood.
+do -- Destroyed: its parked freighters are left on the ground where it stood.
   local logistics = reset()
   local request = supplied(logistics, 5)
   logistics.on_tick()
@@ -1141,7 +1144,7 @@ do -- Destroyed: its freighters are left on the ground where it stood.
   for _, spilled in ipairs(surface.spilled) do
     dropped = dropped + (spilled.name == "jatz-quinityn-freighter" and spilled.count or 0)
   end
-  check("a destroyed request depot leaves all its freighters on the ground", dropped == 5)
+  check("a destroyed request depot drops only parked freighters", dropped == 4 and surface.deaths == 1)
 end
 
 -- Buffer depots: a request depot set to request from them takes from them first, however near a
@@ -2017,7 +2020,7 @@ do -- A freighter stands at each loading zone for a moment before it loads or un
   check("and parks", logistics.freighter_counts(request) == 3 and not storage.trips[trip.drone.unit_number])
 end
 
-do -- One coming home empty parks at once; one unloading at a removed depot takes its cargo back.
+do -- One coming home empty parks at once; one unloading at a removed depot is lost.
   local logistics = reset()
   local request, provider = liquids(logistics)
   logistics.on_tick()
@@ -2038,11 +2041,8 @@ do -- One coming home empty parks at once; one unloading at a removed depot take
   check("setup: stopped at home to unload", trip.service and trip.fluid.amount == 750)
   request.valid = false
   logistics.on_object_destroyed({ type = defines.target_type.entity, useful_id = request.unit_number })
-  local drive = trip.drone.commands[#trip.drone.commands]
-  check("a removed request depot sends it back at once", trip.state == "returning" and not trip.service)
-  check("driving", drive.type == defines.command.go_to_location and drive.destination.x == 10.5)
-  arrive(logistics, trip)
-  check("and the fluid goes back into the provider", provider.held.amount == 1000)
+  check("the unloading truck explodes", not trip.drone.valid and surface.deaths == 1 and not trip.service)
+  check("its liquid is lost", trip.fluid.amount == 0 and provider.held.amount == 250)
 end
 
 do -- A large request: several freighters, one a second, each promising what it can carry.
@@ -2164,7 +2164,7 @@ do -- The tank holds another fluid: nothing is fetched until it is emptied.
   check("and the panel says why", logistics.get_status(request) == "other-fluid")
 end
 
-do -- Fluid that no longer fits goes back to the provider; a lost way back brings it back too.
+do -- Fluid that no longer fits waits. Only a lost route sends the load back.
   local logistics = reset()
   local request, provider = liquids(logistics)
   logistics.on_tick()
@@ -2173,11 +2173,12 @@ do -- Fluid that no longer fits goes back to the provider; a lost way back bring
   arrive(logistics, trip)
   request.held.name, request.held.amount = "steam", 100 -- another fluid got in meanwhile
   arrive(logistics, trip)
-  check("what doesn't fit heads back to the provider", trip.state == "returning" and trip.fluid.amount == 750)
-  arrive(logistics, trip)
-  check("and goes back into its tank", provider.held.amount == 1000 and not storage.trips[trip.drone.unit_number])
-  check("the freighter parks again", logistics.freighter_counts(request) == 3)
+  check("the full load waits", trip.service and trip.fluid.amount == 750)
   request.held.amount = 0
+  logistics.on_ai_command_completed({ unit_number = trip.drone.unit_number, result = defines.behavior_result.success })
+  check("it unloads once there is room", request.held.amount == 750 and provider.held.amount == 250)
+  check("the freighter parks again", logistics.freighter_counts(request) == 3)
+  request.held.amount, provider.held.amount = 0, 1000
   game.tick = 600
   logistics.on_tick()
   answer(logistics, #requests, "route")
@@ -2442,7 +2443,7 @@ do -- Nothing to load keeps the empty paint; an item with no color of its own ge
   check("an item with no color gets the artwork's paint", trip.drone.name == "jatz-freighter-drone-loaded")
 end
 
-do -- Fluids get their color, and keep it while what didn't fit goes back.
+do -- A blocked liquid freighter keeps its paint and is lost when the request clears.
   local logistics = reset()
   local request, provider = liquids(logistics)
   logistics.on_tick()
@@ -2453,9 +2454,12 @@ do -- Fluids get their color, and keep it while what didn't fit goes back.
   check("loading water paints it the water's color", trip.drone.name == "jatz-freighter-drone-013")
   request.held.name, request.held.amount = "steam", 100
   arrive(logistics, trip)
-  check("cargo going back keeps its paint", trip.state == "returning" and trip.drone.name == "jatz-freighter-drone-013")
-  arrive(logistics, trip)
-  check("and it parks once the fluid is back", provider.held.amount == 1000 and next(storage.trips) == nil)
+  check("waiting cargo keeps its paint", trip.service and trip.drone.name == "jatz-freighter-drone-013")
+  assert(logistics.set_request(request, nil))
+  check(
+    "clearing the request destroys it",
+    surface.deaths == 1 and provider.held.amount == 250 and next(storage.trips) == nil
+  )
 end
 
 do -- Without a Mining Drones mod there is no mining depot: an entity of that name is no depot.

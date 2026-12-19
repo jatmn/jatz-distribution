@@ -13,7 +13,7 @@ and `scripts/routes.lua` use the same transitions when they start, finish or inv
 | --- | --- | --- |
 | Mission | `trip.state` | `to-provider`, `to-request`, `returning`; provider/request IDs and item remain on the trip |
 | Search | `owner.search` (trip or depot) | absent = idle; `{kind = provider/fuel, phase = pending/retry, token, since}`; only pending owns a token; a trip's pending search may hold `again` (see `ask_again`). The search itself is a separate table, in `storage.searches` by path request or in `storage.road_answers` |
-| Service | `trip.service` | absent = no service stop; `{kind = loading/unloading/refueling, since}`, only while `movement` is `road`; the engine's timed command controls completion |
+| Service | `trip.service` | absent = no service stop; `{kind = loading/unloading/refueling, since}`, only while `movement` is `road`; the engine’s timed command controls completion. A blocked unload sets `service.blocked` once and holds one count in `depot.blocked_unloads` until `travel` clears the stop. |
 | Movement | `trip.movement` | `departing`, `road`, `approaching-tunnel`, `waiting-at-tunnel`, `underground`, `exiting-tunnel`, `ended` |
 | Tunnel | `trip.tunnel` | entry/exit, portal IDs, length and orientation, present only during approach/wait/crossing |
 | Plan | `trip.plan`, `trip.planning` | `plan = {to, hops, step}`: the tunnels to its destination in turn (`tunnels.plan`), absent for no tunnels or unknown; `planning = {to, token, since}` while it waits for road lengths to be measured, cleared by `drive`, `begin_search` and `clear_route_search` |
@@ -46,8 +46,8 @@ stateDiagram-v2
     departing --> ended: cannot leave home
 ```
 
-Removal can end a trip from any movement state. A removed destination can change the mission,
-search and destination while underground; it cannot cancel the current crossing. A trip that
+Removing the home depot or changing its request filter ends the trip from any movement state.
+A missing provider can redirect a pickup while underground without interrupting the crossing. A trip that
 comes out while searching keeps its engine ID until the answer arrives, so the answer still
 belongs to it.
 

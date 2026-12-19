@@ -9,17 +9,16 @@ local lifecycle = require("scripts.trip-state")
 local config = {}
 
 local logistics, request_depot, fleet_depot, supplying_depot
-local inventory, trips_of, cancel_search, exists, promise, restart_searches
-local SEARCH_TIMEOUT, PRIORITY_MIN, PRIORITY_MAX, PRIORITY_DEFAULT, QUALITY, TO_PROVIDER
+local inventory, trips_of, cancel_search, exists, restart_searches
+local SEARCH_TIMEOUT, PRIORITY_MIN, PRIORITY_MAX, PRIORITY_DEFAULT
 
 function config.install(owner, shared)
   logistics = owner
   request_depot, fleet_depot, supplying_depot = shared.request_depot, shared.fleet_depot, shared.supplying_depot
   inventory, trips_of, cancel_search = shared.inventory, shared.trips_of, shared.cancel_search
-  exists, promise, restart_searches = shared.exists, shared.promise, shared.restart_searches
+  exists, restart_searches = shared.exists, shared.restart_searches
   SEARCH_TIMEOUT = shared.search_timeout
   PRIORITY_MIN, PRIORITY_MAX, PRIORITY_DEFAULT = shared.priority_min, shared.priority_max, shared.priority_default
-  QUALITY, TO_PROVIDER = shared.quality, shared.to_provider
 end
 
 -- The request of a request depot: { item = name, count = n, quality =, comparator = }, or nil. The
@@ -206,8 +205,7 @@ end
 
 -- Fluid a freighter brought home that its depot's tank had no room for stays in the depot's parked
 -- freighters, as far as they have room (the depot's limit less its tank's size, less what they
--- hold already, all of one fluid): only the fluid the depot asks for now, so one fetched before
--- its request changed goes back rather than wait to be pumped into pipes now meant for another.
+-- hold already). Only the requested fluid can go into storage, and the reserve never mixes fluids.
 -- What doesn't fit stays aboard. Returns how much was kept.
 function config.store_in_freighters(depot, trip)
   local reserve, request = depot.reserve, depot.request
@@ -316,6 +314,7 @@ function config.set_request(entity, item, count, grade, comparator)
   if not depot then
     return false
   end
+  local old = depot.request
   if item == nil then
     depot.request = nil
   else
@@ -352,27 +351,18 @@ function config.set_request(entity, item, count, grade, comparator)
   end
   -- A search under way was for the old request.
   cancel_search(depot)
-  -- Freighters on their way out for another item (or for qualities it no longer takes) will load
-  -- nothing of it (arrived_at_provider checks the request), so their promises no longer hold that
-  -- provider's stock; what they promised of qualities it still takes stays promised.
+  -- Editing the amount leaves trips alone, including while the player types.
   local request = depot.request
-  for id in pairs(trips_of(depot)) do
-    local trip = storage.trips[id]
-    if trip and trip.state == TO_PROVIDER then
-      if trip.item ~= (request and request.item) then
-        trip.planned, trip.mix = 0, nil
-        promise(trip)
-      elseif not trip.fluid and (trip.mix or not quality.plain(request)) then
-        local kept = {}
-        for grade_, amount in pairs(trip.mix or { [QUALITY] = trip.planned or 0 }) do
-          if quality.takes(request, grade_) then
-            kept[quality.key(trip.item, grade_)] = amount
-          end
-        end
-        logistics.set_parts(trip, kept)
-        promise(trip)
-      end
-    end
+  if
+    old
+    and (
+      not request
+      or old.item ~= request.item
+      or old.quality ~= request.quality
+      or old.comparator ~= request.comparator
+    )
+  then
+    logistics.destroy_trips(depot, true)
   end
   return true
 end

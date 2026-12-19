@@ -69,6 +69,8 @@ Look for the round hatch on item depots. Red marks a provider, blue a request de
 
 Within a second, a freighter sets off for a provider depot that has the item. It stops for about a second to load what the request depot still needs and has room for, up to two stacks (more with item capacity research), then drives back, unloads and parks in the slot again. If one freighter or one provider isn't enough, the depot sends more, usually one a second, each to the next provider that still has some.
 
+If the depot fills up while a freighter is on the road, it unloads what fits and waits at the loading zone. It tries again every second. The depot sends no new pickups until all waiting freighters have unloaded.
+
 Look at the smooth lids on the three bays behind the cab fan to spot a loaded freighter. The lids and side doors are light grey when empty and take on the cargo's color when loaded, such as blue for water, orange for copper or yellow for sulfur. Cargo without an obvious color keeps the truck's slate blue.
 
 ### Full loads only
@@ -100,7 +102,7 @@ Each request, buffer and storage depot holds up to **100 freighters** in its fre
 | Fill the slot | Ctrl+click freighters in your inventory while the depot is open, or ctrl+click the depot. Any that don't fit stay with you. Freighters put in the depot's chest move to the slot too, as does one dropped in with Z, before an inserter can take it. |
 | Have robots bring freighters | Click the slot with a freighter ghost in your cursor (in remote view, or with no freighters on you): robots bring as many as fit. |
 | Have robots take freighters away | In remote view, right-click the slot. |
-| Get them all back | Mine the depot. You get all its freighters, including those out on deliveries. |
+| Get parked freighters back | Mine the depot. Freighters still out on trips explode. |
 
 To fill a storage depot's fleet by hand, put the freighter item directly in its freighter slot. Freighters in the main chest are stored cargo.
 
@@ -146,6 +148,8 @@ A light beside the request shows at a glance whether it can be filled. Hover it 
 
 - As soon as you lay road, or build or turn a depot, waiting requests try again. Otherwise they try again after 10 seconds.
 - Removing road re-routes the freighters whose way it was on within a second or so. A loaded freighter cut off from home takes the cargo back to the provider.
+- Removing a depot destroys every freighter out on a trip for it, even an empty one heading for a pickup. Each explodes where it is and drops any items still aboard. Fluids are lost.
+- Changing or clearing the requested item, fluid or quality filter has the same effect. The depot asks construction robots for replacements. Changing only the amount keeps the trips going.
 - If a provider is removed while a freighter is heading there, the freighter goes on to the next one.
 - A request or buffer depot marked for deconstruction fetches nothing, so robots can empty it.
 
@@ -299,7 +303,7 @@ The in-game mod browser shows a day beside each version in the changelog. That d
 - Freighters are for depots to send out: you can't place one and drive it yourself unless you turn on **Place freighters as cars** under **Settings → Mod settings → Startup**. Freighters already placed stay drivable either way.
 - Construction robots repair damaged freighters, mostly while they stop to load or unload.
 - Enemies can destroy freighters. Freighters never fight back or turn aside, and run over enemy units in their way, as a train does, but never harm players or other freighters.
-- A destroyed freighter leaves a wreck for 15 minutes and is lost, with its cargo. Its request depot asks construction robots for a replacement.
+- A freighter destroyed by enemies leaves a wreck for 15 minutes and is lost with its cargo. Its request depot asks construction robots for a replacement.
 - Freighters taken out of a depot and put back come with a full tank again.
 - Freighters out on deliveries make a little pollution.
 - Cargo keeps its data on the way: armor keeps its equipment, food how far it has spoiled.

@@ -1,0 +1,3 @@
+  Changes:
+    - Freighters wait at a full depot and unload as space opens up. The depot sends no new pickups until they finish.
+    - Removing a depot or changing or clearing its request destroys all its active freighters. Each drops its remaining items where it explodes. Fluids are lost. Changing only the amount keeps the freighters on their trips.

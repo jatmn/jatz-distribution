@@ -221,7 +221,7 @@ do
     end
 
     local function assert_conservation(tag)
-      local items_now, freighters_now = 0, lost_freighters
+      local items_now, freighters_now = 0, lost_freighters + (surface.deaths or 0)
       for _, d in ipairs(depots) do
         local inv = chests[d.unit_number]
         if d.valid and storage.depots[d.unit_number] then
@@ -1009,7 +1009,7 @@ do
           local victim = r.pick(alive)
           local vid = victim.unit_number
           local inv = chests[vid]
-          -- Items in a destroyed chest go with the chest; freighters are refunded/spilled by on_depot_destroyed.
+          -- Chest contents go with the chest. Parked freighters drop and active ones die.
           total_items = total_items - count_inv_all_items(inv, ITEM_SET)
           logistics.on_depot_destroyed({ entity = victim })
           victim.valid = false
@@ -1022,7 +1022,8 @@ do
       end
       assert_invariants("prop8 seed " .. seed .. " step " .. step)
       if step % 15 == 0 then
-        local items_now, trucks_now = count_spilled(surface, ITEM_SET), count_spilled(surface, FREIGHTER_SET)
+        local items_now, trucks_now =
+          count_spilled(surface, ITEM_SET), count_spilled(surface, FREIGHTER_SET) + (surface.deaths or 0)
         for _, d in ipairs(depots) do
           if d.valid and storage.depots[d.unit_number] then
             local inv = chests[d.unit_number]
@@ -1114,7 +1115,10 @@ do
       storage.coming[req.unit_number] == nil
     )
     check("prop9 " .. order .. ": cargo conserved via spill", count_spilled(surface, { a = true }) == 50)
-    check("prop9 " .. order .. ": freighter conserved via spill", count_spilled(surface, { [FREIGHTER] = true }) == 1)
+    check(
+      "prop9 " .. order .. ": one freighter destroyed, none refunded",
+      surface.deaths == 1 and count_spilled(surface, { [FREIGHTER] = true }) == 0
+    )
   end
 end
 

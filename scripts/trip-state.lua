@@ -37,7 +37,22 @@ function state.owns_search(owner, token)
   return search and search.phase == "pending" and search.token == token
 end
 
+-- Each blocked stop holds dispatch until it finishes or its trip ends, even on a failed command.
+function state.wait_to_unload(trip, depot)
+  if not trip.service.blocked then
+    trip.service.blocked = true
+    depot.blocked_unloads = (depot.blocked_unloads or 0) + 1
+    state.cancel_search(depot)
+  end
+end
+
 function state.travel(trip)
+  if trip.service and trip.service.blocked then
+    local depot = storage.depots[trip.request]
+    if depot then
+      depot.blocked_unloads = depot.blocked_unloads - 1
+    end
+  end
   trip.service = nil
 end
 

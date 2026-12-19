@@ -26,7 +26,7 @@ Stock and promises are kept by key (`quality.key`): the name for a normal item o
 
 ## Room in a request depot
 
-Room for several qualities is worked out as the game fills a chest, with empty stacks counted for a quality no stack has (`quality.absent`; the hidden `quality-unknown` is one, probed on 2.1.24), so a freighter never brings what must be spilled. Cargo of qualities the request no longer takes counts towards no demand but keeps its room.
+Room for several qualities is worked out as the game fills a chest, with empty stacks counted for a quality no stack has (`quality.absent`; the hidden `quality-unknown` is one, probed on 2.1.24), so a freighter never brings what must be spilled. Changing the normalized quality or comparator destroys the depot’s active freighters and releases their reservations. Spilled stacks keep their quality.
 
 ## A freighter's quality
 

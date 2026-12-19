@@ -822,6 +822,7 @@ local function new_surface(index, plan)
     end
     surface.entities[drone] = true
     drone.destroy = native(drone.destroy)
+    drone.die = drone.destroy
     return setmetatable(
       drone,
       properties({

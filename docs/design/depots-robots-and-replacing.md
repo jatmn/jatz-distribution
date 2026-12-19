@@ -38,7 +38,7 @@ The owner's request, November 14, 2026.
 - The two share the fast replaceable group `jatz-cargo-depot`; `footprint()` clears it for every other depot.
 - There is no `next_upgrade`: a swap is no upgrade tier, and with one a blank upgrade planner would flip every depot.
 - A player's swap, a robot's and a script's `apply_upgrade` (Blueprint Sandboxes' labs) raise different events within one tick (probed on 2.1.24). `scripts/depot-swap.lua` notes the replacement so the mined handlers don't hand its freighters to the miner, then moves everything to the new depot when it is built.
-- A depot destroyed outright by a script while marked leaves its freighters on the ground.
+- If a script destroys a marked depot outright, parked freighters drop there and active ones explode where they are.
 - `logistics.replaced` caps the request at what the new chest or tank holds, since chest slots differ by depot and quality. The depot record moves under the new role: a new request depot supplies no one. Freighters already sent finish their trips as sent; a buffer pull whose source became a request depot takes nothing there.
 
 ### Undo and redo

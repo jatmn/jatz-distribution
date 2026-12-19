@@ -1100,7 +1100,7 @@ local function setup_deliveries(surface, result)
   assert(shortest.far.insert({ name = "coal", count = 10 }) == 10, "coal: cannot stock")
   assert(remote.call("jatz-distribution", "set_request", shortest.request, "coal", 10), "coal: request refused")
   deliveries.shortest = shortest
-  -- The request depot is removed while its freighter heads out: the freighter leaves, nothing moves.
+  -- Remove the request depot when its loaded freighter is halfway home.
   deliveries.orphaned = pair(50, 20, 12, "wooden-chest", 10, 10)
   -- Enemies on the road. A medium biter, held still and ignoring everything, stands on the road
   -- between a provider and a request depot, beside a player: the freighter runs the biter over
@@ -1785,10 +1785,10 @@ local function setup_deliveries(surface, result)
   surface.create_entity({ name = "electric-energy-interface", position = { 26, 30 }, force = "player" })
   surface.create_entity({ name = "medium-electric-pole", position = { 23.5, 30.5 }, force = "player" })
   deliveries.store = surface.create_entity({ name = "storage-chest", position = { 20.5, 26.5 }, force = "player" })
-  -- 5 for the request depot below, 2 for the liquid one, and 2 to replace the freighters
-  -- destroyed on the road (deliveries.destroyed and deliveries.ambush, both within reach).
+  -- 5 for the request depot below, 2 for the liquid one, and 3 to replace the freighters
+  -- destroyed on the road (deliveries.destroyed, deliveries.ambush and deliveries.changed).
   -- 3 more for the unloaded request depot below.
-  deliveries.store.insert({ name = FREIGHTER, count = 12 })
+  deliveries.store.insert({ name = FREIGHTER, count = 13 })
   -- Repair packs, and a damaged freighter standing on a road tile within the robots' reach: robots
   -- repair freighters as they do the player's other entities.
   deliveries.store.insert({ name = "repair-pack", count = 10 })
@@ -3386,11 +3386,6 @@ local function interfere(surface)
       end
     end
   end
-  local changed = deliveries.changed
-  if not changed.done and status(changed.request) == "delivering" then
-    assert(remote.call("jatz-distribution", "set_request", changed.request, "electronic-circuit", 5), "change refused")
-    changed.done = true
-  end
   local handfilled = deliveries.handfilled
   if not handfilled.done and status(handfilled.request) == "delivering" then
     assert(handfilled.request.insert({ name = handfilled.item, count = 10 }) == 10, "handfilled: cannot fill")
@@ -3438,6 +3433,33 @@ local function interfere(surface)
     })
     return drones[1]
   end
+  -- Block the equipped armor after pickup and keep the chest full for two unloading stops.
+  local armor = deliveries.armor
+  if not armor.blocked and count(armor.provider, armor.item) == 0 then
+    local chest = armor.request.get_inventory(defines.inventory.chest)
+    chest.insert({ name = "stone", count = #chest * 50 })
+    assert(chest.get_insertable_count(armor.item) == 0)
+    armor.blocked = true
+  end
+  if armor.blocked and not armor.released then
+    armor.waiting = armor.waiting or freighter_of(armor.request)
+    if armor.waiting then
+      armor.arrived = armor.arrived or game.tick
+      if game.tick >= armor.arrived + 180 then
+        assert(armor.waiting.valid and freighter_of(armor.request) == armor.waiting, "armor did not wait at the depot")
+        armor.request.get_inventory(defines.inventory.chest).clear()
+        armor.released = true
+      end
+    end
+  end
+  local changed = deliveries.changed
+  if not changed.done and status(changed.request) == "delivering" then
+    local truck = assert(freighter_of(changed.request))
+    local id = truck.unit_number
+    assert(remote.call("jatz-distribution", "set_request", changed.request, "electronic-circuit", 5), "change refused")
+    assert(not truck.valid and storage.killed[id], "changing the request did not kill the outbound freighter")
+    changed.done = true
+  end
   -- No freighter is ever sent from the isolated road tile: the route is known missing beforehand.
   if freighter_of(deliveries.island) then
     deliveries.island_sent = true
@@ -3459,12 +3481,25 @@ local function interfere(surface)
     rerouted.replaced = true
   end
   local orphaned = deliveries.orphaned
-  if not orphaned.done and status(orphaned.request) == "delivering" then
-    orphaned.freighter = freighter_of(orphaned.request)
-    orphaned.request.destroy()
-    orphaned.done = game.tick
+  if not orphaned.done and count(orphaned.provider, orphaned.item) == 0 then
+    local truck = surface.find_entities_filtered({ name = DRONES, position = { 56.5, 22.5 }, radius = 1 })[1]
+    if truck then
+      orphaned.freighter, orphaned.id, orphaned.position = truck, truck.unit_number, truck.position
+      orphaned.request.destroy()
+      orphaned.done = game.tick
+    end
   end
   if orphaned.done and not orphaned.left and not orphaned.freighter.valid then
+    assert(storage.killed[orphaned.id], "removing the depot did not kill the returning freighter")
+    local dropped = 0
+    for _, item in
+      pairs(surface.find_entities_filtered({ type = "item-entity", position = orphaned.position, radius = 3 }))
+    do
+      assert(item.stack.name == orphaned.item)
+      dropped = dropped + item.stack.count
+      item.destroy()
+    end
+    assert(dropped == 10, "missing cargo at the freighter's last position")
     orphaned.left = game.tick
   end
 end
@@ -3495,11 +3530,13 @@ local function deliveries_finished(surface, tick, result)
     and count(deliveries.connected) >= 30
     and status(deliveries.connected) ~= "delivering"
     and count(deliveries.sticky.request, "iron-plate") == 10
+    and armor.released
     and count(armor.request, armor.item) == 1
     and (not deliveries.food or count(deliveries.food.request, "yumako") == 20)
     and destroyed.done
     and count(destroyed.request, destroyed.item) == 30
     and changed.done
+    and remote.call("jatz-distribution", "freighter_counts", changed.request) == 3
     and deliveries.handfilled.done
     and remote.call("jatz-distribution", "freighter_counts", deliveries.handfilled.request) == 3
     and deliveries.deconstructing.done
@@ -3912,11 +3949,10 @@ local function deliveries_finished(surface, tick, result)
   result.two_proxies_requested = remote.call("jatz-distribution", "requested_freighters", deliveries.two_proxies)
   result.unloaded_slot = remote.call("jatz-distribution", "freighter_counts", deliveries.unloaded)
   result.unloaded_taken = count(deliveries.unloaded_into, FREIGHTER)
-  -- Request depots removed by script or destroyed leave their freighters where they stood: the
-  -- orphaned one (2 in its slot, 1 out) and the dying one (100 in its slot, 2 in its chest).
+  -- Only parked freighters remain at the depot. The orphaned delivery exploded on the road.
   result.orphaned_freighters_dropped = on_ground(surface, { { 60, 18 }, { 66, 24 } })
   result.destroyed_freighters_dropped = on_ground(surface, { { 57, 25 }, { 64, 32 } })
-  -- No cargo was left on the ground anywhere.
+  -- No other cargo was left on the ground.
   local _, other = on_ground(surface, { { -80, -80 }, { 80, 80 } })
   result.spilled = other
   -- Fuel: filled up before loading, 5 of 10 coal (20 MJ) or 50 of 100 petroleum gas taken, the

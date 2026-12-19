@@ -209,13 +209,10 @@ return function(h)
     trip = trips_from(request)[1]
     arrive(logistics, trip)
     assert(logistics.set_request(request, "steam", 1000000))
-    arrive(logistics, trip)
     check(
-      "water fetched before the request changed to steam goes back, not into the freighters",
-      trip.state == "returning" and logistics.freighter_stored(request).amount == 750
+      "switching to steam loses water in transit but keeps the parked reserve",
+      not trip.drone.valid and provider.held.amount == 500 and logistics.freighter_stored(request).amount == 750
     )
-    arrive(logistics, trip)
-    check("into its provider", provider.held.amount == 1250)
     request.held.amount = 0
     game.tick = 120
     logistics.on_tick()

@@ -184,8 +184,8 @@ local requesting_filters = {}
 for name in pairs(logistics.fleet) do
   requesting_filters[#requesting_filters + 1] = { filter = "name", name = name }
 end
--- A request depot mined by a player, robot or platform hands its freighters (in its slot and out
--- on trips) to the miner; the mining buffer goes to their inventory. Not one being replaced by
+-- A request depot mined by a player, robot or platform hands its parked freighters
+-- to the miner; the mining buffer goes to their inventory. Not one being replaced by
 -- itself at another quality: that one carries on as the new one (scripts/depot-upgrades.lua). Nor
 -- when it is mined to be replaced by a buffer depot, or a buffer depot by a request depot: the new
 -- one keeps them (scripts/depot-swap.lua).
@@ -254,7 +254,7 @@ end)
 script.on_event(defines.events.on_redo_applied, function(event)
   depot_swap.on_undo_applied(event, swap_turned)
 end)
--- One about to be destroyed (died, or removed by a script that says so) leaves all its freighters,
+-- One about to be destroyed (died, or removed by a script that says so) leaves its parked freighters,
 -- including any still in its chest, where it stands. Not a request or buffer depot a script
 -- upgrades in place to the other (LuaEntity.apply_upgrade, as Blueprint Sandboxes does in its labs:
 -- probed on 2.1.24, it raises script_raised_destroy for the old depot, still marked for that

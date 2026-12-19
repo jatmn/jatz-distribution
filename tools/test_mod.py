@@ -110,7 +110,7 @@ EXPECTED = {'recipes': RECIPES,
             # Cargo keeps item data; a full request depot fetches nothing; a freighter killed by a
             # script is lost and replaced by robots, never put back for free; robots repair a damaged
             # freighter; a changed request doesn't load the old item; cargo cut off from its
-            # destination goes back to the provider; nothing is ever spilled; requests are
+            # destination goes back to the provider; only the orphaned delivery spills; requests are
             # validated, cloned and cleared; road is laid on ground but not water.
             'armor_equipment': 1, 'full_status': 'full', 'full_provider_left': 50,
             'redelivered_after_destroy': 30, 'destroyed_replacement_requested': 1, 'destroyed_restocked': 3,
@@ -140,8 +140,8 @@ EXPECTED = {'recipes': RECIPES,
             # Nor through a cliff, though a road tunnel goes under one.
             'road_through_cliff': {'laid': False, 'from_ghost': False, 'tunnel_under': True},
             # Road and depot changes take effect at once: a mended road is used, a removed provider
-            # is replaced by the next one, a removed request depot's freighter leaves.
-            'rerouted_received': 10, 'rerouted_from_farther': 10, 'orphaned_provider_left': 10,
+            # is replaced by the next one, an orphaned load drops on the road.
+            'rerouted_received': 10, 'rerouted_from_farther': 10, 'orphaned_provider_left': 0,
             'rerouted_same_freighter': True,
             # The provider nearest by road wins over the one nearest in a straight line, and a
             # request with no road route to any provider sends no freighter at all.
@@ -179,10 +179,10 @@ EXPECTED = {'recipes': RECIPES,
             'shared_kept': 'jatz-depot-road', 'shared_restored': 'concrete',
             # Request depots send their own freighters: as many as needed, one after another, from
             # more than one provider, all back in the slot after; none without freighters;
-            # freighters put in the chest go to the slot; removed depots leave theirs behind.
+            # freighters put in the chest go to the slot; removed depots leave parked trucks behind.
             'multi_freighters_sent': 2, 'multi_received': 60, 'multi_from_near': 30, 'multi_from_far': 30,
             'multi_freighters_home': 5, 'no_trucks_status': 'no-trucks', 'absorbed': 2, 'absorbed_left_in_chest': 0,
-            'orphaned_freighters_dropped': 3, 'destroyed_freighters_dropped': 102,
+            'orphaned_freighters_dropped': 2, 'destroyed_freighters_dropped': 102,
             # A provider switched on while it holds more than 25 of its 30 counts the 10 one freighter
             # promised: a second request depot sends none.
             'minimum_delivered': 10, 'minimum_kept': 20,
