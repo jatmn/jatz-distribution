@@ -46,7 +46,7 @@ The owner approved the depot, freighter, road and monitor recipes on November 6,
 - Item depots take the belt their artwork shows in place of a gear (the owner's offset). The Fuel depot takes no pump: Fluid handling isn't needed for the freight system.
 - The freighter takes 5 coal and stays 5 whatever `jatz-freighter-fuel-capacity` (the owner's choice).
 - The Space Age carbon recipe has `auto_recycle = false`: the recycler names its recipe after the product, so only the coal recipe may make one.
-- Road stacks to `jatz-road-stack-size`; its weight lets a rocket carry `jatz-road-rocket-stacks` stacks (the owner's request, November 14, 2026).
+- Ordinary road reads `jatz-road-stack-size` (default 250). Magnetic road uses the same stack size. The `jatz-road-rocket-stacks` setting controls the weight of ordinary road only.
 
 ## Tests
 

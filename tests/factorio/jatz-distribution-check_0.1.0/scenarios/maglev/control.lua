@@ -114,6 +114,9 @@ end
 script.on_event(defines.events.on_tick, function(event)
   local tick = event.tick
   if tick == 1 then
+    -- Startup settings must keep their icons even after opting out.
+    assert(helpers.is_valid_sprite_path("jatz-vortizer-icon"))
+    assert(helpers.is_valid_sprite_path("jatz-magnetic-road-icon"))
     if not settings.startup["jatz-maglev"].value then
       assert(
         not (
@@ -131,6 +134,8 @@ script.on_event(defines.events.on_tick, function(event)
       helpers.write_file("maglev.json", helpers.table_to_json({ enabled = false }))
       return
     end
+    local stack_size = settings.startup["jatz-road-stack-size"].value
+    assert(prototypes.item["jatz-road"].stack_size == stack_size and prototypes.item[ROAD].stack_size == stack_size)
     setup(game.get_player(1))
     if script.active_mods["blueprint-sandboxes"] then
       local lab = game.create_surface("bpsb-lab-p-check", { width = 64, height = 64 })

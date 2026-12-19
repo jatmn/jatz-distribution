@@ -6,7 +6,7 @@ require("prototypes.item-groups")
 require("prototypes.freighter")
 require("prototypes.depots")
 require("prototypes.roads")
-if mods["space-age"] and settings.startup["jatz-maglev"].value then
+if mods["space-age"] then
   require("prototypes.maglev")
 end
 require("prototypes.freighter-drone")

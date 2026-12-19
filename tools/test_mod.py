@@ -631,9 +631,9 @@ def mod_name(path):
         return json.loads(archive.read(info[0]))['name']
 
 
-def locale_keys(root=ROOT):
-    """section.key for every English translation in the mod."""
-    keys = set()
+def locale_strings(root=ROOT):
+    """English translations indexed by section.key."""
+    strings = {}
     for path in (root / 'locale/en').glob('*.cfg'):
         section = ''
         for line in path.read_text(encoding='utf-8').splitlines():
@@ -641,8 +641,13 @@ def locale_keys(root=ROOT):
             if line.startswith('[') and line.endswith(']'):
                 section = line[1:-1]
             elif '=' in line and not line.startswith((';', '#')):
-                keys.add(f'{section}.{line.split("=", 1)[0]}')
-    return keys
+                name, value = line.split('=', 1)
+                strings[f'{section}.{name}'] = value
+    return strings
+
+
+def locale_keys(root=ROOT):
+    return set(locale_strings(root))
 
 
 def expected_for(enabled_mods):
@@ -758,6 +763,8 @@ def check(binary, data, bundled, enabled_mods, label, extra=None):
             with (variant / CHECK.name / 'settings-updates.lua').open('a') as overrides:
                 if planets:
                     overrides.write('data.raw["bool-setting"]["jatz-maglev-on-planets"].default_value = true\n')
+                    # Exercise the shared stack setting with a non-default size.
+                    overrides.write('data.raw["int-setting"]["jatz-road-stack-size"].default_value = 80\n')
                 if not enabled:
                     overrides.write('data.raw["bool-setting"]["jatz-maglev"].default_value = false\n')
             result = write / 'script-output/maglev.json'

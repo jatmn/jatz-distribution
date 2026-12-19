@@ -3,6 +3,24 @@
 -- mods can also set to zero on planets. The planet switch never changes this recipe gate.
 local constants = require("prototypes.constants")
 local art = constants.maglev_art
+
+-- The startup menu still needs both icons when the player has disabled the items.
+for name, icon in pairs({ ["jatz-vortizer-icon"] = "truss", ["jatz-magnetic-road-icon"] = "road" }) do
+  data:extend({
+    {
+      type = "sprite",
+      name = name,
+      filename = art .. icon .. ".png",
+      size = constants.icon_size,
+      flags = { "gui-icon" },
+      mipmap_count = 4,
+    },
+  })
+end
+if not settings.startup["jatz-maglev"].value then
+  return
+end
+
 local deck = "jatz_platform_deck"
 local platform = "jatz-space-platform"
 local road, truck = constants.magnetic_road, constants.truss
@@ -40,7 +58,7 @@ local function item(name, icon, order, size, weight)
     weight = weight,
   }
 end
-local pavement = item(road, "road", tile.order, 100, 10000)
+local pavement = item(road, "road", tile.order, data.raw.item[constants.road].stack_size, 10000)
 pavement.place_as_tile = {
   result = road,
   condition_size = 1,

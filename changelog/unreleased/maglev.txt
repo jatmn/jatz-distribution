@@ -1,4 +1,6 @@
   Features:
-    - Space Age players can research Maglev freight and craft Vortizer freighters and magnetic roads on space platforms. Startup settings can disable both or allow their use on planets.
+    - The Vortizer freighter carries items and fluids along magnetic roads in Space Age. Research Maglev freight to craft both on space platforms.
+    - Look for the Vortizer icon beside both startup settings. "Enable Vortizer freighters" starts on. "Allow Vortizer freighters on planets" starts off and lets you use both the vehicles and roads on planets. Crafting still requires a platform.
+    - "Road stack size" applies to both ordinary and magnetic roads. Both default to 250 tiles per stack.
   Compatibility:
     - Depots in Blueprint Sandboxes labs accept Vortizer freighters on simulated platforms and show the matching slot and pipette ghost.

@@ -182,6 +182,9 @@ data:extend({
 
 -- luacheck: read_globals mods
 if mods["space-age"] then
+  local stacks = data.raw["int-setting"]["jatz-road-stack-size"]
+  stacks.localised_name = { "mod-setting-name.jatz-road-stack-size-space-age" }
+  stacks.localised_description = { "mod-setting-description.jatz-road-stack-size-space-age" }
   data:extend({
     {
       type = "bool-setting",

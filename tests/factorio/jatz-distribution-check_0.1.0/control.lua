@@ -4063,6 +4063,8 @@ script.on_init(function()
     end
   else
     assert(not settings.startup["jatz-maglev"] and not settings.startup["jatz-maglev-on-planets"])
+    assert(not helpers.is_valid_sprite_path("jatz-vortizer-icon"))
+    assert(not helpers.is_valid_sprite_path("jatz-magnetic-road-icon"))
     assert(not prototypes.tile["jatz-magnetic-road"] and not prototypes.item["jatz-truss-freighter"])
     assert(not prototypes.technology["jatz-maglev"] and not prototypes.surface_property["jatz-space-platform"])
   end
