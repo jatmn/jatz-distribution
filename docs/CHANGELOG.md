@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.15](https://github.com/jatmn/jatz-distribution/compare/v0.1.14...v0.1.15) (2026-12-19)
+
+
+### Bug Fixes
+
+* wait for depot space and destroy active freighters when requests change ([#188](https://github.com/jatmn/jatz-distribution/issues/188)) ([73b112a](https://github.com/jatmn/jatz-distribution/commit/73b112a561a559b4d8d109a029791ce75a84f9b5))
+
 ## [0.1.14](https://github.com/jatmn/jatz-distribution/compare/v0.1.13...v0.1.14) (2026-12-12)
 
 
