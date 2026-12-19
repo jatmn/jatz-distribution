@@ -56,7 +56,9 @@ requests.item_name = item_name
 
 -- The item request proxies targeting a request depot; how many freighters they still ask robots to
 -- bring, and to take away; and the chest stacks (0-based) freighters are to be taken from.
-local function freighter_requests(entity)
+-- When counting toward a fleet target, only deduct pickups of that fleet's item.
+-- A truck of the previous type can still be awaiting collection after a road change.
+local function freighter_requests(entity, removal_item)
   local proxies, requested, removing, marked = {}, 0, 0, {}
   -- Its requests are on its truck chest.
   entity = truck_chest(entity)
@@ -79,7 +81,8 @@ local function freighter_requests(entity)
         end
       end
       for _, plan in pairs(proxy.removal_plan) do
-        if logistics.is_freighter(item_name(plan.id.name)) then
+        local name = item_name(plan.id.name)
+        if (not removal_item or name == removal_item) and logistics.is_freighter(name) then
           for _, position in pairs(plan.items.in_inventory or {}) do
             removing = removing + (position.count or 1)
             marked[position.stack] = (marked[position.stack] or 0) + (position.count or 1)
@@ -212,8 +215,9 @@ local function request_up_to(entity, goal, grade)
     return 0
   end
   local chest = freighter_chest(entity)
-  local proxies, requested, removing = freighter_requests(entity)
-  local have = in_slot + out + logistics.waiting_freighters(entity) - removing + requested
+  local in_chest, item = logistics.waiting_freighters(entity)
+  local proxies, requested, removing = freighter_requests(entity, item)
+  local have = in_slot + out + in_chest - removing + requested
   goal = math.min(goal, capacity)
   if goal <= have then
     return 0
@@ -254,7 +258,7 @@ local function request_up_to(entity, goal, grade)
     local amount, positions = spread(part.count, free)
     if amount > 0 then
       add_plan(entity, proxies, {
-        id = { name = logistics.freighter_for(entity), quality = part.quality or QUALITY },
+        id = { name = item, quality = part.quality or QUALITY },
         items = { in_inventory = positions },
       })
       note_asks(depot, positions, part.quality)
@@ -356,9 +360,9 @@ end
 -- those being taken away) and coming. Also the slot's limit and how many are coming.
 local function freighter_total(entity)
   local in_slot, out, capacity = logistics.freighter_counts(entity)
-  local _, coming, removing = freighter_requests(entity)
-  local in_chest = logistics.waiting_freighters(entity) - removing
-  return in_slot + out + in_chest + coming, capacity, coming
+  local in_chest, item = logistics.waiting_freighters(entity)
+  local _, coming, removing = freighter_requests(entity, item)
+  return in_slot + out + in_chest - removing + coming, capacity, coming
 end
 requests.freighter_total = freighter_total
 

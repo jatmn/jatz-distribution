@@ -443,23 +443,24 @@ end
 
 -- Freighters of every quality in an inventory: any freighter can be sent out. One call: an item
 -- filter without a quality matches every quality.
-local FREIGHTERS_ANY_QUALITY = { name = FREIGHTER }
+local FREIGHTERS_ANY_QUALITY = {
+  [FREIGHTER] = { name = FREIGHTER },
+  [roads.truss] = { name = roads.truss },
+}
 local function count_freighters(inventory_, item)
-  if item == roads.truss then
-    return inventory_.get_item_count_filtered({ name = item })
-  end
-  return inventory_.get_item_count_filtered(FREIGHTERS_ANY_QUALITY)
+  return inventory_.get_item_count_filtered(FREIGHTERS_ANY_QUALITY[item or FREIGHTER])
 end
 
 -- Freighters in a requesting depot's chests, waiting to move into its slot or to be taken away by
--- robots: its truck chest's, and an item request or buffer depot's own chest's.
+-- robots: its truck chest's, and an item request or buffer depot's own chest's. Return the
+-- vehicle type as well, so only removals counted in this stock are deducted from it.
 function logistics.waiting_freighters(entity)
   local item = logistics.freighter_for(entity)
   local count = count_freighters(freighter_chest(entity), item)
   if not LIQUID[entity.name] and logistics.depots[entity.name] ~= "storage" then
     count = count + count_freighters(inventory(entity), item)
   end
-  return count
+  return count, item
 end
 
 -- What is learned about road (road lengths, whether a loading zone is road) is forgotten after

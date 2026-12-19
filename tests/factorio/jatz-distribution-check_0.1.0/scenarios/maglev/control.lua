@@ -157,8 +157,11 @@ script.on_event(defines.events.on_tick, function(event)
       for _, e in pairs(ground.find_entities({ { 6, -4 }, { 23, 2 } })) do
         e.destroy()
       end
-      -- As with a pasted blueprint, request a fleet before its road arrives.
+      -- A real truck is going back to storage. Only the incoming order should
+      -- change type when the magnetic road arrives.
       local changing = depot(ground, "request", 13)
+      assert(call("add_freighters", changing, 1, "rare") == 1)
+      assert(call("remove_freighters", changing, 1) == 1)
       assert(call("request_freighters", changing, 1, "uncommon") == 1)
       line(ground, ROAD)
       ground.set_tiles({ { name = "jatz-road", position = { 14, 0 } } }, true, false, true, true)
@@ -168,6 +171,8 @@ script.on_event(defines.events.on_tick, function(event)
     local proxies = storage.ground.find_entities_filtered({ name = "item-request-proxy", position = { 13.5, -1.5 } })
     local plan = proxies[1].item_requests[1]
     assert(plan.name == TRUSS and plan.quality == "uncommon" and plan.count == 1, "wrong robot request after paving")
+    local pickup = proxies[1].removal_plan[1].id
+    assert(pickup.name == "jatz-quinityn-freighter" and pickup.quality == "rare", "changed the outgoing truck")
     assert(storage.planet_request.get_item_count("iron-plate") == 0, "crossed ordinary paving")
     line(storage.ground, ROAD)
   elseif tick == 1320 then

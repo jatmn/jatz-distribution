@@ -12,7 +12,7 @@ Item provider, buffer and storage depots are logistic containers that robots may
 
 ## Freighter requests on magnetic roads
 
-A platform depot can request a Truss from the hub before its road is built. With planetary use enabled a blueprint may request vehicles before its magnetic road arrives. When the empty fleet changes type, `scripts/freighter-requests.lua` updates outstanding insert plans on the truck chest in place. Quantities, quality, stack assignments and removal plans stay intact.
+A platform depot can request a Truss from the hub before its road is built. With planetary use enabled a blueprint may request vehicles before its magnetic road arrives. When the empty fleet changes type, `scripts/freighter-requests.lua` updates outstanding insert plans on the truck chest in place. Quantities, quality, stack assignments and removal plans stay intact. When calculating how many vehicles to order, deduct only pickups of the type counted in the chest. A Quinityn waiting for pickup cannot reduce the Truss count.
 
 ## Logistic robots
 
