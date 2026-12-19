@@ -524,6 +524,9 @@ function logistics.freighter_for(entity)
   then
     depot.maglev = wanted or nil
     depot.chest_seen = nil
+    if depot.chest and depot.chest.valid and depot.chest.item_request_proxy then
+      robot_requests.change_vehicle(entity, wanted and roads.truss or FREIGHTER)
+    end
   end
   return depot.maglev and roads.truss or FREIGHTER
 end

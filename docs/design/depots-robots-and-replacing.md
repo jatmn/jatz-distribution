@@ -10,6 +10,10 @@ Item provider, buffer and storage depots are logistic containers that robots may
 - `scripts/depot-swap.lua`: request and buffer depots replacing each other, with undo and redo.
 - `scripts/logistics.lua`: `logistics.replaced`; `logistics.add` turns robots off on every new depot.
 
+## Freighter requests on magnetic roads
+
+A platform depot can request a Truss from the hub before its road is built. With planetary use enabled a blueprint may request vehicles before its magnetic road arrives. When the empty fleet changes type, `scripts/freighter-requests.lua` updates outstanding insert plans on the truck chest in place. Quantities, quality, stack assignments and removal plans stay intact.
+
 ## Logistic robots
 
 The owner's request, November 7, 2026; off by default (the owner's choice).

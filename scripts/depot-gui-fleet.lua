@@ -74,7 +74,7 @@ function fleet_gui.show_freighters(inner, entity)
     row[SLOT].elem_tooltip = { type = "item", name = item }
   end
   local coming, leaving = logistics.requested_freighters(entity)
-  local breakdown = { "jatz-gui.freighters", in_slot, out, coming, leaving, capacity }
+  local breakdown = { "jatz-gui.freighters", in_slot, out, coming, leaving, capacity, "[item=" .. item .. "]" }
   -- Which qualities are in the slot, best first, when there are others than normal.
   local by_quality = quality.available() and logistics.freighters_by_quality(entity)
   if by_quality and #by_quality > 0 then

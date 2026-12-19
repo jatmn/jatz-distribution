@@ -651,8 +651,31 @@ def expected_for(enabled_mods):
         return EXPECTED
     system = dict(EXPECTED['research_unlocks']['jatz-freight-system'], locked=8, unlocked=8)
     system['recipes'] = [*system['recipes'][:6], CARBON_RECIPE, *system['recipes'][6:]]
+    maglev = {'prerequisites': ['electric-engine', 'jatz-freight-system', 'space-platform', 'space-science-pack'],
+              'locked': 2, 'unlocked': 2, 'recipes': ['jatz-magnetic-road', 'jatz-truss-freighter']}
     return {**EXPECTED, 'recipes': RECIPES_SPACE_AGE,
-            'research_unlocks': {**EXPECTED['research_unlocks'], 'jatz-freight-system': system}}
+            'research_unlocks': {**EXPECTED['research_unlocks'], 'jatz-freight-system': system, 'jatz-maglev': maglev}}
+
+
+def check_maglev_save(workspace, command, write, wrong):
+    """Load the same save with the original settings, planetary use off and all maglev off."""
+    modes = [('planets', True, True), ('platform', True, False), ('off', False, True)]
+    save = workspace / 'maglev-save.zip'
+    result = write / 'script-output/maglev-save.json'
+    for mode, enabled, planets in modes:
+        variant = workspace / ('maglev-' + mode)
+        # Only change the private check mod, after its regular scenario has finished.
+        shutil.copyfile(CHECK / 'maglev-save.lua', variant / CHECK.name / 'control.lua')
+        run_game = [*command[:-1], str(variant)]
+        if mode == 'planets' and run(run_game + ['--create', str(save)], workspace / 'maglev-create.log'):
+            wrong['maglev-create'] = 'failed'
+            return
+        result.unlink(missing_ok=True)
+        load = run_game + ['--benchmark', str(save), '--benchmark-ticks', '801', '--benchmark-runs', '1']
+        success = run(load, workspace / f'maglev-reload-{mode}.log') == 0
+        actual = json.loads(result.read_text()) if success and result.exists() else None
+        if actual != {'enabled': enabled, 'planets': planets}:
+            wrong['maglev-reload-' + mode] = actual
 
 
 def check(binary, data, bundled, enabled_mods, label, extra=None):
@@ -745,6 +768,7 @@ def check(binary, data, bundled, enabled_mods, label, extra=None):
             actual = json.loads(result.read_text()) if success and result.exists() else None
             if actual != ({'enabled': True, 'planets': planets} if enabled else {'enabled': False}):
                 wrong['maglev-' + mode] = actual
+        check_maglev_save(workspace, command, write, wrong)
     expected_mods = sorted(enabled_mods | set(OURS) | set(extra) | {'core'})
     translations = locale_keys()
     untranslated = sorted({key for names in report.get('localised_names', {}).values()

@@ -133,7 +133,20 @@ local function status_caption(entity)
   then
     status = "storage-" .. status
   end
-  return { "jatz-request-status." .. status }
+  if roads.enabled then
+    if status == "no-trucks" and logistics.freighter_counts(entity) > 0 then
+      return { "jatz-request-status.wrong-fleet" }
+    end
+    if status == "no-road" and entity.surface.platform then
+      return { "jatz-request-status.no-magnetic-road" }
+    end
+  end
+  local magnetic = logistics.freighter_for(entity) == roads.truss
+  return {
+    "jatz-request-status." .. status,
+    magnetic and "[item=" .. roads.truss .. "]" or "[item=" .. logistics.freighter .. "]",
+    magnetic and "[item=" .. roads.magnetic .. "]" or "[item=jatz-road]",
+  }
 end
 
 -- The status light beside the request: the game's own status indicators, answering "can I get

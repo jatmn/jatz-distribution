@@ -92,6 +92,26 @@ local function freighter_requests(entity)
 end
 requests.freighter_requests = freighter_requests
 
+-- A pasted depot can ask robots for trucks before its magnetic paving arrives.
+-- Switch only the outstanding deliveries. Keep each stack, count and quality,
+-- and leave removals of real vehicles alone.
+function requests.change_vehicle(entity, item)
+  local proxies = freighter_requests(entity)
+  for _, proxy in ipairs(proxies) do
+    local plans, changed = proxy.insert_plan, false
+    for _, plan in pairs(plans) do
+      local name = item_name(plan.id.name)
+      if name ~= item and logistics.is_freighter(name) then
+        plan.id.name = item
+        changed = true
+      end
+    end
+    if changed then
+      proxy.insert_plan = plans
+    end
+  end
+end
+
 -- How many freighters a request depot has asked robots to bring, and to take away.
 function requests.requested_freighters(entity)
   if not request_depot(entity) then

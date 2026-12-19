@@ -30,7 +30,7 @@ You'll feel at home: roads, provider and request depots, buffers, fluids and fue
 
 | | Transport Drones | Jat'z Distribution |
 | --- | --- | --- |
-| **The vehicle** | Small drones | The Quinityn freighter: an armored eight-wheel truck, rendered in 64 directions |
+| **The vehicle** | Small drones | The eight-wheel Quinityn and the wheel-free Space Age Truss, both rendered in 64 directions |
 | **Load per trip** | 1 stack (or 500 fluid) to start | **2 stacks** (or 750 fluid) to start, up to 12 stacks (or 4,500 fluid) with research |
 | **Fuel** | Delivered to each request depot, which fuels its drones | **Each freighter carries its own tank** and stops at the nearest fuel depot by road when it runs low. Nothing has to deliver fuel to your request depots |
 | **What burns** | One fuel fluid, petroleum gas by default | **Any fuel item or burnable fluid**, from any mod: coal, solid fuel, rocket fuel, petroleum gas and more |
@@ -94,6 +94,8 @@ That's it. Freighters set off, load up and bring the goods home. A status light 
 
 **Freight system** (after Engine, 200 × red and green) unlocks the item and fuel depots, the freighter and road. **Liquid freight**, **Road network monitor** and **Road tunnels** follow, and upgrades make freighters faster (with infinite levels) and carry up to 12 stacks or 4,500 fluid. Every recipe uses things you can already make when its research finishes. The [Mod Portal page](https://mods.factorio.com/mod/jatz-distribution) shows each recipe, and the [player guide](docs/guide.md#research) has the research tree.
 
+With **Space Age**, research [Maglev freight](docs/guide.md#space-platform-freight) after Freight system, Space platform, Electric engine and Space science pack. Assemble Truss freighters and magnetic road on a platform. Pave each loading zone and request a Truss from the platform hub. A single lane works for both items and fluids.
+
 ---
 
 ## Circuit signals
@@ -131,7 +133,7 @@ Fuel depots also send the liquid fuel in their tank, and liquid depots send thei
 ## Compatibility
 
 - Freighters can use plain and marked asphalt as part of the road network when the optional Asphalt Roads Patched mod is installed. [Asphalt Roads Patched](https://mods.factorio.com/mod/AsphaltRoadsPatched)
-- **Space Age** adds the carbon freighter recipe and **Maglev freight**. Craft magnetic road and Truss freighters aboard a space platform. Pave each loading zone and connect the depots with magnetic road. You can switch maglev freight off or allow its use on planets in Startup settings. Both recipes always require a platform.
+- **Space Age** adds the carbon recipe for the Quinityn. **Enable maglev freight** is on by default. **Allow maglev freight on planets** is off by default. Enable it to send the finished items down from a platform and use them on planets. Both recipes always require a platform.
 - **Quality:** optional. Requests can name a quality, compare qualities or take any quality, whatever the quality of the depots and freighters carrying them. Better freighters carry more, drive faster and hold more fuel; better depots hold more. Changing a depot's quality keeps its settings and freighters; its request stays within what the new depot holds.
 - **[Mining Drones](https://mods.factorio.com/mod/Mining_Drones)**, **[Mining Drones 2 Remastered](https://mods.factorio.com/mod/Mining_Drones_Remastered)** and **[Mining Drones Mod](https://mods.factorio.com/mod/Mining_Drones_Mod)**: every mining depot becomes a provider depot for whatever its drones mine.
 - **[Milestones](https://mods.factorio.com/mod/Milestones):** tracks your first freighter, 100 freighters and 1,000 road, whichever preset you use.

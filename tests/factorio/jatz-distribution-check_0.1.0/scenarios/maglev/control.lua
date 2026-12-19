@@ -6,9 +6,13 @@ local function call(method, ...)
   return remote.call("jatz-distribution", method, ...)
 end
 
-local function depot(surface, role, x)
-  local params =
-    { name = "jatz-" .. role .. "-depot", position = { x + 0.5, -1.5 }, force = "player", raise_built = true }
+local function depot(surface, role, x, loading_y)
+  local params = {
+    name = "jatz-" .. role .. "-depot",
+    position = { x + 0.5, (loading_y or 0) - 1.5 },
+    force = "player",
+    raise_built = true,
+  }
   assert(surface.can_place_entity(params), "cannot place " .. role)
   return assert(surface.create_entity(params))
 end
@@ -35,7 +39,7 @@ local function setup(player)
   local surface = platform.surface
   local tiles = {}
   for x = 5, 23 do
-    for y = -4, 5 do
+    for y = -4, 11 do
       tiles[#tiles + 1] = { name = "space-platform-foundation", position = { x, y } }
     end
   end
@@ -48,6 +52,8 @@ local function setup(player)
   player.build_from_cursor({ position = { pos[1] + 0.5, pos[2] + 0.5 } })
   assert((ground.get_tile(pos).name == ROAD) == planets, "planetary placement")
   player.clear_cursor()
+  -- Player paste obeys surface restrictions. Direct script set_recipe bypasses them.
+  local target = ground.create_entity({ name = "assembling-machine-3", position = { 15.5, 6.5 }, force = force })
   storage.machines = {}
   for i, name in ipairs({ ROAD, TRUSS }) do
     local recipe = force.recipes[name]
@@ -59,17 +65,33 @@ local function setup(player)
     )
     local assembler =
       surface.create_entity({ name = "assembling-machine-3", position = { 5.5 + 4 * i, 3.5 }, force = force })
+    assembler.set_recipe("iron-gear-wheel")
+    target.copy_settings(assembler, player)
+    assert(target.get_recipe().name == "iron-gear-wheel", "ordinary settings paste failed")
+    target.set_recipe(nil)
     assembler.set_recipe(name)
+    target.copy_settings(assembler, player)
+    assert(not target.get_recipe(), "could paste " .. name .. " on a planet")
+    assert(prototypes.recipe[name].hidden_from_player_crafting)
     for _, part in ipairs(recipe.ingredients) do
       assert(assembler.insert({ name = part.name, count = part.amount }) == part.amount)
+      assert(player.insert({ name = part.name, count = part.amount }) == part.amount)
     end
+    assert(player.get_craftable_count(name) == 0, "handcraftable on Nauvis")
     storage.machines[name] = assembler
   end
-  assert(platform.hub.insert({ name = ROAD, count = 13 }) == 13)
+  target.destroy()
+  -- A separate three-wide road carries fluid traffic alongside the single lane.
+  assert(platform.hub.insert({ name = ROAD, count = 52 }) == 52)
   for x = 8, 20 do
-    assert(
-      surface.create_entity({ name = "tile-ghost", inner_name = ROAD, position = { x + 0.5, 0.5 }, force = force })
-    )
+    for _, y in ipairs({ 0, 9, 10, 11 }) do
+      assert(surface.create_entity({
+        name = "tile-ghost",
+        inner_name = ROAD,
+        position = { x + 0.5, y + 0.5 },
+        force = force,
+      }))
+    end
   end
   storage.surface = surface
   storage.ground = ground
@@ -79,7 +101,8 @@ local function deliver(surface, hub)
   local provider, request = depot(surface, "provider", 8), depot(surface, "request", 20)
   assert(provider.insert({ name = "iron-plate", count = 25 }) == 25)
   if hub then
-    assert(hub.insert({ name = TRUSS, count = 1 }) == 1)
+    -- One spare. Destroy the first vehicle on its outward leg below.
+    assert(hub.insert({ name = TRUSS, count = 2 }) == 2)
     assert(call("request_freighters", request, 1) == 1)
   else
     assert(request.insert({ name = TRUSS, count = 1 }) == 1)
@@ -101,6 +124,8 @@ script.on_event(defines.events.on_tick, function(event)
             or prototypes.recipe[TRUSS]
             or prototypes.entity[MAGLEV]
             or prototypes.technology["jatz-maglev"]
+            or prototypes.surface_property["jatz-space-platform"]
+            or prototypes.tile["space-platform-foundation"].allows_being_covered
           )
       )
       helpers.write_file("maglev.json", helpers.table_to_json({ enabled = false }))
@@ -121,20 +146,34 @@ script.on_event(defines.events.on_tick, function(event)
       assert(tile.name == ROAD and tile.hidden_tile == "space-platform-foundation", "platform did not pave " .. x)
     end
     storage.request = deliver(surface, surface.platform.hub)
+    local provider = depot(surface, "liquid-provider", 8, 9)
+    local liquid = depot(surface, "liquid-request", 20, 9)
+    assert(provider.insert_fluid({ name = "water", amount = 500 }) == 500)
+    assert(call("add_freighters", liquid, 1, "uncommon") == 1)
+    assert(call("set_request", liquid, "water", 500))
+    storage.liquid = liquid
     if settings.startup["jatz-maglev-on-planets"].value then
       local ground = storage.ground
       for _, e in pairs(ground.find_entities({ { 6, -4 }, { 23, 2 } })) do
         e.destroy()
       end
+      -- As with a pasted blueprint, request a fleet before its road arrives.
+      local changing = depot(ground, "request", 13)
+      assert(call("request_freighters", changing, 1, "uncommon") == 1)
       line(ground, ROAD)
       ground.set_tiles({ { name = "jatz-road", position = { 14, 0 } } }, true, false, true, true)
       storage.planet_request = deliver(ground)
     end
   elseif tick == 650 and storage.planet_request then
+    local proxies = storage.ground.find_entities_filtered({ name = "item-request-proxy", position = { 13.5, -1.5 } })
+    local plan = proxies[1].item_requests[1]
+    assert(plan.name == TRUSS and plan.quality == "uncommon" and plan.count == 1, "wrong robot request after paving")
     assert(storage.planet_request.get_item_count("iron-plate") == 0, "crossed ordinary paving")
     line(storage.ground, ROAD)
   elseif tick == 1320 then
-    assert(storage.seen and storage.loaded, "Truss never drove both ways")
+    assert(storage.lost and storage.seen and storage.loaded, "replacement Truss never drove both ways")
+    assert(surface.platform.hub.get_item_count(TRUSS) == 0, "did not use the spare Truss")
+    assert(storage.liquid.get_fluid_count("water") == 500, "missing three-wide fluid delivery")
     assert(
       storage.request.get_item_count("iron-plate") == 25 and call("freighter_counts", storage.request) == 1,
       "missing delivery or parked Truss"
@@ -156,11 +195,15 @@ script.on_event(defines.events.on_tick, function(event)
   if tick % 10 == 0 and tick < 1320 then
     for _, truck in pairs(surface.find_entities_filtered({ type = "unit", force = "player" })) do
       assert(surface.get_tile(truck.position).name == ROAD, "left magnetic road")
-      if truck.name == MAGLEV then
-        storage.seen = true
-      end
-      if truck.name == MAGLEV .. "-233" then
-        storage.loaded = true
+      if truck.position.y < 2 then
+        if not storage.lost then
+          assert(truck.name == MAGLEV and truck.die(), "could not destroy the first Truss")
+          storage.lost = true
+        elseif truck.name == MAGLEV then
+          storage.seen = true
+        elseif truck.name == MAGLEV .. "-233" then
+          storage.loaded = true
+        end
       end
     end
   end

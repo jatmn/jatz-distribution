@@ -13,6 +13,7 @@ The `jatz-network` shortcut opens a window (the owner's request, November 15, 20
 
 - Offering uses `ledger.available`. "Still needed" uses `logistics.missing` for the selected request and buffer types.
 - Storage has its own stock and depot count on the Items tab. Mining Drones stock contributes to Providers when its own filter is selected.
+- A snapshot counts Trusses among the active and parked vehicles. When every counted vehicle is a Truss the summary uses its icon. Mixed fleets keep the general freighter icon.
 - Seven rows a page (`PAGE_SIZE`) fit without scrolling at the default UI scale.
 
 ## Snapshots and budget

@@ -2,6 +2,7 @@
 -- A sampled command center, shared by connected viewers. Inventory work is spread across ticks;
 -- only one bounded page is rendered per tick. No snapshots survive the last connected viewer.
 local logistics = require("scripts.logistics")
+local roads = require("scripts.road-tiles")
 local ledger = require("scripts.promises")
 local mining_depot = require("scripts.loading-zone").mining_depot
 local quality = require("scripts.quality")
@@ -166,6 +167,9 @@ local function count_depot(counts, depot)
   for _, total in ipairs({ counts.all, surface }) do
     total.depots[entity.name] = (total.depots[entity.name] or 0) + 1
     total.freighters, total.active = total.freighters + home + out, total.active + out
+    if depot.maglev then
+      total.trusses = (total.trusses or 0) + home + out
+    end
     for name, r in pairs(resources) do
       local key = kind .. "/" .. name
       local item = total.items[key]
@@ -339,6 +343,8 @@ local function show(player, frame, counts)
   local overview = inner.overview
   local freighters = overview.freighters
   local fleet = freighters.fleet
+  local magnetic = roads.enabled and shown.trusses and shown.trusses > 0 and shown.trusses == shown.freighters
+  fleet.freighter_icon.sprite = "item/" .. (magnetic and roads.truss or logistics.freighter)
   fleet.total.caption = tostring(shown.freighters)
   freighters.on_road.count.caption = tostring(shown.active)
   local depots = overview.depot_summary.depots

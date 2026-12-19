@@ -41,4 +41,69 @@ function road_tiles.allowed(surface)
   return road_tiles.enabled and (surface.platform ~= nil or (road_tiles.planets and surface.planet ~= nil))
 end
 
+-- Factorio replaces a removed tile prototype with grass-1 before configuration
+-- change runs. A hidden platform foundation identifies its former paving. On a
+-- planet keep the exact positions so we never reclaim another mod's terrain.
+function road_tiles.track(surface_index, position, paved)
+  local all = storage.magnetic_paving
+  local rows = all and all[surface_index]
+  if not rows then
+    if not paved or not game.surfaces[surface_index].planet then
+      return
+    end
+    rows = {}
+    storage.magnetic_paving = all or {}
+    storage.magnetic_paving[surface_index] = rows
+  end
+  local x, y = position.x or position[1], position.y or position[2]
+  if paved then
+    rows[y] = rows[y] or {}
+    rows[y][x] = true
+  elseif rows[y] then
+    local replaced = rows[y][x]
+    rows[y][x] = nil
+    if not next(rows[y]) then
+      rows[y] = nil
+    end
+    return replaced
+  end
+end
+
+function road_tiles.restore_paving(event)
+  local migrations = event and event.migrations and event.migrations.tile
+  if not migrations or migrations[road_tiles.magnetic] ~= "" then
+    return
+  end
+  for _, surface in pairs(game.surfaces) do
+    local index = surface.index
+    local restore, below = {}, {}
+    local function uncover(tile)
+      if tile.name == "grass-1" and tile.hidden_tile then
+        restore[#restore + 1] = { name = tile.hidden_tile, position = tile.position }
+        below[#restore] = tile.double_hidden_tile
+      end
+    end
+    if surface.platform then
+      for _, tile in pairs(surface.find_tiles_filtered({ name = "grass-1", has_hidden_tile = true })) do
+        if tile.hidden_tile == "space-platform-foundation" then
+          uncover(tile)
+        end
+      end
+    elseif storage.magnetic_paving and storage.magnetic_paving[index] then
+      for y, row in pairs(storage.magnetic_paving[index]) do
+        for x in pairs(row) do
+          uncover(surface.get_tile(x, y))
+        end
+      end
+    end
+    if #restore > 0 then
+      surface.set_tiles(restore, true, false, false, false)
+      for i, tile in ipairs(restore) do
+        surface.set_hidden_tile(tile.position, below[i])
+      end
+    end
+  end
+  storage.magnetic_paving = nil
+end
+
 return road_tiles

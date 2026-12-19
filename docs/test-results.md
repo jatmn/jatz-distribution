@@ -4,11 +4,13 @@ The latest test result for each area of the mod. When you test an area again, re
 
 ## Space platform freight (December 19, 2026)
 
-Factorio 2.1.25 headless on Linux passed the packaged 0.1.15 development build in the base game and Space Age. The base game had no maglev settings. With Space Age, the test supplied imported ingredients to platform assemblers, crafted road and Truss items, built a road from ghosts, filled a depot from the hub, delivered cargo and recovered the underlying foundation after mining. The default settings rejected planetary use. With planetary use enabled, a break in the magnetic road blocked delivery until it was repaired. Both recipes still required a platform. Disabling maglev removed the prototypes.
+Factorio 2.1.25 headless on Linux passed the packaged 0.1.15 development build with and without Space Age. The base game had no maglev settings or prototypes. The Space Age run checked the technology, science cost, two recipe unlocks, English names, bills of materials and startup defaults. Platform assemblers crafted both products. On Nauvis, player settings paste and handcrafting failed for both recipes, including with planetary use enabled.
 
-The six sprite sheets passed clipping and layer checks across all 64 headings. The daylight and night views are Blender renders. Graphical inspection in Factorio is still pending and was waived for the draft.
+A platform hub paved 52 tiles and supplied a replacement after a Truss was destroyed. The replacement delivered 25 iron plates. An uncommon Truss delivered 500 water on a separate three-wide lane. On Nauvis, an outstanding uncommon Quinityn order changed to an uncommon Truss when paving arrived. A break in the route blocked the delivery until repaired. Reloading the same save with planetary use disabled stopped only planetary trips. Disabling the whole feature restored the platform foundation and the original sand on Nauvis.
 
-The standard in-game benchmark delivered 265,200 items per minute on both `73b112a` and the feature branch. Across three runs per version, median update time went from 1.212 ms to 1.221 ms with 1,512 vehicles out.
+The six sprite sheets passed clipping and layer checks across all 64 headings. The owner approved the daylight and night artwork shown in Blender renders. Graphical inspection in Factorio is still pending and was waived for the draft.
+
+The standard in-game benchmark delivered 265,200 items per minute on both `73b112a` and the feature branch. Across three runs per version, median update time went from 1.241 ms to 1.214 ms with 1,512 vehicles out.
 
 ## Depot panel refresh (December 8, 2026)
 

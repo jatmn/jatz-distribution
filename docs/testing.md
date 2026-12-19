@@ -49,7 +49,7 @@ What needs a player or input a script can't raise (Copy and Paste settings, blue
 
 ### Scenarios with a player
 
-- **`maglev`** runs with Space Age at platform defaults, with planetary use enabled and with maglev disabled. It checks platform crafting, paving from the hub, a Truss request, empty and loaded trips, recovery after bridging a gap in a planetary magnetic road and foundation restoration after mining.
+- **`maglev`** checks research, platform construction, player crafting restrictions, a destroyed Truss and its replacement from the hub, painted cargo, three-wide fluid delivery, mining, the planetary opt-in, a gap in the road, and vehicle orders placed before paving. The Space Age run also creates one save with planetary use enabled in the private check mod using `maglev-save.lua`. It reloads that save with both settings enabled, with planetary use disabled and with maglev disabled to check deliveries, vehicle counts and the terrain under the removed road.
 
 - **`undo`:** depots cut, mined by hand, replaced (from the hand, a ghost or an upgrade planner) or upgraded by a script (`apply_upgrade`) keep their settings on the player's undo actions, also with the undo history at its 100-item limit, and get them back when rebuilt; with Space Age, also on a space platform. The undo key press itself can't be scripted.
 - **`bonuses`:** the "Freighters" panel beside the Bonuses window follows research, undone levels and force changes. That it looks right needs the graphical client.
