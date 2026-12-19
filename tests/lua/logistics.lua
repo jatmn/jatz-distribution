@@ -2174,6 +2174,17 @@ do -- Fluid that no longer fits waits. Only a lost route sends the load back.
   request.held.name, request.held.amount = "steam", 100 -- another fluid got in meanwhile
   arrive(logistics, trip)
   check("the full load waits", trip.service and trip.fluid.amount == 750)
+  game.tick = 60
+  logistics.on_tick()
+  check("the panel says to empty the tank", logistics.get_status(request) == "other-fluid")
+  assert(logistics.set_request(request, "water", 750))
+  game.tick = 120
+  logistics.on_tick()
+  check("even when the waiting load covers the request", logistics.get_status(request) == "other-fluid")
+  request.held.name, request.held.amount = "water", 25000
+  game.tick = 180
+  logistics.on_tick()
+  check("a tank full of the requested fluid says full", logistics.get_status(request) == "full")
   request.held.amount = 0
   logistics.on_ai_command_completed({ unit_number = trip.drone.unit_number, result = defines.behavior_result.success })
   check("it unloads once there is room", request.held.amount == 750 and provider.held.amount == 250)

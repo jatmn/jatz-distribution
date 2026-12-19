@@ -14,7 +14,9 @@ Branch `cursor/panel-refresh-0a5a` (PR #170), rebased onto `main` after #177 spl
 
 Factorio 2.1.25 headless on Linux passed the packaged mod in the base game and Space Age. A freighter carrying equipped armor waited through repeated unload attempts, then delivered it with the equipment intact. Changing the request killed an empty truck and robots replaced it. Removing a depot halfway through the return trip dropped all ten wooden chests by the truck and left only the two parked freighters at the depot.
 
-The Lua 5.2 tests reproduced the original partial-unload and outbound request-change failures on `227a8d9`. They now cover the remaining cargo count, late route answers, storage and liquid retries, quantity edits, quality changes, removal in both endpoint orders and item conservation. The standard in-game benchmark delivered 265,200 items per minute before and after. Median update time was 1.005 ms before and 1.011 ms after across three runs each.
+The Lua 5.2 tests reproduced the original partial-unload and outbound request-change failures on `227a8d9`. They now cover the remaining cargo count, late route answers, storage and liquid retries, quantity edits, quality changes, removal in both endpoint orders and item conservation. The panel reports a different fluid even when the waiting load covers the request, and reports a full tank when it contains the requested fluid.
+
+The standard in-game benchmark delivered 265,200 items per minute before and after. Median update time was 1.008 ms before and 1.019 ms after across three runs each.
 
 ## Release tooling (December 8, 2026)
 

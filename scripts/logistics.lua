@@ -2133,7 +2133,12 @@ local function dispatch(depot)
     return
   end
   if (depot.blocked_unloads or 0) > 0 then
-    depot.status = logistics.status.full
+    -- When the waiting load covers the request, need skips checking for another fluid.
+    if depot.fluid and wanted == 0 and depot.request then
+      local held = depot.entity.get_fluid(1)
+      other_fluid = held and held.name ~= depot.request.item
+    end
+    depot.status = other_fluid and logistics.status.other_fluid or logistics.status.full
     return
   end
   -- "On its way" only while a freighter is bringing some of the requested item: not one taking
