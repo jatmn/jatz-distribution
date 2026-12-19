@@ -310,10 +310,16 @@ end)
 -- Road laid or removed, by anyone: freighters re-plan, and waiting requests try again at once.
 -- A tile placed over a depot's road makes that spot the player's; a depot's road mined by hand
 -- puts back the ground it covered.
-local ROADS = road_tiles.by_name
+local ROADS = road_tiles.all
 local function on_tiles_built(event)
-  local removed = false
+  local removed, changed_kind = false, false
   for _, tile in pairs(event.tiles) do
+    if
+      ROADS[tile.old_tile.name]
+      and (tile.old_tile.name == road_tiles.magnetic) ~= (event.tile.name == road_tiles.magnetic)
+    then
+      changed_kind = true
+    end
     removed = removed or ROADS[tile.old_tile.name] or false
     if tile.old_tile.name == depot_road.name then
       depot_road.covered(event.surface_index, tile.position)
@@ -321,7 +327,7 @@ local function on_tiles_built(event)
   end
   local added = ROADS[event.tile.name] or false
   asphalt_obstacles.tiles_built(event.surface_index, event.tiles, event.tile.name)
-  roads_changed(event.surface_index, added, removed and not added, event.tiles)
+  roads_changed(event.surface_index, added, changed_kind or (removed and not added), event.tiles)
 end
 local function on_tiles_mined(event)
   local removed = false
@@ -356,6 +362,7 @@ script.on_event(defines.events.script_raised_set_tiles, function(event)
   for _, tile in pairs(event.tiles) do
     if ROADS[tile.name] then
       added = true
+      other = other or tile.name == road_tiles.magnetic
     else
       other = true
     end

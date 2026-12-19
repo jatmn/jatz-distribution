@@ -2,6 +2,14 @@
 
 The latest test result for each area of the mod. When you test an area again, replace its entry rather than adding another; superseded rounds stay in git history. Screenshots and reports from before November 3, 2026 are kept in the private `jatz-distribution-archive` repository.
 
+## Space platform freight (December 19, 2026)
+
+Factorio 2.1.25 headless on Linux passed the packaged 0.1.15 development build in the base game and Space Age. The base game had no maglev settings. With Space Age, the test supplied imported ingredients to platform assemblers, crafted road and Truss items, built a road from ghosts, filled a depot from the hub, delivered cargo and recovered the underlying foundation after mining. The default settings rejected planetary use. With planetary use enabled, a break in the magnetic road blocked delivery until it was repaired. Both recipes still required a platform. Disabling maglev removed the prototypes.
+
+The six sprite sheets passed clipping and layer checks across all 64 headings. The daylight and night views are Blender renders. Graphical inspection in Factorio is still pending and was waived for the draft.
+
+The standard in-game benchmark delivered 265,200 items per minute on both `73b112a` and the feature branch. Across three runs per version, median update time went from 1.212 ms to 1.221 ms with 1,512 vehicles out.
+
 ## Depot panel refresh (December 8, 2026)
 
 Branch `cursor/panel-refresh-0a5a` (PR #170), rebased onto `main` after #177 split the depot GUI into `scripts/depot-gui-circuit.lua` and `scripts/depot-gui-fleet.lua`. Lua 5.2.4. No Factorio binary in this environment, so the headless GUI scenario was not re-run.

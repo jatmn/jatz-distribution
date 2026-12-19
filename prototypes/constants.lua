@@ -6,6 +6,8 @@ return {
   freighter_sheets = "assets/quinityn-freighter/sheets/",
   -- The freighter is drawn at 60% of the artwork's scale (prototypes/freighter-art.lua).
   freighter_scale = 0.6,
+  -- The long Truss spans about four and a half magnetic panels.
+  truss_scale = 0.35,
   -- string.format pattern taking (role, size), relative to the mod root.
   depot_sheets = "assets/depots/%s/%d/sheets/",
   connector_sheets = "assets/depots/connectors/sheets/",
@@ -29,6 +31,10 @@ return {
   freighter_carbon_recipe = "jatz-quinityn-freighter-carbon",
   -- The road tile, its item and recipe; Yuoki item icon (assets/roads/README.md).
   road = "jatz-road",
+  magnetic_road = "jatz-magnetic-road",
+  truss = "jatz-truss-freighter",
+  off_maglev_layer = "jatz_off_maglev",
+  maglev_art = "__jatz-distribution__/assets/maglev/",
   -- The road a depot lays under its loading zone sign (prototypes/roads.lua, scripts/depot-road.lua).
   depot_road = "jatz-depot-road",
   road_art = "assets/roads/yuoki-railways/",

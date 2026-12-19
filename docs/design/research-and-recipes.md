@@ -16,6 +16,10 @@ Every recipe is locked until research unlocks it. The tree follows Transport Dro
 - An infinite level's `level` is the next one to research, so one less is done. Quality also scales bonuses ([Quality](quality.md)).
 - A trip keeps the cargo size it set off with. `storage.research_levels` caches levels; research and force events clear it.
 
+## Maglev freight
+
+With Space Age and the maglev startup setting enabled, `prototypes/maglev.lua` unlocks both [platform recipes](../guide.md#space-platform-freight) for 200 sets of automation, logistic, chemical and space science at 30 seconds per set. Only the space platform surface prototype supplies the required value of `jatz-space-platform`. A planet with zero gravity still has the default value of zero. Allowing planetary use leaves both recipe conditions intact.
+
 ## Bonuses panel
 
 The game's Bonuses window never lists `nothing` modifiers (the owner's report, November 14, 2026), so `bonus-gui.lua` anchors a panel to it (`relative_gui_type.bonus_gui`). Probed on 2.1.24:

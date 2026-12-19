@@ -36,7 +36,7 @@ local road_monitor = {}
 local NAME = "jatz-road-monitor"
 road_monitor.name = NAME
 local road_tiles = require("scripts.road-tiles")
-local ROADS, ROAD = road_tiles.names, road_tiles.by_name
+local ROADS, ROAD = road_tiles.names, road_tiles.all
 local NEIGHBOURS = { { 0, 0 }, { 0, -1 }, { 1, 0 }, { 0, 1 }, { -1, 0 } }
 -- A constant combinator section holds up to this many signals.
 local SECTION_SIZE = 1000
@@ -182,11 +182,16 @@ local function connect(surface, monitors)
     for _, offset in ipairs(NEIGHBOURS) do
       local tx, ty = x + offset[1], y + offset[2]
       local tile = surface.get_tile(tx, ty)
-      if tile.valid and ROAD[tile.name] then
+      if tile.valid and ROAD[tile.name] and (tile.name ~= road_tiles.magnetic or road_tiles.allowed(surface)) then
         local key = tile_key(tx, ty)
         if not seeded[key] then
           seeded[key] = {}
-          seeds[#seeds + 1] = { x = tx, y = ty, key = key }
+          seeds[#seeds + 1] = {
+            x = tx,
+            y = ty,
+            key = key,
+            roads = tile.name == road_tiles.magnetic and road_tiles.magnetic_names or ROADS,
+          }
         end
         table.insert(seeded[key], monitor)
       end
@@ -198,7 +203,7 @@ local function connect(surface, monitors)
   for _, seed in ipairs(seeds) do
     if not reached[seed.key] then
       local found, touching = {}, {}
-      for _, position in ipairs(surface.get_connected_tiles({ seed.x, seed.y }, ROADS)) do
+      for _, position in ipairs(surface.get_connected_tiles({ seed.x, seed.y }, seed.roads)) do
         local key = tile_key(position.x, position.y)
         if seeded[key] then
           reached[key] = true
@@ -318,7 +323,12 @@ function road_monitor.inspect(entity)
     local x, y = math.floor(entity.position.x), math.floor(entity.position.y)
     for _, offset in ipairs(NEIGHBOURS) do
       local tile = surface.get_tile(x + offset[1], y + offset[2])
-      if tile and tile.valid and ROAD[tile.name] then
+      if
+        tile
+        and tile.valid
+        and ROAD[tile.name]
+        and (tile.name ~= road_tiles.magnetic or road_tiles.allowed(surface))
+      then
         on_road = true
         break
       end

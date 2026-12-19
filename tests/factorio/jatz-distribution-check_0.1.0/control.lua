@@ -4029,6 +4029,18 @@ script.on_init(function()
   local box = prototypes.entity[FREIGHTER].collision_box
   result.freighter_box = { box.right_bottom.x - box.left_top.x, box.right_bottom.y - box.left_top.y }
   check_road(result)
+  if script.active_mods["space-age"] then
+    assert(settings.startup["jatz-maglev"].value and not settings.startup["jatz-maglev-on-planets"].value)
+    assert(not game.forces.player.recipes["jatz-truss-freighter"].enabled)
+    game.forces.player.technologies["jatz-maglev"].researched = true
+    for _, name in ipairs({ "jatz-truss-freighter", "jatz-magnetic-road" }) do
+      record_recipe(name, name, result)
+      result.localised_names[name] = { item = locale_key(prototypes.item[name].localised_name) }
+    end
+  else
+    assert(not settings.startup["jatz-maglev"] and not settings.startup["jatz-maglev-on-planets"])
+    assert(not prototypes.tile["jatz-magnetic-road"] and not prototypes.item["jatz-truss-freighter"])
+  end
   check_recipe(MONITOR, result)
   check_recipe(TUNNEL, result)
   -- With Space Age, the freighter fuelled with carbon.

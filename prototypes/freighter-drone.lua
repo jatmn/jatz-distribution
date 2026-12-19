@@ -148,6 +148,28 @@ for _, entry in ipairs(paint.palette()) do
   drones[#drones + 1] = drone(entry.name, entry.color)
 end
 
+if data.raw.tile[constants.magnetic_road] then
+  local truss = require("prototypes.truss-art")
+  local function add(name, color)
+    local unit = drone(paint.truss(name), color)
+    unit.localised_name = { "entity-name." .. constants.truss }
+    unit.localised_description = { "entity-description." .. constants.truss }
+    unit.icon = constants.maglev_art .. "truss.png"
+    unit.collision_mask = { layers = { [constants.off_maglev_layer] = true }, colliding_with_tiles_only = true }
+    unit.run_animation = truss(color)
+    unit.attack_parameters.animation = unit.run_animation
+    unit.corpse = nil
+    unit.light = nil
+    unit.friendly_map_color = { 101, 207, 250 }
+    drones[#drones + 1] = unit
+  end
+  add(paint.empty)
+  add(paint.unknown)
+  for _, entry in ipairs(paint.palette()) do
+    add(entry.name, entry.color)
+  end
+end
+
 -- The freighter going through a road tunnel (scripts/logistics.lua: into_tunnel): the same unit,
 -- but drawn as nothing, lit by nothing and not selectable, as it stands unseen at the tunnel's mouth
 -- until it comes out at the other end. (Every unit is a military target in 2.1: the game refuses

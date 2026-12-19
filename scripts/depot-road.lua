@@ -15,7 +15,7 @@ local loading_zone = require("scripts.loading-zone")
 
 local depot_road = {}
 
-local ROAD = require("scripts.road-tiles").by_name
+local ROAD = require("scripts.road-tiles").all
 local DEPOT_ROAD = "jatz-depot-road"
 depot_road.name = DEPOT_ROAD
 

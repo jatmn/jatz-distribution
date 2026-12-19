@@ -54,6 +54,9 @@ def mod_files(root=REPO):
     # What destroyed depots and freighters leave (prototypes/remnants.lua).
     for metadata in sorted(depots.glob('remnants/*/asset.json')) + sorted(freighter.glob('remnants/*/asset.json')):
         files += [metadata.parent / f'sheets/{layer}.png' for layer in LAYERS]
+    files += [root / 'assets/maglev' / f'{name}.png' for name in (
+        'deck', 'inner_corner', 'outer_corner', 'side', 'u_transition', 'o_transition',
+        'base', 'shadow', 'cab', 'trim', 'cargo', 'light', 'truss', 'road', 'technology')]
     roads = root / 'assets/roads'
     if (roads / 'pavement/.pavement-staging').exists():
         raise SystemExit('Incomplete pavement build. See assets/roads/README.md for recovery.')

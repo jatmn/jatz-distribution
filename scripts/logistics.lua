@@ -100,7 +100,7 @@ local BUFFER = "jatz-buffer-depot"
 -- Supplying depots have a priority from 1 to 10 within their dispatch tier (candidates).
 local PRIORITY_MIN, PRIORITY_MAX, PRIORITY_DEFAULT = 1, 10, 5
 logistics.priority = { min = PRIORITY_MIN, max = PRIORITY_MAX, default = PRIORITY_DEFAULT }
-local ROAD = require("scripts.road-tiles").by_name
+local roads = require("scripts.road-tiles")
 -- The empty freighter; painted ones are paint.names() (scripts/freighter-paint.lua).
 local DRONE = paint.empty
 -- The freighter item: what a request depot's freighter slot holds.
@@ -149,7 +149,7 @@ logistics.requesting = { [REQUEST] = true, [BUFFER] = true, [LIQUID_REQUEST] = t
 logistics.fleet =
   { [REQUEST] = true, [BUFFER] = true, [LIQUID_REQUEST] = true, [LIQUID_BUFFER] = true, ["jatz-storage-depot"] = true }
 logistics.drone = DRONE
-logistics.drones = paint.names()
+logistics.drones = paint.names(roads.enabled)
 logistics.freighter = FREIGHTER
 -- Robots bring a requesting depot's freighters into this invisible chest under it
 -- (prototypes/truck-chest.lua), which inserters can't reach: liquid depots are storage tanks with
@@ -444,16 +444,20 @@ end
 -- Freighters of every quality in an inventory: any freighter can be sent out. One call: an item
 -- filter without a quality matches every quality.
 local FREIGHTERS_ANY_QUALITY = { name = FREIGHTER }
-local function count_freighters(inventory_)
+local function count_freighters(inventory_, item)
+  if item == roads.truss then
+    return inventory_.get_item_count_filtered({ name = item })
+  end
   return inventory_.get_item_count_filtered(FREIGHTERS_ANY_QUALITY)
 end
 
 -- Freighters in a requesting depot's chests, waiting to move into its slot or to be taken away by
 -- robots: its truck chest's, and an item request or buffer depot's own chest's.
 function logistics.waiting_freighters(entity)
-  local count = count_freighters(freighter_chest(entity))
+  local item = logistics.freighter_for(entity)
+  local count = count_freighters(freighter_chest(entity), item)
   if not LIQUID[entity.name] and logistics.depots[entity.name] ~= "storage" then
-    count = count + count_freighters(inventory(entity))
+    count = count + count_freighters(inventory(entity), item)
   end
   return count
 end
@@ -466,7 +470,7 @@ local ROAD_MEMORY_TICKS = 5 * 60 * 60
 -- change only when it turns (its direction) or its surface's road changes (storage.road_versions,
 -- counted up by on_roads_changed), and reading them makes a position, a surface and a tile for Lua
 -- to collect every time. The table returned is shared: don't change it.
-local function loading_tile(entity, depot)
+local function loading_tile(entity, depot, inspect_only)
   depot = depot or (storage.depots and storage.depots[entity.unit_number])
   local direction = entity.direction
   local versions = storage.road_versions
@@ -474,15 +478,58 @@ local function loading_tile(entity, depot)
   local version = versions and versions[surface_index] or 0
   local zone = depot and depot.zone
   if zone and zone.direction == direction and zone.version == version and game.tick - zone.tick < ROAD_MEMORY_TICKS then
-    return zone.position, zone.road
+    return zone.position, zone.road, zone.magnetic
   end
   local x, y = loading_zone.tile_centre(entity)
-  local tile = entity.surface.get_tile(math.floor(x), math.floor(y))
-  local position, road = { x = x, y = y }, tile.valid and (ROAD[tile.name] or false)
-  if depot then
-    depot.zone = { position = position, road = road, direction = direction, version = version, tick = game.tick }
+  local surface = entity.surface
+  local tile = surface.get_tile(math.floor(x), math.floor(y))
+  local position = { x = x, y = y }
+  local magnetic = tile.valid and tile.name == roads.magnetic and roads.allowed(surface) or false
+  local road = magnetic or (tile.valid and roads.by_name[tile.name] or false)
+  if depot and not inspect_only then
+    depot.zone = {
+      position = position,
+      road = road,
+      magnetic = magnetic,
+      direction = direction,
+      version = version,
+      tick = game.tick,
+    }
   end
-  return position, road
+  return position, road, magnetic
+end
+
+-- A slot has one vehicle type, including trucks out on delivery. When the loading
+-- tile changes, the old fleet remains removable and can never turn into the other item.
+-- Platforms can request their first Truss from the hub before paving the loading zone.
+function logistics.freighter_for(entity)
+  if not roads.enabled then
+    return FREIGHTER
+  end
+  local depot = storage.depots and storage.depots[entity.unit_number]
+  if not depot then
+    return entity.surface.platform and roads.truss or FREIGHTER
+  end
+  -- A blueprint or a script can fill the slot before laying its road. Never
+  -- populate the dispatch cache from that early inspection.
+  local wanted = entity.surface.platform ~= nil
+  if not wanted and roads.planets then
+    local _, _, magnetic = loading_tile(entity, depot, true)
+    wanted = magnetic or false
+  end
+  if
+    wanted ~= (depot.maglev or false)
+    and not (depot.trips and next(depot.trips))
+    and not (depot.trucks and depot.trucks.valid and not depot.trucks.is_empty())
+  then
+    depot.maglev = wanted or nil
+    depot.chest_seen = nil
+  end
+  return depot.maglev and roads.truss or FREIGHTER
+end
+
+function logistics.is_freighter(name)
+  return name == FREIGHTER or (roads.enabled and name == roads.truss)
 end
 
 -- Remember a depot (provider, request, buffer or fuel). Safe to call again for one already known.
@@ -607,10 +654,11 @@ local function parked_fuel(depot, grade)
     end
     return parked
   end
-  depot.fuel = trimmed(depot.fuel or {}, slot.get_item_count(FREIGHTER))
+  local item = depot.maglev and roads.truss or FREIGHTER
+  depot.fuel = trimmed(depot.fuel or {}, slot.get_item_count(item))
   local graded = depot.graded_fuel
   for name, parked in pairs(graded or {}) do
-    if #trimmed(parked, slot.get_item_count(quality.id(quality.key(FREIGHTER, name)))) == 0 and name ~= grade then
+    if #trimmed(parked, slot.get_item_count(quality.id(quality.key(item, name)))) == 0 and name ~= grade then
       graded[name] = nil
     end
   end
@@ -646,7 +694,8 @@ function logistics.next_freighter(depot, stack)
     return nil, nil
   end
   local best, best_level
-  for grade in pairs(slot.get_item_quality_counts(FREIGHTER)) do
+  local item = depot.maglev and roads.truss or FREIGHTER
+  for grade in pairs(slot.get_item_quality_counts(item)) do
     local level = quality.level(grade)
     if not best or level > best_level or (level == best_level and grade < best) then
       best, best_level = grade, level
@@ -656,7 +705,7 @@ function logistics.next_freighter(depot, stack)
   if not stack then
     return grade
   end
-  return grade, best and slot.find_item_stack(quality.id(quality.key(FREIGHTER, best))) or nil
+  return grade, best and slot.find_item_stack(quality.id(quality.key(item, best))) or nil
 end
 
 -- The ids of a request depot's trips. Saves from before depots sent several freighters kept one.
@@ -684,7 +733,8 @@ local function paint_of(trip)
     -- In a tunnel: unseen.
     return paint.underground
   end
-  return cargo_empty(trip) and DRONE or paint.drone_for_cargo(trip.fluid ~= nil, trip.item)
+  local name = cargo_empty(trip) and DRONE or paint.drone_for_cargo(trip.fluid ~= nil, trip.item)
+  return trip.maglev and paint.truss(name) or name
 end
 
 -- Put trip `id`'s freighter in the paint for what it carries: the same freighter, where it stands,
@@ -1383,7 +1433,7 @@ local function drive(trip, destination, sampled, plan)
   -- (Not even asked in a game without tunnels: every leg of every freighter starts here.)
   local hop
   local tunnelled = storage.tunnel_surfaces
-  if tunnelled and next(tunnelled) then
+  if not trip.maglev and tunnelled and next(tunnelled) then
     if plan then
       trip.plan = { to = destination, hops = plan, step = 1 }
     end
@@ -1433,11 +1483,11 @@ end
 -- the quality (`freighter_quality`, nil for normal).
 local function start_trip(depot, provider, from, planned, length, plan, mix, trash_load)
   local grade, slot = logistics.next_freighter(depot, true)
-  if not slot then
+  if not slot or not depot.zone or (slot.name == roads.truss) ~= (depot.zone.magnetic or false) then
     return false
   end
   local drone = depot.entity.surface.create_entity({
-    name = DRONE,
+    name = depot.maglev and paint.truss(DRONE) or DRONE,
     position = from,
     force = depot.entity.force,
     quality = grade,
@@ -1448,7 +1498,7 @@ local function start_trip(depot, provider, from, planned, length, plan, mix, tra
   local parked = parked_fuel(depot, grade)
   local tank = fueling.fuel_capacity(grade)
   local energy
-  local count = trucks_of(depot).get_item_count(quality.id(quality.key(FREIGHTER, grade)))
+  local count = trucks_of(depot).get_item_count(quality.id(quality.key(slot.name, grade)))
   if #parked > 0 and (count <= #parked or parked[#parked] > tank) then
     -- The fullest parked one: more than a tank, or (with none full) the most short of one.
     energy = table.remove(parked)
@@ -1459,6 +1509,7 @@ local function start_trip(depot, provider, from, planned, length, plan, mix, tra
   drone.speed = research.freighter_speed(drone.force, grade)
   local trip = {
     drone = drone,
+    maglev = depot.maglev,
     request = depot.entity.unit_number,
     provider = provider.entity.unit_number,
     -- Whether this pickup was admitted as a buffer pull (a buffer depot taking from a buffer). It
@@ -1991,14 +2042,15 @@ end
 local function absorb_freighters(depot)
   local entity = depot.entity
   local chest = freighter_chest(entity)
+  local item = logistics.freighter_for(entity)
   -- A storage depot's collected freighter items are supply, not part of its fleet.
   local own = depot.role ~= "storage"
       and not depot.fluid
-      and not (depot.request and depot.request.item == FREIGHTER)
+      and not (depot.request and depot.request.item == item)
       and inventory(entity)
     or nil
-  local in_truck_chest = count_freighters(chest)
-  local in_own = own and count_freighters(own) or 0
+  local in_truck_chest = count_freighters(chest, item)
+  local in_own = own and count_freighters(own, item) or 0
   if in_truck_chest == 0 and in_own == 0 then
     depot.chest_seen = 0
     return
@@ -2014,10 +2066,9 @@ local function absorb_freighters(depot)
   local room = FREIGHTER_CAPACITY - slot.get_item_count() - out
   if room > 0 then
     -- Freighters waiting in the truck chest for robots to take them away stay there.
-    local moved = in_truck_chest > 0 and transfer.load(chest, slot, FREIGHTER, room, logistics.leaving(entity), true)
-      or 0
+    local moved = in_truck_chest > 0 and transfer.load(chest, slot, item, room, logistics.leaving(entity), true) or 0
     if in_own > 0 and moved < room then
-      moved = moved + transfer.load(own, slot, FREIGHTER, room - moved, nil, true)
+      moved = moved + transfer.load(own, slot, item, room - moved, nil, true)
     end
     -- (A buffer depot's freighters could be another depot's cargo: the depots checked with it look
     -- again.)
@@ -2026,7 +2077,7 @@ local function absorb_freighters(depot)
     end
   end
   -- What the chest a player puts freighters in holds now, so those put in later can be told apart.
-  depot.chest_seen = count_freighters(own or chest)
+  depot.chest_seen = count_freighters(own or chest, item)
 end
 
 -- A requesting depot that holds and has coming more than it asks for (filled meanwhile some other
@@ -2180,7 +2231,7 @@ local function dispatch(depot)
     depot.status = depot.retry_status or logistics.status.no_freighter
     return
   end
-  if trucks_of(depot).is_empty() then
+  if trucks_of(depot).is_empty() or (depot.maglev or false) ~= (depot.zone.magnetic or false) then
     depot.status = out and logistics.status.delivering or logistics.status.no_trucks
     return
   end
@@ -3395,7 +3446,7 @@ local function route_answered(search, length)
   -- the search waits here (`search.waiting`, the road's length or false; tunnels.resume).
   local plan
   local surface_index = depot.entity.surface_index
-  if tunnels.on(surface_index) then
+  if not search.maglev and tunnels.on(surface_index) then
     local through
     plan, through = tunnels.plan(
       surface_index,
@@ -3597,7 +3648,6 @@ robot_requests.install(logistics, {
   a_freighter = a_freighter,
   parked_fuel = parked_fuel,
   freighter_stack_size = freighter_stack_size,
-  freighter = FREIGHTER,
   quality = QUALITY,
 })
 logistics.requested_freighters = robot_requests.requested_freighters
@@ -3614,7 +3664,6 @@ blueprints.install(logistics, {
   fleet_depot = fleet_depot,
   supplying_depot = supplying_depot,
   priority_default = PRIORITY_DEFAULT,
-  freighter = FREIGHTER,
   liquid = LIQUID,
 })
 logistics.request_tag = blueprints.request_tag
@@ -3715,7 +3764,9 @@ function logistics.register()
       end
       local in_slot, out, capacity = logistics.freighter_counts(entity)
       local amount = math.max(0, math.min(math.floor(count), capacity - in_slot - out))
-      local added = amount > 0 and trucks_of(depot).insert({ name = FREIGHTER, count = amount, quality = grade }) or 0
+      local added = amount > 0
+          and trucks_of(depot).insert({ name = logistics.freighter_for(entity), count = amount, quality = grade })
+        or 0
       if added > 0 then
         logistics.trim_freighter_requests(entity)
       end
@@ -3792,7 +3843,6 @@ fleet.install(logistics, {
   trips_of = trips_of,
   parked_fuel = parked_fuel,
   count_freighters = count_freighters,
-  freighter = FREIGHTER,
   freighter_capacity = FREIGHTER_CAPACITY,
   quality = QUALITY,
 })

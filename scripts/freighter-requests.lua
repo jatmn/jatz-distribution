@@ -35,13 +35,13 @@ end
 
 -- scripts/logistics.lua, and its helpers, from requests.install.
 local logistics, request_depot, truck_chest, freighter_chest, trucks_of, a_freighter, parked_fuel
-local freighter_stack_size, FREIGHTER, QUALITY
+local freighter_stack_size, QUALITY
 
 function requests.install(owner, shared)
   logistics = owner
   request_depot, truck_chest, freighter_chest = shared.request_depot, shared.truck_chest, shared.freighter_chest
   trucks_of, a_freighter, parked_fuel = shared.trucks_of, shared.a_freighter, shared.parked_fuel
-  freighter_stack_size, FREIGHTER, QUALITY = shared.freighter_stack_size, shared.freighter, shared.quality
+  freighter_stack_size, QUALITY = shared.freighter_stack_size, shared.quality
 end
 
 -- Freighters can also be requested, like modules or fuel: an item request proxy asks construction
@@ -74,12 +74,12 @@ local function freighter_requests(entity)
     if proxy.proxy_target == entity then
       proxies[#proxies + 1] = proxy
       for _, request in pairs(proxy.item_requests) do
-        if item_name(request.name) == FREIGHTER then
+        if logistics.is_freighter(item_name(request.name)) then
           requested = requested + request.count
         end
       end
       for _, plan in pairs(proxy.removal_plan) do
-        if item_name(plan.id.name) == FREIGHTER then
+        if logistics.is_freighter(item_name(plan.id.name)) then
           for _, position in pairs(plan.items.in_inventory or {}) do
             removing = removing + (position.count or 1)
             marked[position.stack] = (marked[position.stack] or 0) + (position.count or 1)
@@ -234,7 +234,7 @@ local function request_up_to(entity, goal, grade)
     local amount, positions = spread(part.count, free)
     if amount > 0 then
       add_plan(entity, proxies, {
-        id = { name = FREIGHTER, quality = part.quality or QUALITY },
+        id = { name = logistics.freighter_for(entity), quality = part.quality or QUALITY },
         items = { in_inventory = positions },
       })
       note_asks(depot, positions, part.quality)
@@ -284,6 +284,7 @@ function requests.remove_freighters(entity, count)
   end
   -- Taking freighters away on purpose: no longer top the depot up to an earlier target.
   requests.set_target(depot, nil)
+  local item = logistics.freighter_for(entity)
   local slot = trucks_of(depot)
   local wanted = math.min(math.floor(tonumber(count) or slot.get_item_count()), slot.get_item_count())
   if wanted <= 0 then
@@ -316,7 +317,7 @@ function requests.remove_freighters(entity, count)
     add_plan(
       entity,
       proxies,
-      { id = { name = FREIGHTER, quality = grade }, items = { in_inventory = positions[grade] } },
+      { id = { name = item, quality = grade }, items = { in_inventory = positions[grade] } },
       true
     )
     -- A new proxy made for the first plan takes the others.
@@ -377,7 +378,7 @@ local function reduce_freighter_requests(entity, excess)
   for index, proxy in ipairs(proxies) do
     lists[index] = proxy.insert_plan
     for _, plan in ipairs(lists[index]) do
-      if item_name(plan.id.name) == FREIGHTER then
+      if logistics.is_freighter(item_name(plan.id.name)) then
         for _, position in ipairs(plan.items.in_inventory or {}) do
           at[position.stack] = { proxy = index, plan = plan, position = position }
         end
@@ -413,7 +414,7 @@ local function reduce_freighter_requests(entity, excess)
     local plans = lists[index]
     for plan_index = #plans, 1, -1 do
       local plan = plans[plan_index]
-      if item_name(plan.id.name) == FREIGHTER then
+      if logistics.is_freighter(item_name(plan.id.name)) then
         local positions = plan.items.in_inventory or {}
         for position_index = #positions, 1, -1 do
           lower({ proxy = index, position = positions[position_index] })
@@ -427,7 +428,7 @@ local function reduce_freighter_requests(entity, excess)
       local plans = lists[index]
       for plan_index = #plans, 1, -1 do
         local plan = plans[plan_index]
-        if item_name(plan.id.name) == FREIGHTER then
+        if logistics.is_freighter(item_name(plan.id.name)) then
           local positions = plan.items.in_inventory or {}
           for position_index = #positions, 1, -1 do
             if (positions[position_index].count or 1) <= 0 then
@@ -486,7 +487,7 @@ function requests.trim_freighter_requests(entity)
         local changed = false
         local inserts, removals = {}, {}
         for _, plan in pairs(proxy.insert_plan) do
-          if item_name(plan.id.name) == FREIGHTER then
+          if logistics.is_freighter(item_name(plan.id.name)) then
             for _, position in pairs(plan.items.in_inventory or {}) do
               moved = moved + (position.count or 1)
             end
@@ -496,7 +497,7 @@ function requests.trim_freighter_requests(entity)
           end
         end
         for _, plan in pairs(proxy.removal_plan) do
-          if item_name(plan.id.name) == FREIGHTER then
+          if logistics.is_freighter(item_name(plan.id.name)) then
             changed = true
           else
             removals[#removals + 1] = plan

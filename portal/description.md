@@ -51,7 +51,7 @@ You'll feel at home: roads, provider and request depots, buffers, fluids and fue
 
 ## The depots
 
-Every depot is 3×3, can face any direction, and has a worn "no parking: loading zone" marking where freighters load. Building one lays a road tile under that marking, so you only need to run your road up to it.
+Every depot is 3×3, can face any direction, and has a worn "no parking: loading zone" marking where freighters load. On ordinary ground a depot lays road under that marking. On space platforms, pave the marked tile yourself.
 
 [![All seven depots on the road, item depots on the left, liquid depots and the fuel depot on the right](images/depots-on-road.jpg)](gallery/01-depots-on-road.png)
 
@@ -168,7 +168,7 @@ Fuel depots also send the liquid fuel in their tank, and liquid depots send thei
 ## Compatibility
 
 - Freighters can use plain and marked asphalt as part of the road network when the optional Asphalt Roads Patched mod is installed. [Asphalt Roads Patched](https://mods.factorio.com/mod/AsphaltRoadsPatched)
-- **Space Age:** optional. Adds the carbon freighter recipe. Depots don't lay road on space platforms.
+- **Space Age** adds the carbon freighter recipe and **Maglev freight**. Craft magnetic road and Truss freighters aboard a space platform. Pave each loading zone and connect the depots with magnetic road. You can switch maglev freight off or allow its use on planets in Startup settings. Both recipes always require a platform.
 - **Quality:** optional. Requests can name a quality, compare qualities or take any quality, whatever the quality of the depots and freighters carrying them. Better freighters carry more, drive faster and hold more fuel; better depots hold more. Changing a depot's quality keeps its settings and freighters; its request stays within what the new depot holds.
 - **[Mining Drones](https://mods.factorio.com/mod/Mining_Drones)**, **[Mining Drones 2 Remastered](https://mods.factorio.com/mod/Mining_Drones_Remastered)** and **[Mining Drones Mod](https://mods.factorio.com/mod/Mining_Drones_Mod)**: every mining depot becomes a provider depot for whatever its drones mine.
 - **[Milestones](https://mods.factorio.com/mod/Milestones):** tracks your first freighter, 100 freighters and 1,000 road, whichever preset you use.

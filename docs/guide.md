@@ -49,6 +49,21 @@ Freighters drive **only on road**. Road is a floor tile you craft and place like
 
 With [Asphalt Roads Patched](https://mods.factorio.com/mod/AsphaltRoadsPatched) installed, freighters can drive on plain and marked asphalt. These tiles connect to Jat'z roads and work at loading zones, tunnel mouths, and beside road network monitors. Asphalt keeps its own building placement rules. A wall across an asphalt lane blocks freighter traffic until the lane is clear or another route is available.
 
+## Space platform freight
+
+With Space Age enabled, research **Maglev freight** after Freight system, Space platform, Electric engine and Space science pack. Set up assembling machines aboard the platform. Ship up any ingredients you lack by rocket.
+
+| Product | Ingredients | Time |
+| --- | --- | --- |
+| 10 magnetic road tiles | 20 steel plates, 60 copper cables, 5 advanced circuits, 5 batteries | 10 s |
+| 1 Truss maglev freighter | 20 low density structures, 10 electric engine units, 10 processing units, 20 batteries, 50 copper cables, 10 carbon | 30 s |
+
+1. Lay foundation and place the usual depots. Cover the marked loading zones with magnetic road and connect them. One tile wide works. Wider runs share a striped outside edge.
+2. Put the Truss in the platform hub. Request a freighter from the receiving depot, then set what it should collect. The depot reuses its freighter on each trip.
+3. Connect a Fuel depot to the same magnetic road for refuelling. Truss freighters use the usual upgrades and carry items or fluids. A gap, ordinary road or road tunnel breaks the magnetic route. Mining a magnetic tile uncovers the foundation.
+
+Under **Settings → Mod settings → Startup**, **Enable maglev freight** starts on. Back up an existing save before turning it off because the roads, items and vehicles are removed. **Allow maglev freight on planets** starts off. If you turn it on, send the finished items down from a platform. Empty an existing ground fleet before changing the road under its loading zone. Each fleet uses one kind of freighter.
+
 ## Road tunnels
 
 Freighters can't drive over buildings, but they can go under them. Road tunnels work like underground belts:

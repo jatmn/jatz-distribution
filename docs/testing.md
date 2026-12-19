@@ -49,6 +49,8 @@ What needs a player or input a script can't raise (Copy and Paste settings, blue
 
 ### Scenarios with a player
 
+- **`maglev`** runs with Space Age at platform defaults, with planetary use enabled and with maglev disabled. It checks platform crafting, paving from the hub, a Truss request, empty and loaded trips, recovery after bridging a gap in a planetary magnetic road and foundation restoration after mining.
+
 - **`undo`:** depots cut, mined by hand, replaced (from the hand, a ghost or an upgrade planner) or upgraded by a script (`apply_upgrade`) keep their settings on the player's undo actions, also with the undo history at its 100-item limit, and get them back when rebuilt; with Space Age, also on a space platform. The undo key press itself can't be scripted.
 - **`bonuses`:** the "Freighters" panel beside the Bonuses window follows research, undone levels and force changes. That it looks right needs the graphical client.
 - **`network`:** the freighter network window with real GUI elements and inventories. The scenario calls the production shortcut handler because the engine cannot raise `on_lua_shortcut` by script. It also opens the window in remote view on another surface, checks that rebuilds after travelling preserve a selected surface or All surfaces, and pins it: the engine's `on_gui_closed` during the click must find the pin set; `tests/lua/control-events.lua` covers the event wiring, force isolation, scans, pagination, filters, the other rebuild routes and a shared snapshot that predates a surface's first depot.

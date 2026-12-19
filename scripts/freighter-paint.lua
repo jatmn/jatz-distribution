@@ -73,17 +73,30 @@ function paint.palette()
   return list
 end
 
--- Every delivering freighter's prototype name: empty, unknown, painted and under ground.
-function paint.names()
+-- Keep each paint suffix when switching to the platform vehicle.
+function paint.truss(name)
+  return "jatz-truss-" .. name:sub(6)
+end
+
+-- All delivering freighters. Only the wheeled family has an underground variant.
+function paint.names(maglev)
   local names = { paint.empty, paint.unknown, paint.underground }
   for _, entry in ipairs(paint.palette()) do
     names[#names + 1] = entry.name
+  end
+  if maglev then
+    for i = 1, #names do
+      if names[i] ~= paint.underground then
+        names[#names + 1] = paint.truss(names[i])
+      end
+    end
   end
   return names
 end
 
 local DRONES = {}
-for _, name in ipairs(paint.names()) do
+local maglev = script and script.active_mods["space-age"] and settings.startup["jatz-maglev"].value
+for _, name in ipairs(paint.names(maglev)) do
   DRONES[name] = true
 end
 

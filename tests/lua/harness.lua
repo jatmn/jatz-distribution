@@ -736,6 +736,8 @@ local function reset()
   -- scripts/fuel.lua what burns, scripts/routes.lua the freighter's shape, scripts/cargo.lua
   -- items' stack sizes, scripts/promises.lua which items spoil, and scripts/quality.lua the
   -- qualities and their item ids).
+  package.loaded["scripts.road-tiles"] = nil
+  package.loaded["scripts.freighter-paint"] = nil
   package.loaded["scripts.research"] = nil
   package.loaded["scripts.fuel"] = nil
   package.loaded["scripts.routes"] = nil

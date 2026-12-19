@@ -2,6 +2,7 @@
 -- Depot cloning, in-place replacement (quality upgrades / depot swaps / legacy migration),
 -- lost-quality cleanup, configuration-change reconciliation (`add_all`), and research/force events.
 -- Split out of scripts/logistics.lua so the core runtime stays small and easy to extend.
+local roads = require("scripts.road-tiles")
 local paint = require("scripts.freighter-paint")
 local quality = require("scripts.quality")
 local research = require("scripts.research")
@@ -220,6 +221,9 @@ function depot_lifecycle.add_all()
     lifecycle.upgrade(trip)
   end
   for id, depot in pairs(storage.depots) do
+    if not roads.enabled then
+      depot.maglev = nil
+    end
     depot.zone = nil -- A mod change can change which tiles count as road.
     lifecycle.upgrade_search(depot)
     cancel_search(depot)
@@ -256,7 +260,7 @@ function depot_lifecycle.add_all()
     else
       kept = trip.drone.valid and trip.cargo.valid and prototypes.item[trip.item]
     end
-    if not kept then
+    if not kept or (trip.maglev and not roads.allowed(trip.drone.surface)) then
       if trip.drone.valid and (trip.fluid or trip.cargo.valid) then
         transfer.spill(trip)
       end

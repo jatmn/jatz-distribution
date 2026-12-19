@@ -187,6 +187,14 @@ for index, role in ipairs(ORDER) do
   local entity
   if #definition.ports == 0 or role == "fuel" then
     entity = table.deepcopy(data.raw.container["steel-chest"])
+    if mods["space-age"] and settings.startup["jatz-maglev"].value and entity.surface_conditions then
+      -- Space Age applies the steel chest's gravity limit before this copy is made.
+      for i = #entity.surface_conditions, 1, -1 do
+        if entity.surface_conditions[i].property == "gravity" then
+          table.remove(entity.surface_conditions, i)
+        end
+      end
+    end
     entity.direction_count = 4
     entity.picture = artwork
     if SLOT_SETTINGS[role] then

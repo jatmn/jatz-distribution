@@ -68,8 +68,14 @@ RECIPES = {
 }
 # With Space Age, the freighter can be fuelled with 10 carbon instead, also by the freight system.
 CARBON_RECIPE = 'jatz-quinityn-freighter-carbon'
-RECIPES_SPACE_AGE = {**RECIPES, CARBON_RECIPE: {'time': 4, 'made': 1, 'ingredients': {
-    'engine-unit': 2, 'steel-plate': 5, 'iron-gear-wheel': 5, 'electronic-circuit': 2, 'carbon': 10}}}
+RECIPES_SPACE_AGE = {**RECIPES,
+    'jatz-truss-freighter': {'time': 30, 'made': 1, 'ingredients': {
+        'low-density-structure': 20, 'electric-engine-unit': 10, 'processing-unit': 10, 'battery': 20,
+        'copper-cable': 50, 'carbon': 10}},
+    'jatz-magnetic-road': {'time': 10, 'made': 10, 'ingredients': {
+        'steel-plate': 20, 'copper-cable': 60, 'advanced-circuit': 5, 'battery': 5}},
+    CARBON_RECIPE: {'time': 4, 'made': 1, 'ingredients': {
+        'engine-unit': 2, 'steel-plate': 5, 'iron-gear-wheel': 5, 'electronic-circuit': 2, 'carbon': 10}}}
 EXPECTED = {'recipes': RECIPES,
             # Research: the freight system (after engine) unlocks the item
             # and fuel depots, the freighter and road; liquid freight, after it and fluid handling,
@@ -640,7 +646,7 @@ def locale_keys(root=ROOT):
 
 
 def expected_for(enabled_mods):
-    """EXPECTED, with Space Age's carbon freighter recipe when it is on."""
+    """EXPECTED, with Space Age's carbon and maglev recipes when enabled."""
     if 'space-age' not in enabled_mods:
         return EXPECTED
     system = dict(EXPECTED['research_unlocks']['jatz-freight-system'], locked=8, unlocked=8)
@@ -721,6 +727,24 @@ def check(binary, data, bundled, enabled_mods, label, extra=None):
         quality = json.loads(quality_path.read_text()) if graded and quality_path.exists() else None
         if quality != EXPECTED_QUALITY:
             wrong['quality'] = quality
+    if 'space-age' in enabled_mods:
+        # Use private copies for the two non-default startup configurations.
+        for mode, enabled, planets in [('platform', True, False), ('planets', True, True), ('off', False, True)]:
+            variant = workspace / ('maglev-' + mode)
+            shutil.copytree(mods, variant, ignore=shutil.ignore_patterns('mod-settings.dat'))
+            with (variant / CHECK.name / 'settings-updates.lua').open('a') as overrides:
+                if planets:
+                    overrides.write('data.raw["bool-setting"]["jatz-maglev-on-planets"].default_value = true\n')
+                if not enabled:
+                    overrides.write('data.raw["bool-setting"]["jatz-maglev"].default_value = false\n')
+            result = write / 'script-output/maglev.json'
+            result.unlink(missing_ok=True)
+            scenario = [*command[:-1], str(variant), '--test-scenario', 'jatz-distribution-check/maglev',
+                        '--test-ticks', '1560']
+            success = run(scenario, workspace / f'maglev-{mode}.log') == 0
+            actual = json.loads(result.read_text()) if success and result.exists() else None
+            if actual != ({'enabled': True, 'planets': planets} if enabled else {'enabled': False}):
+                wrong['maglev-' + mode] = actual
     expected_mods = sorted(enabled_mods | set(OURS) | set(extra) | {'core'})
     translations = locale_keys()
     untranslated = sorted({key for names in report.get('localised_names', {}).values()

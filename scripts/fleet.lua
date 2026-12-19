@@ -12,7 +12,7 @@ local fleet = {}
 
 local logistics, fleet_depot, request_depot, inventory, truck_chest, freighter_chest
 local fuel_tank, trucks_of, trips_of, parked_fuel, count_freighters
-local FREIGHTER, FREIGHTER_CAPACITY, QUALITY
+local FREIGHTER_CAPACITY, QUALITY
 
 function fleet.install(owner, shared)
   logistics = owner
@@ -20,7 +20,7 @@ function fleet.install(owner, shared)
   inventory, truck_chest, freighter_chest = shared.inventory, shared.truck_chest, shared.freighter_chest
   fuel_tank, trucks_of, trips_of = shared.fuel_tank, shared.trucks_of, shared.trips_of
   parked_fuel, count_freighters = shared.parked_fuel, shared.count_freighters
-  FREIGHTER, FREIGHTER_CAPACITY, QUALITY = shared.freighter, shared.freighter_capacity, shared.quality
+  FREIGHTER_CAPACITY, QUALITY = shared.freighter_capacity, shared.quality
 end
 
 -- Only parked freighters go to the miner or onto the ground at the depot.
@@ -36,7 +36,7 @@ local function refund(depot, buffer, chest)
   if chest then
     for index = 1, #chest do
       local stack = chest[index]
-      if stack.valid_for_read and stack.name == FREIGHTER then
+      if stack.valid_for_read and logistics.is_freighter(stack.name) then
         stacks[#stacks + 1] = stack
       end
     end
@@ -114,7 +114,7 @@ function fleet.freighters_by_quality(entity)
     return nil
   end
   local list = {}
-  for grade, count in pairs(trucks_of(depot).get_item_quality_counts(FREIGHTER)) do
+  for grade, count in pairs(trucks_of(depot).get_item_quality_counts(logistics.freighter_for(entity))) do
     list[#list + 1] = { quality = grade, count = count }
   end
   table.sort(list, function(a, b)
@@ -132,7 +132,7 @@ function fleet.cancel_freighter_removal(entity)
   for _, proxy in ipairs(proxies) do
     local kept = {}
     for _, plan in pairs(proxy.removal_plan) do
-      if robot_requests.item_name(plan.id.name) ~= FREIGHTER then
+      if not logistics.is_freighter(robot_requests.item_name(plan.id.name)) then
         kept[#kept + 1] = plan
       end
     end
@@ -157,7 +157,7 @@ function fleet.cancel_freighter_requests(entity)
   for _, proxy in ipairs(proxies) do
     local kept = {}
     for _, plan in pairs(proxy.insert_plan) do
-      if robot_requests.item_name(plan.id.name) ~= FREIGHTER then
+      if not logistics.is_freighter(robot_requests.item_name(plan.id.name)) then
         kept[#kept + 1] = plan
       end
     end
@@ -186,13 +186,14 @@ end
 -- that don't fit go back to `give_back` (the player's inventory) rather than staying in the chest.
 function fleet.take_in_freighters(entity, give_back, moved, dropped)
   local depot = request_depot(entity)
-  if not depot or (depot.request and depot.request.item == FREIGHTER) then
+  local item = depot and logistics.freighter_for(entity)
+  if not depot or (depot.request and depot.request.item == item) then
     return 0, 0
   end
   -- Freighters put in by hand go into an item depot's own chest (a liquid depot has none but its
   -- truck chest).
   local chest = inventory(depot.fluid and truck_chest(entity) or entity)
-  local now = count_freighters(chest)
+  local now = count_freighters(chest, item)
   local gained = dropped and math.min(now, 1) or math.max(0, now - (depot.chest_seen or 0))
   local new = math.min(gained, math.floor(tonumber(moved) or 0))
   if new <= 0 then
@@ -203,19 +204,19 @@ function fleet.take_in_freighters(entity, give_back, moved, dropped)
   local in_slot, out, capacity = fleet.freighter_counts(entity)
   -- Robots take freighters away from the truck chest only (a liquid depot's is its hand chest).
   local leave = depot.fluid and fleet.leaving(entity) or {}
-  local taken = transfer.load(chest, slot, FREIGHTER, math.min(new, math.max(0, capacity - in_slot - out)), leave, true)
+  local taken = transfer.load(chest, slot, item, math.min(new, math.max(0, capacity - in_slot - out)), leave, true)
   local returned = 0
   if give_back then
     for index = 1, #chest do
       local stack = chest[index]
-      local movable = stack.valid_for_read and stack.name == FREIGHTER and stack.count - (leave[index] or 0) or 0
+      local movable = stack.valid_for_read and stack.name == item and stack.count - (leave[index] or 0) or 0
       local amount = math.min(movable, new - taken - returned)
       if amount > 0 then
         local inserted
         if amount >= stack.count then
           inserted = give_back.insert(stack)
         else
-          inserted = give_back.insert({ name = FREIGHTER, quality = stack.quality.name, count = amount })
+          inserted = give_back.insert({ name = item, quality = stack.quality.name, count = amount })
         end
         returned = returned + inserted
         if inserted >= stack.count then
@@ -226,7 +227,7 @@ function fleet.take_in_freighters(entity, give_back, moved, dropped)
       end
     end
   end
-  depot.chest_seen = count_freighters(chest)
+  depot.chest_seen = count_freighters(chest, item)
   if taken > 0 then
     logistics.trim_freighter_requests(entity)
   end
@@ -237,7 +238,7 @@ end
 -- them, or all, as far as it has room counting those out on trips. Returns how many went in.
 function fleet.put_freighters(entity, stack, count)
   local in_slot, out, capacity = fleet.freighter_counts(entity)
-  if not in_slot or not stack.valid_for_read or stack.name ~= FREIGHTER then
+  if not in_slot or not stack.valid_for_read or stack.name ~= logistics.freighter_for(entity) then
     return 0
   end
   local amount = math.min(count or stack.count, stack.count, capacity - in_slot - out)
@@ -360,7 +361,7 @@ function fleet.freighter_fuel(entity)
   local capacity = fueling.fuel_capacity()
   local slot = trucks_of(depot)
   local home, out = {}, {}
-  for name, count in pairs(slot.get_item_quality_counts(FREIGHTER)) do
+  for name, count in pairs(slot.get_item_quality_counts(logistics.freighter_for(entity))) do
     local grade = name ~= QUALITY and name or nil
     local tank = fueling.fuel_capacity(grade)
     local parked = parked_fuel(depot, grade)
@@ -406,7 +407,7 @@ function fleet.set_freighter_fuel(entity, energy)
   end
   local slot = trucks_of(depot)
   depot.fuel, depot.graded_fuel = {}, nil
-  for name, count in pairs(slot.get_item_quality_counts(FREIGHTER)) do
+  for name, count in pairs(slot.get_item_quality_counts(logistics.freighter_for(entity))) do
     local grade = name ~= QUALITY and name or nil
     -- (Freighters with exactly a full tank of their quality have no entry.)
     if energy ~= fueling.fuel_capacity(grade) then

@@ -27,8 +27,6 @@ local road_monitor = require("scripts.road-monitor")
 
 local swap = {}
 
-local FREIGHTER = "jatz-quinityn-freighter"
-
 -- What each depot is replaced with.
 local PARTNER = { ["jatz-request-depot"] = "jatz-buffer-depot", ["jatz-buffer-depot"] = "jatz-request-depot" }
 swap.names = { "jatz-buffer-depot", "jatz-request-depot" }
@@ -127,7 +125,7 @@ function swap.destroying(entity)
   local held
   for index = 1, #chest do
     local stack = chest[index]
-    if stack.valid_for_read and stack.name == FREIGHTER then
+    if stack.valid_for_read and logistics.is_freighter(stack.name) then
       held = held or game.create_inventory(#chest)
       held[index].transfer_stack(stack)
     end
