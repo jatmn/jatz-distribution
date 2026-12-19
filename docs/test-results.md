@@ -10,13 +10,13 @@ Branch `cursor/panel-refresh-0a5a` (PR #170), rebased onto `main` after #177 spl
 - `python3 tools/test_mod_setup.py PanelRefreshTests` passes after updating the guard for the split modules.
 - StyLua, Luacheck and Ruff clean on the touched Lua files.
 
-## Property invariants and depot-removal commutativity (December 8, 2026)
+## Blocked deliveries and depot removal (December 18, 2026)
 
-Branch `test/invariants-and-property-fuzzer` (PR #176), based on `daa914d`. Factorio 2.1.25 (build 88022) headless on Linux, Python 3.12.3, and Lua 5.2.4.
+Factorio 2.1.25 headless on Linux passed the packaged mod in the base game and Space Age. A freighter carrying equipped armor waited through repeated unload attempts, then delivered it with the equipment intact. Changing the request killed an empty truck and robots replaced it. Removing a depot halfway through the return trip dropped all ten wooden chests by the truck and left only the two parked freighters at the depot.
 
-- Added `tests/lua/property-invariants.lua` (9 deterministic property groups covering multi-depot item conservation, multi-grade quality matching, liquid freighter-storage fill and reserve drainage, storage trash filtering, fuel depletion, circuit minimums, candidate heap ordering, chaos depot destruction and stale path callback replays, and symmetric `{provider, request}` removal commutativity) and strengthened `tests/lua/harness.lua` to check `storage.coming_totals`, `storage.depot_index`, and `depot.trips` back-references on every step.
-- Property 9 reproduced the P-then-R `TO_REQUEST` depot-removal bug on `daa914d` (where removing the provider first and then the request depot left a loaded freighter stranded with a dangling `storage.coming` ledger) and passes with the `depot_removed` fix in `scripts/logistics.lua`.
-- `tools/test_mod.py` passed with the base game and Space Age. `tools/test_mod_setup.py` (17/17), `stylua`, `luacheck`, and `git diff --check` passed.
+The Lua 5.2 tests reproduced the original partial-unload and outbound request-change failures on `227a8d9`. They now cover the remaining cargo count, late route answers, storage and liquid retries, quantity edits, quality changes, removal in both endpoint orders and item conservation. The panel reports a different fluid even when the waiting load covers the request, and reports a full tank when it contains the requested fluid.
+
+The standard in-game benchmark delivered 265,200 items per minute before and after. Median update time was 1.008 ms before and 1.019 ms after across three runs each.
 
 ## Release tooling (December 8, 2026)
 

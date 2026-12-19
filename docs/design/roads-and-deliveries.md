@@ -54,7 +54,7 @@ Changing a request clears that depot's cooldowns and cancels its search (`logist
 
 ## Sending freighters
 
-Once a second, each requesting depot absorbs freighters into the slot, trims robot requests, drains freighter storage and checks for a delivery (`dispatch`). After a liquid storage fleet commits a load, the depot immediately checks for the next one against the new reservations. The search still goes through the route queue. Loading and unloading each take 60 ticks.
+Once a second, each requesting depot absorbs freighters into the slot, trims robot requests, drains freighter storage and checks for a delivery (`dispatch`). After a liquid storage fleet commits a load, the depot immediately checks for the next one against the new reservations. The search still goes through the route queue. Loading and each unloading attempt take 60 ticks.
 
 - A depot marked for deconstruction needs nothing and lets its promises go: freighters refilled what robots were emptying, for ever (the owner's report, November 14, 2026).
 - Each trip promises the rest of the need, as far as the provider has it unpromised and the freighter carries, so large requests gather from several providers.
@@ -68,7 +68,7 @@ Once a second, each requesting depot absorbs freighters into the slot, trims rob
 ## Storage collection
 
 - Storage fleets search live trash offers from other depots. The search reuses the road candidate heap and chooses the nearest reachable source with a usable offer. Each trip loads one eligible item and quality. The four storage filter slots limit offers at search, dispatch and pickup. Copy and Paste settings and the `jatz_storage_filters` tag carry the selected slots.
-- Recheck the offer at dispatch and pickup. Source promises use the ordinary ledger. Destination room reserves slots for the storage depot's outbound and returning freighters. When space is scarce, Factorio probes the actual stack data in a temporary copy of the unreserved space and lets compatible source stacks share a cargo slot. For tools and magazines, remaining durability or ammo room limits which quantities need probing. Split off only the authorised source quantity before packing, then check the packed cargo in unload order. If other stock fills the depot during a trip, return the overflow to its source using the ordinary return state.
+- Recheck the offer at dispatch and pickup. Source promises use the ordinary ledger. Destination room reserves slots for the storage depot's outbound and returning freighters. When space is scarce, Factorio probes the actual stack data in a temporary copy of the unreserved space and lets compatible source stacks share a cargo slot. For tools and magazines, remaining durability or ammo room limits which quantities need probing. Split off only the authorised source quantity before packing, then check the packed cargo in unload order. If other stock fills the depot during a trip, the collector waits to unload like any other delivery.
 - The main chest is supply. A freighter item collected as trash stays in the chest. The fleet's freighter slot and hidden truck chest are separate.
 - Storage uses normal fleet, priority and robot-access tags. It has no configured item request.
 
@@ -76,10 +76,11 @@ Once a second, each requesting depot absorbs freighters into the slot, trims rob
 
 - Every command goes through `logistics.command` (counted in `trip.command_id`), with `distraction = none`.
 - A freighter loads only what its depot still needs and has room for, if the request is unchanged and promises ahead leave some (`logistics.honoured`).
+- At home, unload what fits. If cargo remains, update the incoming ledger, cancel the depot’s pending pickup search and repeat the stop command. Dispatch stays paused at this depot until its last blocked stop ends.
 
 ## Liquid deliveries
 
-- Fluid that doesn't fit goes back to the provider; fluid with nowhere to go is lost (it can't be spilled).
+- After filling the tank and any enabled freighter storage, the freighter waits with the remaining fluid at its original temperature.
 - Freighter storage (the owner's request, November 14, 2026): the limit is the larger of the tank and all its freighters' capacity, not the sum. Overflow stays in `depot.reserve`; `drain_reserve` pumps it into the tank each second, ticked or not, so unticking never loses fluid. A reserve of a fluid no longer requested waits rather than entering another's pipes; one whose mod was removed is forgotten.
 
 ## Failed commands
@@ -97,8 +98,8 @@ Once a second, each requesting depot absorbs freighters into the slot, trims rob
 
 ## Refunds when a depot goes
 
-- Mined: every freighter goes to the miner, except when replaced ([depots, robots and replacing](depots-robots-and-replacing.md)). Died or removed: they are left on the ground. Every way ends in one cleanup (`on_object_destroyed`).
-- When a loaded freighter's destination is removed in `TO_REQUEST`, it returns cargo to its provider if that provider is still valid; if both endpoints are gone, it spills any item cargo where it stands and ends the trip, matching the symmetric provider-removed path.
+- Mining returns parked freighters to the miner. Destroying the depot drops them at the depot. [In-place replacements](depots-robots-and-replacing.md) keep the fleet.
+- Removing a depot, clearing its request or changing the item, fluid or normalized quality filter destroys every trip it owns, including outbound and blocked trips. Quantity edits preserve the trips. `logistics.destroy_trips` spills remaining item stacks at each unit’s current position and discards fluids. Trip teardown releases reservations and detaches the unit before `die` raises events. A surviving depot uses the usual robot replacement requests.
 - Cloned freighters and truck chests are removed.
 
 ## Enemies and wrecks

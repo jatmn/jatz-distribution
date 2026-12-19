@@ -65,6 +65,49 @@ local function quality_pair(logistics, count, grade, comparator, stacks, trucks)
   return request, provider, stock, chest
 end
 
+do -- The depot fills after loading, with another search still pending. Only the remainder waits.
+  local logistics = reset()
+  local request, _, _, chest =
+    quality_pair(logistics, 200, nil, nil, { { "normal", 50 }, { "normal", 50 }, { "normal", 50 } })
+  logistics.on_tick()
+  answer(logistics, 1, "route")
+  local trip = trips_from(request)[1]
+  arrive(logistics, trip)
+  game.tick = 60
+  forget_roads()
+  logistics.on_tick()
+  check("another pickup is pending", #requests == 2)
+  for i = 1, #chest do
+    chest[i] = graded("b", 1, "normal")
+  end
+  chest[1].clear()
+  arrive(logistics, trip)
+  check(
+    "only half fits, the rest waits aboard",
+    chest.get_item_count("a") == 50
+      and trip.drone.valid
+      and trip.cargo.get_item_count("a") == 50
+      and #surface.spilled == 0
+  )
+  check("only the remainder is incoming", storage.coming_totals[request.unit_number].a == 50)
+  check("the freighter stays stopped", trip.drone.commands[#trip.drone.commands].type == defines.command.stop)
+  chest[2].clear()
+  chest[3].clear()
+  answer(logistics, 2, "route")
+  game.tick = 120
+  forget_roads()
+  logistics.on_tick()
+  check("neither a late answer nor fresh dispatch overtakes unloading", #requests == 2 and #trips_from(request) == 1)
+  logistics.on_ai_command_completed({ unit_number = trip.drone.unit_number, result = defines.behavior_result.success })
+  check(
+    "the same load finishes and parks",
+    chest.get_item_count("a") == 100 and logistics.freighter_counts(request) == 2
+  )
+  game.tick = 180
+  logistics.on_tick()
+  check("dispatch resumes after unloading", #requests == 3)
+end
+
 do -- A request names its quality and how others compare with it; nonsense is refused.
   local logistics = reset()
   local request = entity("jatz-request-depot", 0.5, 0.5)
@@ -176,7 +219,7 @@ do -- Two depots at one provider, one for rare and one for any quality: neither 
   )
 end
 
-do -- Changing the request keeps what its freighters promised of qualities it still takes.
+do -- Quantity edits keep a mixed promise. Changing the quality filter releases it in full.
   local logistics = reset()
   local request, provider =
     quality_pair(logistics, 100, nil, "any", { { "normal", 40 }, { "rare", 15 }, { "legendary", 30 } }, 1)
@@ -184,14 +227,11 @@ do -- Changing the request keeps what its freighters promised of qualities it st
   answer(logistics, 1, "route")
   local trip = trips_from(request)[1]
   check("setup: legendary and rare promised", trip.mix.legendary == 30 and trip.mix.rare == 15)
-  assert(logistics.set_request(request, "a", 100, "rare"))
-  check(
-    "rare only: the rare part stays promised",
-    trip.planned == 15 and trip.mix.rare == 15 and not trip.mix.legendary
-  )
-  check("and the legendary is free again", storage.promise_totals[provider.unit_number]["a/legendary"] == nil)
-  assert(logistics.set_request(request, "a", 100))
-  check("normal only: nothing it promised is wanted", trip.planned == 0 and trip.mix == nil)
+  assert(logistics.set_request(request, "a", 80, nil, "any"))
+  check("the amount alone keeps the same trip", trip.drone.valid and trip.planned == 45)
+  assert(logistics.set_request(request, "a", 80, "rare"))
+  check("the changed filter destroys it", surface.deaths == 1 and not has_trip(request))
+  check("both qualities are free again", storage.promise_totals[provider.unit_number] == nil)
 end
 
 do -- A depot that got what it wants some other way lets its freighters' lowest qualities go first.
@@ -716,91 +756,57 @@ do -- A freighter bringing rare cargo home is counted by quality even when what 
   check("still coming after everything is filed afresh", logistics.missing(depot) == 15)
 end
 
-do -- Cargo of a quality its request no longer takes still comes home, and keeps its room: a depot
-  -- with one stack, whose freighter loaded a rare plate before its request changed, sends no other
-  -- freighter for what it takes now until that is in (the review of 52f7016: a second freighter
-  -- brought an epic one first, and the rare one was left on the ground). So for exactly epic, at
-  -- least epic (several qualities), normal (a plain request), and any quality narrowed to at least
-  -- epic.
-  for _, case in ipairs({
-    { "rare", nil, "epic", nil },
-    { "rare", nil, "epic", ">=" },
-    { "rare", nil, nil, nil },
-    { nil, "any", "epic", ">=" },
-  }) do
-    local named = tostring(case[3]) .. " " .. tostring(case[4]) .. " after " .. tostring(case[1] or case[2])
+do -- An in-flight or blocked delivery and an empty pickup belong to the same request.
+  for _, blocked in ipairs({ false, true }) do
     local logistics = reset()
-    local request, provider = quality_pair(logistics, 50, case[1], case[2], { { "rare", 1 } }, 2)
-    local other = entity("jatz-provider-depot", 20.5, 0.5)
-    graded_stock(other, { { "epic", 1 }, { "normal", 1 } })
-    logistics.add(other)
-    -- One stack, with the game's room: a stack holds one quality, 50 of item a.
-    local chest = script_inventory(1)
-    chest.get_insertable_count = function(id)
-      local grade = type(id) == "table" and id.quality or "normal"
-      local slot = chest[1]
-      if not slot.valid_for_read then
-        return 50
-      end
-      return slot.quality and slot.quality.name == grade and 50 - slot.count or 0
-    end
-    request.get_inventory = function()
-      return chest
-    end
-    storage.depots[request.unit_number].stock_inventory = nil
+    local request, provider, _, chest =
+      quality_pair(logistics, 150, "rare", nil, { { "rare", 50 }, { "rare", 50 }, { "rare", 50 } }, 3)
     logistics.on_tick()
     answer(logistics, 1, "route")
     local trip = trips_from(request)[1]
-    check(named .. ": setup: a freighter for the rare plate", trip and trip.provider == provider.unit_number)
     arrive(logistics, trip)
+    game.tick = 60
+    forget_roads()
+    logistics.on_tick()
+    answer(logistics, 2, "route")
+    local outbound = trips_from(request)[2]
+    if blocked then
+      for i = 1, #chest do
+        chest[i] = graded("b", 1, "normal")
+      end
+      arrive(logistics, trip)
+    else
+      trip.drone.position = { x = 5.5, y = 2.5 }
+    end
+    local position = trip.drone.position
+    assert(logistics.set_request(request, "a", 110, "rare", "="))
+    check("amount edits keep both freighters", trip.drone.valid and outbound.drone.valid)
+    assert(logistics.set_request(request, "a", 110, "rare", ">="))
     check(
-      named .. ": setup: it brings the rare plate home",
-      trip.state == "to-request" and trip.cargo.get_item_count({ name = "a", quality = "rare" }) == 1
+      "a comparator change destroys both immediately",
+      surface.deaths == 2 and not trip.drone.valid and not outbound.drone.valid
     )
-    assert(logistics.set_request(request, "a", 50, case[3], case[4]))
-    local asked = #requests
-    for second = 1, 3 do
-      game.tick = 60 * second
-      forget_roads()
-      logistics.on_tick()
+    check("only the parked truck remains", logistics.freighter_counts(request) == 1 and not has_trip(request))
+    check(
+      "both reservations go",
+      not storage.coming[request.unit_number] and not storage.promised[provider.unit_number]
+    )
+    local spilled = 0
+    for _, item in ipairs(surface.spilled) do
+      assert(
+        item.name == "a"
+          and item.quality.name == "rare"
+          and item.position.x == position.x
+          and item.position.y == position.y
+      )
+      spilled = spilled + item.count
     end
-    check(named .. ": no other freighter goes while the rare one takes the only stack", #requests == asked)
-    check(named .. ": nor is it counted as wanted", logistics.missing(storage.depots[request.unit_number]) == 50)
-    arrive(logistics, trip)
-    check(named .. ": the rare plate goes in, none left on the ground", count_of(chest, "rare") == 1)
-  end
-end
-
-do -- A freighter whose promise a request change dropped (another item, then back) has nothing to
-  -- fetch: its provider removed, it goes home empty rather than look for another, over and over (the
-  -- review of 52f7016: every road found started the same search again, and it never came home).
-  for _, plain in ipairs({ true, false }) do
-    local grade = not plain and "rare" or nil
-    local named = tostring(grade)
-    local logistics = reset()
-    local request, near = quality_pair(logistics, 100, grade, nil, { { grade or "normal", 30 } }, 1)
-    local far = entity("jatz-provider-depot", 40.5, 0.5)
-    graded_stock(far, { { grade or "normal", 50 } })
-    logistics.add(far)
+    check("only the original rare cargo drops where the truck stood", spilled == 100)
+    assert(logistics.set_request(request, "a", 150, "rare"))
+    game.tick = 120
+    forget_roads()
     logistics.on_tick()
-    answer(logistics, 1, "route")
-    local trip = trips_from(request)[1]
-    check(named .. ": setup: a freighter out for 30", trip and trip.planned == 30)
-    assert(logistics.set_request(request, "b", 100))
-    assert(logistics.set_request(request, "a", 100, grade))
-    check(named .. ": setup: its promise dropped", trip.planned == 0)
-    near.valid = false
-    logistics.on_object_destroyed({ type = defines.target_type.entity, useful_id = near.unit_number })
-    for _ = 1, 4 do
-      if trip.search then
-        answer(logistics, #requests, "route")
-      end
-    end
-    check(named .. ": it stops looking", trip.search == nil)
-    check(named .. ": and heads home", trip.state == "to-request")
-    arrive(logistics, trip)
-    local home, out = logistics.freighter_counts(request)
-    check(named .. ": where it parks", home == 1 and out == 0)
+    check("switching back starts a fresh search", #requests == 3)
   end
 end
 

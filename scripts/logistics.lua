@@ -22,7 +22,7 @@
 -- Cargo travels as real item stacks in a script inventory, so item data (equipment in armor,
 -- spoilage, health) arrives intact. If the way back is lost, the freighter returns its cargo to
 -- the provider; only when that fails too is the cargo left on the ground, marked for
--- deconstruction. A freighter destroyed on the way is lost with its cargo, like any destroyed
+-- deconstruction. A freighter killed by enemies is lost with its cargo, like any destroyed
 -- vehicle, and its depot asks construction robots for a replacement (a player can put one in by
 -- hand instead); otherwise every freighter goes back into its depot's slot when its trip ends.
 --
@@ -32,8 +32,8 @@
 -- freighter out pollutes a little, as Transport Drones' drones do.
 --
 -- Depots are registered when built or cloned (control.lua), found again on load, and forgotten
--- when destroyed. A request depot mined by a player or robot hands over all its freighters, in the
--- slot and out on trips; one destroyed leaves them on the ground where it stood.
+-- when destroyed. Removing a depot refunds parked freighters. Active ones explode with their
+-- remaining items spilled where they stand, as when the depot changes what it requests.
 --
 -- A freighter's cargo paint shows its load: light grey while empty, then the color of the item or
 -- fluid it loaded (scripts/freighter-paint.lua) until its trip ends. Units have no runtime color,
@@ -2132,6 +2132,15 @@ local function dispatch(depot)
     depot.status = logistics.status.disabled
     return
   end
+  if (depot.blocked_unloads or 0) > 0 then
+    -- When the waiting load covers the request, need skips checking for another fluid.
+    if depot.fluid and wanted == 0 and depot.request then
+      local held = depot.entity.get_fluid(1)
+      other_fluid = held and held.name ~= depot.request.item
+    end
+    depot.status = other_fluid and logistics.status.other_fluid or logistics.status.full
+    return
+  end
   -- "On its way" only while a freighter is bringing some of the requested item: not one taking
   -- cargo back to its provider, nor one driving home empty.
   local out = (collecting and next(trips_of(depot)) ~= nil) or (not collecting and ledger.committed(depot) > 0)
@@ -2557,8 +2566,7 @@ function upgrade(trip)
 end
 
 -- End a trip: its freighter leaves the map and goes back into its depot's slot as an item, unless
--- it was `lost` (destroyed on the way). If the depot is gone it has already handed its freighters
--- over; one somehow still aboard is left where the freighter stands. What it drove since its last
+-- it was `lost` (destroyed on the way). What it drove since its last
 -- fuel sample is burned first: one coming home empty parks at once, with no stand (and so no
 -- once-a-second check) at the end of its last leg (see drive).
 function end_trip(id, trip, lost)
@@ -2606,7 +2614,10 @@ function end_trip(id, trip, lost)
     trip.cargo.destroy()
   end
   if trip.drone.valid then
-    trip.drone.destroy()
+    -- die raises events immediately. The trip and its inventories must already be detached.
+    if not lost or not trip.drone.die() then
+      trip.drone.destroy()
+    end
   end
 end
 
@@ -2620,6 +2631,24 @@ local function lose(id, trip)
   end_trip(id, trip, true)
   if entity then
     logistics.match_freighters(entity, had, trip.freighter_quality)
+  end
+end
+
+-- The depot was removed or its request changed. Only its own active fleet is affected.
+function logistics.destroy_trips(depot, request_replacements)
+  for id in pairs(trips_of(depot)) do
+    local trip = storage.trips[id]
+    if trip then
+      upgrade(trip)
+      if trip.drone.valid then
+        transfer.spill(trip)
+      end
+      if request_replacements then
+        lose(id, trip)
+      else
+        end_trip(id, trip, true)
+      end
+    end
   end
 end
 
@@ -2742,36 +2771,28 @@ local function arrived_at_fuel(id, trip)
   end
 end
 
+function logistics.service_stop(trip)
+  logistics.command(trip, {
+    type = defines.command.stop,
+    distraction = defines.distraction.none,
+    ticks_to_wait = LOADING_TICKS,
+  })
+end
+
 local function arrived_at_request(id, trip, depot)
-  local entity = depot and depot.entity.valid and depot.entity
   if trip.fluid then
-    if entity then
-      transfer.unload_fluid(trip, entity)
-      -- What the tank has no room for stays in the depot's freighters, using them as storage.
-      logistics.store_in_freighters(depot, trip)
-    end
-    -- Fluid that didn't fit (another fluid got into the tank meanwhile, say) goes back.
-    local provider = depot_entity(trip.provider)
-    if trip.fluid.amount > 0 and provider then
-      lifecycle.mission(trip, RETURNING, promise)
-      return drive(trip, (loading_tile(provider)))
-    end
+    transfer.unload_fluid(trip, depot.entity)
+    logistics.store_in_freighters(depot, trip)
+  else
+    transfer.unload(trip.cargo, inventory(depot.entity))
+  end
+  if cargo_empty(trip) then
     return end_trip(id, trip)
   end
-  if entity then
-    transfer.unload(trip.cargo, inventory(entity))
-  end
-  -- Inserters, robots or the player can fill storage while a collection is out. Take any
-  -- overflow back to its source before falling back to the usual cargo spill.
-  if trip.trash_grade and not cargo_empty(trip) then
-    local provider = depot_entity(trip.provider)
-    if provider then
-      lifecycle.mission(trip, RETURNING, promise)
-      return drive(trip, (loading_tile(provider)))
-    end
-  end
-  transfer.spill(trip, entity and (loading_tile(entity)) or nil)
-  end_trip(id, trip)
+  -- A partial delivery only reserves what remains aboard. Retry the same stop in a second.
+  promise(trip)
+  lifecycle.wait_to_unload(trip, depot)
+  logistics.service_stop(trip)
 end
 
 local function returned_to_provider(id, trip)
@@ -2934,6 +2955,11 @@ function logistics.on_ai_command_completed(event)
     return
   end
   lifecycle.upgrade(trip)
+  local depot = storage.depots[trip.request]
+  if depot and not depot.entity.valid then
+    -- A script removed the depot before its end-of-tick destruction notification.
+    return logistics.on_object_destroyed({ type = defines.target_type.entity, useful_id = trip.request })
+  end
   local tunnel = trip.tunnel
   if trip.movement == "underground" and event.result == defines.behavior_result.success and trip.drone.valid then
     -- Through the tunnel (a search under way waits for it to come out). A failure under ground is
@@ -2954,7 +2980,6 @@ function logistics.on_ai_command_completed(event)
   elseif trip.drone.health <= 0 then
     return
   end
-  local depot = storage.depots[trip.request]
   if event.result == defines.behavior_result.success and not (tunnel or (trip.movement == "exiting-tunnel")) then
     -- Where it is now (a depot's loading zone): its road network is known there. Its plan got it here.
     trip.origin = trip.destination or trip.origin
@@ -2965,7 +2990,7 @@ function logistics.on_ai_command_completed(event)
     -- command as it dies with its health still showing, so a failure is acted on next tick
     -- (failed_commands), when such a freighter is gone: taken home as a failed route, it went back
     -- into the slot and its depot asked robots for no replacement. Which command failed is noted:
-    -- one given meanwhile (its request depot removed, say) replaces it.
+    -- one given meanwhile (its depot turned, say) replaces it.
     local failed = storage.failed_trips or {}
     trip.id = id
     failed[#failed + 1] = { trip = trip, command_id = trip.command_id }
@@ -2979,22 +3004,14 @@ function logistics.on_ai_command_completed(event)
   elseif trip.refuel and not trip.service then
     -- At the Fuel depot: it stands there LOADING_TICKS to fill up too.
     lifecycle.begin_service(trip, game.tick)
-    logistics.command(trip, {
-      type = defines.command.stop,
-      distraction = defines.distraction.none,
-      ticks_to_wait = LOADING_TICKS,
-    })
+    logistics.service_stop(trip)
   elseif trip.refuel then
     arrived_at_fuel(id, trip)
   elseif not trip.service and not (trip.state == TO_REQUEST and cargo_empty(trip)) then
     -- Arrived to load or unload: stand there LOADING_TICKS first. The stop command's completion
     -- comes back here, and the freighter loads or unloads then. One coming home empty just parks.
     lifecycle.begin_service(trip, game.tick)
-    logistics.command(trip, {
-      type = defines.command.stop,
-      distraction = defines.distraction.none,
-      ticks_to_wait = LOADING_TICKS,
-    })
+    logistics.service_stop(trip)
   elseif trip.state == TO_PROVIDER then
     arrived_at_provider(id, trip, depot)
   elseif trip.state == TO_REQUEST then
@@ -3194,22 +3211,6 @@ local function depot_removed(id)
     upgrade(trip)
     if not trip.drone.valid then
       end_trip(trip_id, trip)
-    elseif trip.request == id then
-      -- Nobody to deliver to: cargo goes back to the provider, an empty freighter just leaves.
-      if trip.state == TO_REQUEST then
-        if depot_entity(trip.provider) then
-          -- One standing there to unload leaves at once too.
-          lifecycle.mission(trip, RETURNING, promise)
-          replan(trip)
-        else
-          -- Both endpoints are gone: spill any cargo where it stands and end the trip, matching
-          -- the symmetric provider-removed branch below.
-          transfer.spill(trip)
-          end_trip(trip_id, trip)
-        end
-      elseif trip.state == TO_PROVIDER or cargo_empty(trip) then
-        end_trip(trip_id, trip)
-      end
     elseif trip.provider == id and trip.state == RETURNING then
       -- Bringing cargo back to a provider that is gone: try the request depot again.
       if depot_entity(trip.request) then
@@ -3513,7 +3514,7 @@ function logistics.on_object_destroyed(event)
   local depot = storage.depots[id]
   if depot then
     if FLEET[depot.role] then
-      -- Destroyed rather than mined (or by a script): its freighters are left where it stood.
+      -- A silent removal also destroys active trips and drops the parked freighters.
       fleet.refund(depot, nil, depot.chest and depot.chest.valid and inventory(depot.chest) or nil)
       if depot.trucks and depot.trucks.valid then
         depot.trucks.destroy()
@@ -3773,14 +3774,11 @@ depot_config.install(logistics, {
   trips_of = trips_of,
   cancel_search = cancel_search,
   exists = exists,
-  promise = promise,
   restart_searches = restart_searches,
   search_timeout = SEARCH_TIMEOUT,
   priority_min = PRIORITY_MIN,
   priority_max = PRIORITY_MAX,
   priority_default = PRIORITY_DEFAULT,
-  quality = QUALITY,
-  to_provider = TO_PROVIDER,
 })
 
 fleet.install(logistics, {

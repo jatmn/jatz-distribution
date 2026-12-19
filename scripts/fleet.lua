@@ -23,10 +23,9 @@ function fleet.install(owner, shared)
   FREIGHTER, FREIGHTER_CAPACITY, QUALITY = shared.freighter, shared.freighter_capacity, shared.quality
 end
 
--- Hand over every freighter a request depot holds, in its slot and out on trips: into `buffer`
--- (what a player or robot receives for mining it), or, without one or past its room, onto the
--- ground where the depot stood. Freighters out finish their trips, then just leave.
+-- Only parked freighters go to the miner or onto the ground at the depot.
 local function refund(depot, buffer, chest)
+  logistics.destroy_trips(depot, false)
   local stacks = {}
   if depot.trucks and depot.trucks.valid then
     for index = 1, #depot.trucks do
@@ -40,12 +39,6 @@ local function refund(depot, buffer, chest)
       if stack.valid_for_read and stack.name == FREIGHTER then
         stacks[#stacks + 1] = stack
       end
-    end
-  end
-  for id in pairs(trips_of(depot)) do
-    local trip = storage.trips[id]
-    if trip and trip.truck and trip.truck.valid then
-      stacks[#stacks + 1] = trip.truck[1]
     end
   end
   local surface = game.surfaces[depot.surface_index or (depot.entity.valid and depot.entity.surface_index)]
@@ -71,8 +64,8 @@ local function refund(depot, buffer, chest)
 end
 fleet.refund = refund
 
--- A request depot about to be destroyed (died, or a script raising script_raised_destroy): all its
--- freighters, in the slot, out on trips and still in its chest, are left where it stands.
+-- A request depot about to be destroyed (died, or a script raising script_raised_destroy): its
+-- parked freighters, in the slot and still in its chest, are left where it stands.
 -- (Those in its truck chest are left there too, when on_object_destroyed removes it.)
 function fleet.on_depot_destroyed(event)
   local depot = fleet_depot(event.entity)

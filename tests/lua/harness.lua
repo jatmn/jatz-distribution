@@ -593,7 +593,12 @@ local function reset()
   end
   surface.spilled = {}
   function surface.spill_item_stack(parameters)
-    surface.spilled[#surface.spilled + 1] = { name = parameters.stack.name, count = parameters.stack.count }
+    surface.spilled[#surface.spilled + 1] = {
+      name = parameters.stack.name,
+      count = parameters.stack.count,
+      position = parameters.position,
+      quality = parameters.stack.quality,
+    }
     return {}
   end
   surface.polluted = 0
@@ -690,6 +695,11 @@ local function reset()
           return was[key]
         end,
       })
+    end
+    function drone.die()
+      surface.deaths = (surface.deaths or 0) + 1
+      drone.destroy()
+      return true
     end
     return drone
   end
