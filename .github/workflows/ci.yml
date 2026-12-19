@@ -290,8 +290,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Install Bun for packaging
+        run: bash tools/ci-setup-bun.sh
       - name: Build the complete installable ZIP and verify its contents
         run: |
+          bun lint --no-script --max-warnings 0 tools/write-zip.mjs
+          bun fmt --no-script --check tools/write-zip.mjs
           python3 tools/test_releases.py
           python3 tools/test_portal_page.py
           python3 tools/portal_page.py --check

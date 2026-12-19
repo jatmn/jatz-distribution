@@ -1,5 +1,21 @@
 # Releases
 
+Use Python 3 and the [pinned Bun release](../.bun-version) for packaging
+and release tests. Players need neither tool. From the repository root, allow
+Bun’s installer for this command and verify the version on your PATH.
+
+```sh
+npm install --global --allow-scripts=bun "bun@$(cat .bun-version)"
+bun --version  # Must match .bun-version
+```
+
+The previous Python writer fixed timestamps and permissions, but its
+compressed bytes varied with the host's zlib implementation. The shared
+Bun packaging workflow pins the compressor along with the runtime. Its
+experimental `node:zlib` ZIP API preserves the fixed metadata and may
+store incompressible entries. Archive sizes and hashes can change at
+migration. Compare extracted files and repeat builds before updating Bun.
+
 Release Please follows the same workflow as [yuoki-quinityn](https://github.com/jatmn/yuoki-quinityn): ordinary changes merge to `main`, a bot prepares a release PR, and the maintainer reviews and merges that PR to publish. Versions rise by one patch per release (`always-bump-patch` in `.github/release-please-config.json`); the released version is in `.github/release-please-manifest.json`. Each release is published on GitHub and on the [Factorio Mod Portal](https://mods.factorio.com/mod/jatz-distribution).
 
 ## Prepare a release

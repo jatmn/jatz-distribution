@@ -13,6 +13,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 import zipfile
+import zlib
 
 from package_mod import REPO, build, mod_files
 import publish_mod
@@ -63,6 +64,33 @@ class Releases(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, 'Incomplete pavement build'):
             build(self.output, self.root)
 
+    def test_missing_bun_explains_prerequisite(self):
+        with patch('shutil.which', return_value=None):
+            with self.assertRaisesRegex(SystemExit, 'Install Bun'):
+                build(self.output, self.root)
+
+    def test_archive_is_independent_of_host_deflate(self):
+        # Model another valid encoder using uncompressed DEFLATE blocks.
+        compress = zlib.compressobj
+
+        def alternate(level, *args, **kwargs):
+            return compress(0, *args, **kwargs)
+
+        original = build(self.output, self.root)[0].read_bytes()
+        with patch.object(zlib, 'compressobj', alternate):
+            self.assertEqual(build(self.output, self.root)[0].read_bytes(), original)
+
+    def test_failed_writer_preserves_previous_package(self):
+        build(self.output, self.root)
+        previous = {file.name: file.read_bytes() for file in self.output.iterdir()}
+        writer = self.root / 'tools/write-zip.mjs'
+        writer.parent.mkdir(exist_ok=True)
+        writer.write_text('await Bun.stdin.json(); console.log("partial"); process.exit(23);')
+        with patch('package_mod.REPO', self.root), self.assertRaises(subprocess.CalledProcessError) as failed:
+            build(self.output, self.root)
+        self.assertEqual(failed.exception.returncode, 23)
+        self.assertEqual(previous, {file.name: file.read_bytes() for file in self.output.iterdir()})
+
     def test_repeat_build_preserves_bytes_and_licences(self):
         archive, count = build(self.output, self.root)
         first = archive.read_bytes()
@@ -73,6 +101,9 @@ class Releases(unittest.TestCase):
         info, _ = validate(self.output, self.tag, self.root)
         with zipfile.ZipFile(archive) as zipped:
             self.assertGreater(count, 80)
+            for entry in zipped.infolist():
+                self.assertEqual(entry.date_time, (1980, 1, 1, 0, 0, 0))
+                self.assertEqual((entry.external_attr >> 16) & 0o777, 0o644)
             for name in ('COPYING', 'COPYING.LESSER', 'NOTICE', 'assets/roads/yuoki-railways/Licence.txt'):
                 self.assertEqual(zipped.read(f'{info["name"]}_{self.version}/{name}'), (self.root / name).read_bytes())
             self.assertFalse(any('/tools/' in name or '/masters/' in name for name in zipped.namelist()))

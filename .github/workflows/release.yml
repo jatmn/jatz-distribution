@@ -37,6 +37,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+      - name: Install Bun for packaging
+        run: bash tools/ci-setup-bun.sh
       - name: Validate current release metadata and package
         run: |
           python3 tools/package_mod.py

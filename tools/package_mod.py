@@ -12,6 +12,8 @@ import json
 import hashlib
 import os
 from pathlib import Path
+import shutil
+import subprocess
 import tempfile
 import zipfile
 
@@ -67,6 +69,10 @@ def mod_files(root=REPO):
 
 
 def build(output, root=REPO):
+    bun = shutil.which('bun')
+    if not bun:
+        version = (REPO / '.bun-version').read_text().strip()
+        raise SystemExit(f'Install Bun {version} for packaging (see docs/releases.md).')
     info, notes = package_metadata(root)
     overrides = {'changelog.txt': notes.encode()}
     if info['version'] != json.loads((root / 'info.json').read_text())['version']:
@@ -81,13 +87,18 @@ def build(output, root=REPO):
     os.close(handle)
     try:
         # Factorio expects one top-level folder inside the zip.
-        with zipfile.ZipFile(temporary, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
-            for path in files:
-                relative = path.relative_to(root).as_posix()
-                entry = zipfile.ZipInfo(f'{folder}/{relative}', date_time=(1980, 1, 1, 0, 0, 0))
-                entry.compress_type = zipfile.ZIP_DEFLATED
-                entry.external_attr = 0o644 << 16
-                archive.writestr(entry, overrides.get(relative, path.read_bytes()))
+        manifest = {
+            'root': str(root.resolve()),
+            'name': folder,
+            'files': [path.relative_to(root).as_posix() for path in files],
+            'overrides': {name: data.decode('utf-8') for name, data in overrides.items()},
+        }
+        with open(temporary, 'wb') as archive:
+            subprocess.run(
+                [bun, '--no-env-file', '--no-install', '--disable-warning=ExperimentalWarning',
+                 str(REPO / 'tools/write-zip.mjs')],
+                cwd=root, input=json.dumps(manifest).encode(), stdout=archive, check=True,
+            )
         with zipfile.ZipFile(temporary) as archive:
             if archive.testzip() is not None or len(archive.namelist()) != len(files):
                 raise SystemExit(f'Archive verification failed: {target}')
