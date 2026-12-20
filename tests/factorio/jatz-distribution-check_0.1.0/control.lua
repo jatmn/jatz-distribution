@@ -1073,7 +1073,7 @@ local function setup_deliveries(surface, result)
   -- its paint, and the sticker, until the sticker wears off. A long road, so that is on the way.
   deliveries.sticky = pair(-10, 2, 24, "iron-plate", 10, 10)
   deliveries.sticky.road = { { -10, 3 }, { 14, 6 } }
-  -- The road is cut behind a loaded freighter: it brings the cargo back to the provider, at once.
+  -- Cut the road after pickup, then mend it. The same freighter must complete the delivery.
   deliveries.cut = pair(20, 20, 24, "iron-gear-wheel", 30, 20)
   if script.active_mods.AsphaltRoadsPatched then
     surface.set_tiles({ { name = marked_asphalt(), position = { 32, 22 } } })
@@ -3411,12 +3411,22 @@ local function interfere(surface)
   end
   local cut = deliveries.cut
   if not cut.done and count(cut.provider, cut.item) < 30 then
-    -- Loaded and about to head east: remove a road tile halfway, as a mod would, reporting it.
-    surface.set_tiles({ { name = "concrete", position = { 32, 22 } } }, true, false, true, true)
-    cut.done = game.tick
+    local truck = surface.find_entities_filtered({ name = DRONES, area = { { 24, 21 }, { 29, 24 } } })[1]
+    if truck then
+      cut.truck, cut.done = truck, game.tick
+      surface.set_tiles({ { name = "concrete", position = { 32, 22 } } }, true, false, true, true)
+    end
   end
-  if cut.done and not cut.returned and count(cut.provider, cut.item) == 30 then
-    cut.returned = game.tick
+  if cut.done and not cut.repaired and game.tick >= cut.done + 360 then
+    assert(cut.truck.valid and count(cut.provider, cut.item) == 10, "cut road sent the load back")
+    assert(count(cut.request, cut.item) == 0, "unloaded across a road gap")
+    local pavement = script.active_mods.AsphaltRoadsPatched and marked_asphalt() or ROAD
+    surface.set_tiles({ { name = pavement, position = { 32, 22 } } }, true, false, true, true)
+    cut.repaired = game.tick
+  end
+  if cut.repaired and not cut.arrived then
+    assert(cut.truck.valid, "the original loaded truck never reached the requester")
+    cut.arrived = cut.truck.position.x >= cut.request.position.x - 1
   end
   local mended = deliveries.mended
   if not mended.done and status(mended.request) == "unreachable" then
@@ -3555,7 +3565,9 @@ local function deliveries_finished(surface, tick, result)
     and remote.call("jatz-distribution", "freighter_counts", deliveries.handfilled.request) == 3
     and deliveries.deconstructing.done
     and remote.call("jatz-distribution", "freighter_counts", deliveries.deconstructing.request) == 3
-    and cut.returned
+    and cut.arrived
+    and count(cut.request, cut.item) == 20
+    and status(cut.request) == "satisfied"
     and deliveries.mended.delivered
     and count(deliveries.rerouted.request, "stone-brick") == 10
     and deliveries.orphaned.left
@@ -3599,7 +3611,7 @@ local function deliveries_finished(surface, tick, result)
     if tick >= DELIVERY_DEADLINE then
       error(
         string.format(
-          "deliveries did not finish in time: fuel ore %d (%s), liquid fuel ore %d (%s), dry sulfur %d (%s), iron %d (%s), armor %d, steel %d (destroyed %s), plastic change %s, gears back %d (cut %s, %s), pipes after mending %d (%s), bricks rerouted %d, buffered request %d (%s), buffer filled %d (%s), prioritised %d (%s), water %d (%s), steam %d (%s), oil fallback %d (%s), in freighters %d (%s), liquid robots %d, run over %d (%s), ambushed %d (%s, killed %s), unloaded depot %d in slot (%d taken out, %d in storage), %d freighter(s) out",
+          "deliveries did not finish in time: fuel ore %d (%s), liquid fuel ore %d (%s), dry sulfur %d (%s), iron %d (%s), armor %d, steel %d (destroyed %s), plastic change %s, gears delivered %d (cut %s, %s), pipes after mending %d (%s), bricks rerouted %d, buffered request %d (%s), buffer filled %d (%s), prioritised %d (%s), water %d (%s), steam %d (%s), oil fallback %d (%s), in freighters %d (%s), liquid robots %d, run over %d (%s), ambushed %d (%s, killed %s), unloaded depot %d in slot (%d taken out, %d in storage), %d freighter(s) out",
           count(deliveries.fuelled.request, "iron-ore"),
           tostring(status(deliveries.fuelled.request)),
           count(deliveries.liquid_fuelled.request, "copper-ore"),
@@ -3612,7 +3624,7 @@ local function deliveries_finished(surface, tick, result)
           count(destroyed.request, destroyed.item),
           tostring(destroyed.done),
           tostring(changed.done),
-          count(cut.provider, cut.item),
+          count(cut.request, cut.item),
           tostring(cut.done),
           tostring(status(cut.request)),
           count(deliveries.mended.request, "pipe"),
@@ -3749,12 +3761,9 @@ local function deliveries_finished(surface, tick, result)
   result.changed_provider_left = count(changed.provider, changed.item)
   result.changed_received = count(changed.request, changed.item)
   result.changed_status = status(changed.request)
-  result.cut_returned = count(cut.provider, cut.item)
+  result.cut_provider_left = count(cut.provider, cut.item)
   result.cut_received = count(cut.request, cut.item)
   result.cut_status = status(cut.request)
-  -- Without re-planning, a freighter stands stuck about six seconds before giving up.
-  result.cut_turnaround = cut.returned - cut.done
-  assert(result.cut_turnaround < 240, "the cut was noticed late: " .. result.cut_turnaround .. " ticks")
   -- Without a retry on road changes, the 10 s cooldown would hold this one back. The trip includes
   -- its two 1 s stops to load and unload, and the 12-tile drive there and back at the drone's speed.
   result.mended_delay = deliveries.mended.delivered - deliveries.mended.done

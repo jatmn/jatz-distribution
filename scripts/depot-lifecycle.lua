@@ -280,6 +280,9 @@ function depot_lifecycle.add_all()
     end
   end
   for id, trip in pairs(storage.trips) do
+    if trip.state == "returning" then
+      logistics.resume_delivery(id, trip)
+    end
     if trip.search then
       search_again(id, trip)
     end

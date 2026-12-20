@@ -464,38 +464,47 @@ do -- A rerouted freighter promises only what its new provider has unpromised.
   check("promising only the 10 not already promised there", trips[1].planned == 10)
 end
 
-do -- "On its way" means a freighter is bringing the item: not one driving home empty, nor one
-  -- taking its cargo back to the provider.
+do -- Driving home empty does not count as a delivery.
   local logistics = reset()
   local request = supplied(logistics, 5)
   logistics.on_tick()
   answer(logistics, 1, "route")
   local trip = trips_from(request)[1]
-  local fail = defines.behavior_result.fail
   arrive(logistics, trip) -- nothing to load
   check("an empty freighter shows no cargo icon", sprites_on(trip.drone) == "")
   game.tick = 60
   forget_roads()
   logistics.on_tick()
   check("a freighter driving home empty isn't 'on its way'", logistics.get_status(request) ~= "delivering")
-  -- A loaded freighter whose way to the depot is cut takes its cargo back to the provider.
-  local other = trips_from(request)[2] or trips_from(request)[1]
-  other.state = "to-request"
-  other.cargo[1].name, other.cargo[1].count, other.cargo[1].valid_for_read = "a", 10, true
-  logistics.on_ai_command_completed({ unit_number = other.drone.unit_number, result = fail })
-  logistics.failed_commands()
-  check("setup: the loaded freighter heads back to the provider", other.state == "returning")
-  game.tick = 120
+end
+
+for _, changed in ipairs({ false, true }) do
+  -- A saved return may be unloading at the provider. Before 0.1.15 a request
+  -- could also have changed while this load was on the road.
+  local logistics = reset()
+  local request, provider = setup(logistics)
   logistics.on_tick()
-  check("nor is one taking its cargo back", logistics.get_status(request) ~= "delivering")
+  answer(logistics, 1, "route")
+  local trip = trip_of(request)
+  trip.state = "returning"
+  trip.cargo.insert(stack("a", 10))
+  trip.service = { kind = "unloading", since = game.tick }
   local depot = storage.depots[request.unit_number]
-  local missing = logistics.missing(depot)
-  -- Its provider gone, it brings its cargo home after all, and the depot counts it again.
-  local provider = storage.depots[other.provider].entity
-  provider.valid = false
-  logistics.on_object_destroyed({ type = defines.target_type.entity, useful_id = provider.unit_number })
-  check("setup: with its provider gone, it takes its cargo home", other.state == "to-request")
-  check("which the depot counts as coming again", logistics.missing(depot) == missing - 10)
+  if changed then
+    depot.request.item = "b"
+  end
+  logistics.add_all()
+  if changed then
+    check("an obsolete return never delivers the old item", not has_trip(request) and surface.deaths == 1)
+  else
+    check("the saved return changes course", not trip.service and trip.destination.x == request.position.x)
+    check("its full load is reserved again", logistics.missing(depot) == 0)
+    provider.valid = false
+    logistics.on_object_destroyed({ type = defines.target_type.entity, useful_id = provider.unit_number })
+    check("losing its provider cannot cancel the load", trip_of(request) == trip and logistics.missing(depot) == 0)
+    assert(logistics.set_request(request, "b", 10))
+    check("changing the item still destroys the loaded truck", not has_trip(request) and surface.deaths == 1)
+  end
 end
 
 do -- A save from before what freighters bring was filed, with a freighter from the first version
@@ -563,13 +572,16 @@ end
 do -- Freighters bringing an item that doesn't spoil file no spoil tick: their cargo is never read
   -- again until their trip changes.
   local logistics = reset()
-  local request = supplied(logistics, 2)
+  local request, provider = setup(logistics)
+  local stock = script_inventory(1)
+  stock.insert(stack("a", 10))
+  provider.get_inventory = function()
+    return stock
+  end
   logistics.on_tick()
   answer(logistics, 1, "route")
-  local trip = trips_from(request)[1]
-  trip.state = "to-request"
-  trip.cargo[1].name, trip.cargo[1].count, trip.cargo[1].valid_for_read = "a", 10, true
-  trip.cargo[1].spoil_tick = 0
+  local trip = trip_of(request)
+  arrive(logistics, trip)
   logistics.on_ai_command_completed({ unit_number = trip.drone.unit_number, result = defines.behavior_result.fail })
   logistics.failed_commands()
   check("nothing filed to spoil", next(storage.spoiling) == nil)
@@ -1079,15 +1091,17 @@ do -- Removing the destination between a failed command and its deferred callbac
   check("the deferred failure doesn't spill again", cargo_spilled == 10)
 end
 
-do -- A newer command replaces a failed one. Re-planned before the next tick, a
-  -- freighter keeps its new route; the old failure neither sends it back nor puts its provider on
-  -- cooldown. A failed final approach gets just one more try.
+do -- A stale failure is ignored. A current one gives the loaded truck priority over fresh pickups.
   local logistics = reset()
   local request, provider = setup(logistics)
-  local stock = script_inventory(1)
-  stock.insert(stack("a", 10))
+  local stock, chest = script_inventory(1), script_inventory(2)
+  stock.insert(stack("a", 20))
   provider.get_inventory = function()
     return stock
+  end
+  chest.get_insertable_count = request.chest.get_insertable_count
+  request.get_inventory = function()
+    return chest
   end
   logistics.on_tick()
   answer(logistics, 1, "route")
@@ -1100,22 +1114,39 @@ do -- A newer command replaces a failed one. Re-planned before the next tick, a
   local depot = storage.depots[request.unit_number]
   check("re-planned meanwhile, it kept its way home", trip.state == "to-request")
   check("and its provider wasn't put on cooldown", next(depot.cooldowns) == nil)
+  assert(logistics.set_request(request, "a", 20))
+  game.tick = 60
+  forget_roads()
+  logistics.on_tick()
+  check("the stale failure allowed a search for the extra ten", #requests == 2)
   trip.drone.position = { x = trip.destination.x + 0.4, y = trip.destination.y - 0.7 }
-  local commands = trip.drone.commands
-  local before = #commands
-  logistics.on_ai_command_completed({ unit_number = trip.drone.unit_number, result = fail })
-  logistics.failed_commands()
-  check(
-    "a missed turn at the depot retries the drive without starting service",
-    #commands == before + 1
-      and commands[#commands].destination == trip.destination
-      and trip.state == "to-request"
-      and not trip.service
-      and next(depot.cooldowns) == nil
-  )
-  arrive(logistics, trip, fail)
-  check("a second failure sends it back", trip.state == "returning")
-  check("and puts its provider on cooldown", next(depot.cooldowns) ~= nil)
+  for attempt = 1, 2 do
+    local commands = trip.drone.commands
+    local before = #commands
+    arrive(logistics, trip, fail)
+    check("it stops between retries", commands[#commands].type == defines.command.stop)
+    arrive(logistics, trip) -- completing that stop cannot deliver across the gap
+    if attempt == 1 then
+      answer(logistics, 2, "route")
+    end
+    game.tick = game.tick + 60
+    logistics.on_tick()
+    check(
+      "a missed turn retries the requester",
+      #commands == before + 2 and commands[#commands].destination.x == request.position.x
+    )
+    check(
+      "no remote unload or new pickup",
+      not trip.service and chest.is_empty() and #trips_from(request) == 1 and #requests == 2
+    )
+    check("the ten stay reserved", logistics.missing(depot) == 10 and next(depot.cooldowns) == nil)
+  end
+  arrive(logistics, trip)
+  check("the original load arrived intact", chest.get_item_count("a") == 10 and #surface.spilled == 0)
+  game.tick = game.tick + 60
+  forget_roads()
+  logistics.on_tick()
+  check("dispatch resumes for the balance", #requests == 3)
 end
 
 do -- The slot holds 100 freighters, counting freighters out.
@@ -2188,6 +2219,12 @@ do -- Fluid that no longer fits waits. Only a lost route sends the load back.
   request.held.name, request.held.amount = "steam", 100 -- another fluid got in meanwhile
   arrive(logistics, trip)
   check("the full load waits", trip.service and trip.fluid.amount == 750)
+  logistics.on_ai_command_completed({ unit_number = trip.id, result = defines.behavior_result.fail })
+  logistics.failed_commands()
+  check(
+    "a failed wait keeps the truck at the tank",
+    trip.service and trip.fluid.amount == 750 and provider.held.amount == 250
+  )
   game.tick = 60
   logistics.on_tick()
   check("the panel says to empty the tank", logistics.get_status(request) == "other-fluid")
@@ -2210,9 +2247,11 @@ do -- Fluid that no longer fits waits. Only a lost route sends the load back.
   trip = trips_from(request)[1]
   arrive(logistics, trip)
   arrive(logistics, trip, defines.behavior_result.fail)
-  check("a loaded freighter whose way is lost brings the fluid back", trip.state == "returning")
+  game.tick = 660
+  logistics.on_tick()
+  check("a blocked route keeps the water aboard", trip.fluid.amount == 750 and trip.destination.x == request.position.x)
   arrive(logistics, trip)
-  check("into the provider", provider.held.amount == 1000)
+  check("the water reaches the original tank", request.held.amount == 750 and provider.held.amount == 250)
 end
 
 do -- A liquid request depot mined: its freighters go to the miner, its truck chest goes.

@@ -1023,6 +1023,7 @@ local function lifecycle_consistent()
   local movements = {
     departing = true,
     road = true,
+    ["waiting-for-road"] = true,
     ["approaching-tunnel"] = true,
     ["waiting-at-tunnel"] = true,
     underground = true,

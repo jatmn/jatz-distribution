@@ -41,13 +41,13 @@ Branch `cursor/panel-refresh-0a5a` (PR #170), rebased onto `main` after #177 spl
 
 ## Missed turns, blocked deliveries and depot removal (December 20, 2026)
 
-In a 10,600-tick replay on Quinityn, a fast freighter missed the turn into a one-tile loading bay. On `2343bf4` it returned to a full provider and dropped 1,200 copper plates. With the fix, the same freighter reached the bay five ticks after the failed command and delivered all 1,200 plates. Neither run left a wreck. The replay used Space Age and the save's versions of Yuoki, Yuoki Engines and Yuoki Quinityn, with other third-party mods omitted.
+In a 10,600-tick replay on Quinityn, a fast freighter missed the turn into a one-tile loading bay. On `2343bf4` it returned to a full provider and dropped 1,200 copper plates. With the fix the same truck stopped, retried the turn and delivered all 1,200 plates. Neither run left a wreck. The replay used Space Age and the save's versions of Yuoki, Yuoki Engines and Yuoki Quinityn, with other third-party mods omitted.
 
-Factorio 2.1.28 headless on Linux passed the packaged mod in the base game and Space Age. After a forced failure on the last tile, a freighter carrying equipped armor retried the approach, waited through repeated unload attempts and delivered the armor with the equipment intact. Changing the request killed an empty truck and robots replaced it. Removing a depot halfway through the return trip dropped all ten wooden chests by the truck and left only the two parked freighters at the depot.
+Factorio 2.1.28 headless on Linux passed the packaged mod in the base game and Space Age. The same loaded truck waited through a six-second road closure and delivered all 20 gears after repair. A freighter carrying equipped armor retried a failed approach, waited for space and delivered the armor intact. Changing the request killed an empty truck and robots replaced it. Removing a depot mid-trip dropped all ten wooden chests beside the truck and left only the two parked freighters at the depot.
 
-The Lua 5.2 tests confirmed that a stale failure has no effect and that a second failed approach sends the loaded freighter back and puts the provider on cooldown. They also cover partial unloads, late route answers, storage and liquid retries, quantity edits, quality changes, removal in both endpoint orders and item conservation.
+The Lua 5.2 tests covered repeated route failures, a late pickup search answer, priority until unloading finishes, interrupted fluid stops and continued delivery after the provider disappears. A saved provider return resumed delivery when the request matched and ended when the requested item had changed.
 
-The standard in-game benchmark delivered 265,200 items per minute before and after. Median update time was 1.191 ms before and 1.203 ms after across three runs each.
+The standard in-game benchmark delivered 265,200 items per minute before and after. Median update time was 1.208 ms before and 1.195 ms after across three runs each.
 
 ## Release tooling (December 8, 2026)
 

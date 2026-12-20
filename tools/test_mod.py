@@ -116,7 +116,7 @@ EXPECTED = {'recipes': RECIPES,
             # Cargo keeps item data; a full request depot fetches nothing; a freighter killed by a
             # script is lost and replaced by robots, never put back for free; robots repair a damaged
             # freighter; a changed request doesn't load the old item; cargo cut off from its
-            # destination goes back to the provider; only the orphaned delivery spills; requests are
+            # destination arrives after road repair; only the orphaned delivery spills; requests are
             # validated, cloned and cleared; road is laid on ground but not water.
             'armor_equipment': 1, 'full_status': 'full', 'full_provider_left': 50,
             'redelivered_after_destroy': 30, 'destroyed_replacement_requested': 1, 'destroyed_restocked': 3,
@@ -129,7 +129,7 @@ EXPECTED = {'recipes': RECIPES,
             # robots emptied.
             'deconstructing_reached_provider': False, 'deconstructing_provider_left': 20,
             'deconstructing_received': 0, 'deconstructing_still_marked': True,
-            'cut_returned': 30, 'cut_received': 0, 'cut_status': 'unreachable',
+            'cut_provider_left': 10, 'cut_received': 20, 'cut_status': 'satisfied',
             'spilled': 0, 'bad_item_rejected': True, 'refused_request_kept': True, 'cloned_request': 'wood x5', 'request_cleared': True, 'road_on_grass': True,
             'road_on_water': False,
             # Road stacks to 250, and a rocket lifts 2 stacks of it: the startup settings' defaults.
