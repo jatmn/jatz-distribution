@@ -46,6 +46,15 @@ function state.wait_to_unload(trip, depot)
   end
 end
 
+-- Keep the recovered load first in line through replans, fuel stops and partial unloads.
+function state.prioritize_delivery(trip, depot)
+  if not trip.retrying_delivery then
+    trip.retrying_delivery = true
+    depot.retrying_deliveries = (depot.retrying_deliveries or 0) + 1
+    state.cancel_search(depot)
+  end
+end
+
 function state.travel(trip)
   if trip.service and trip.service.blocked then
     local depot = storage.depots[trip.request]
@@ -141,6 +150,12 @@ end
 -- Detach before destroying engine objects: their later destruction events become no-ops.
 function state.finish(trip, id, promise)
   storage.trips[id] = nil
+  if trip.retrying_delivery then
+    local depot = storage.depots[trip.request]
+    if depot then
+      depot.retrying_deliveries = depot.retrying_deliveries - 1
+    end
+  end
   promise(trip, true)
   state.clear_route_search(trip)
   state.move(trip, "ended")

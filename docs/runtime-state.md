@@ -16,10 +16,11 @@ and `scripts/routes.lua` use the same transitions when they start, finish or inv
 | Dimension | Representation | States and data |
 | --- | --- | --- |
 | Vehicle | `depot.maglev`, `trip.maglev` | True selects Vortizer items, units and searches. Absent on ground fleets and older saves. A depot can switch types only after its fleet empties. |
-| Mission | `trip.state` | `to-provider`, `to-request`, `returning`; provider/request IDs and item remain on the trip |
+| Mission | `trip.state` | `to-provider` or `to-request`. Provider and request IDs and the item remain on the trip. |
 | Search | `owner.search` (trip or depot) | absent = idle; `{kind = provider/fuel, phase = pending/retry, token, since}`; only pending owns a token; a trip's pending search may hold `again` (see `ask_again`). The search itself is a separate table, in `storage.searches` by path request or in `storage.road_answers` |
 | Service | `trip.service` | absent = no service stop; `{kind = loading/unloading/refueling, since}`, only while `movement` is `road`; the engine’s timed command controls completion. A blocked unload sets `service.blocked` once and holds one count in `depot.blocked_unloads` until `travel` clears the stop. |
-| Movement | `trip.movement` | `departing`, `road`, `approaching-tunnel`, `waiting-at-tunnel`, `underground`, `exiting-tunnel`, `ended` |
+| Movement | `trip.movement` | `departing`, `road`, `waiting-for-road`, `approaching-tunnel`, `waiting-at-tunnel`, `underground`, `exiting-tunnel`, `ended` |
+| Delivery retry | `trip.retrying_delivery` | A failed loaded drive sets `road_cut` for the next staggered replan. `prioritize_delivery` cancels pending pickups and counts this trip once in `depot.retrying_deliveries`. Only `finish` releases its count, even after further retries, refueling or partial unloads. |
 | Tunnel | `trip.tunnel` | entry/exit, portal IDs, length and orientation, present only during approach/wait/crossing |
 | Plan | `trip.plan`, `trip.planning` | `plan = {to, hops, step}`: the tunnels to its destination in turn (`tunnels.plan`), absent for no tunnels or unknown; `planning = {to, token, since}` while it waits for road lengths to be measured, cleared by `drive`, `begin_search` and `clear_route_search` |
 | Road cut | `trip.road_cut` | `true` from road removed on its surface (`on_roads_changed`, which also clears `plan` and `origin`) until it plans again (`logistics.replan_cut`, after `cut_quiet` ticks without removals); a `planning` trip's `SEARCH_TIMEOUT` re-plan waits for it. On a surface with tunnels and with the removed tiles known, a trip with a plan or standing at a depot is left alone when the tiles cannot have been on its remaining roads (`tunnels.untouched`) |
@@ -39,6 +40,9 @@ constraints, not substitutes for movement or search state.
 stateDiagram-v2
     [*] --> departing
     departing --> road: fuel decision allows departure
+    road --> waiting_for_road: loaded drive fails
+    approaching_tunnel --> waiting_for_road: loaded approach fails
+    waiting_for_road --> road: retry from current position
     road --> approaching_tunnel: route requires a tunnel
     approaching_tunnel --> waiting_at_tunnel: sticker prevents repaint
     waiting_at_tunnel --> underground: sticker gone, timed command installed
@@ -108,8 +112,10 @@ These keep their own representations, with no second framework or duplicate save
 
 ## Save compatibility
 
-Configuration setup migrates trips before depot cleanup can inspect them, restarting outstanding
-searches but keeping the engine's current service/tunnel command. Migration
+Configuration setup upgrades trip fields before depot cleanup and restarts outstanding searches.
+An old `returning` trip resumes delivery to its storage depot or matching requester, replacing even
+a pending unload at the provider. A missing destination or cleared or changed item or fluid ends
+the trip. A tunnel crossing already underway finishes before changing course. Migration
 removes `searching`, `search_token`, `fuel_search`, `loading`, `departing`, `coming_out`,
 `refueled`, `tunnel.under` and `tunnel.started`. The trip version prevents repeated conversion.
 Legacy `freighter_target` becomes a replenishment record; old road `false` tombstones become

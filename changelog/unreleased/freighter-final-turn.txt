@@ -1,0 +1,2 @@
+  Bugfixes:
+    - Loaded freighters keep their cargo and retry the route to the requester after a missed turn or broken road. The requester pauses new pickups until they finish delivering.

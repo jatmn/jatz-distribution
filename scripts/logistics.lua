@@ -20,9 +20,9 @@
 -- pathfinder keeps them on roads; both loading zones must be road for a trip to start.
 --
 -- Cargo travels as real item stacks in a script inventory, so item data (equipment in armor,
--- spoilage, health) arrives intact. If the way back is lost, the freighter returns its cargo to
--- the provider; only when that fails too is the cargo left on the ground, marked for
--- deconstruction. A freighter killed by enemies is lost with its cargo, like any destroyed
+-- spoilage, health) arrives intact. A loaded freighter keeps trying to reach its request depot
+-- and waits there for room. The depot holds new pickups until the blocked delivery finishes.
+-- A freighter killed by enemies is lost with its cargo, like any destroyed
 -- vehicle, and its depot asks construction robots for a replacement (a player can put one in by
 -- hand instead); otherwise every freighter goes back into its depot's slot when its trip ends.
 --
@@ -223,9 +223,8 @@ logistics.status = {
   no_trash = "no-trash",
 }
 
--- Trip states: driving out to the provider, bringing cargo to the request depot, or taking cargo
--- back to the provider after the way to the request depot was lost.
-local TO_PROVIDER, TO_REQUEST, RETURNING = "to-provider", "to-request", "returning"
+-- A freighter goes to a provider for pickup and drives home to its requester.
+local TO_PROVIDER, TO_REQUEST = "to-provider", "to-request"
 
 -- Defined further down; dispatch, the search and on_tick need them first.
 local end_trip, set_off, target, upgrade, burn
@@ -2200,8 +2199,11 @@ local function dispatch(depot)
     depot.status = other_fluid and logistics.status.other_fluid or logistics.status.full
     return
   end
-  -- "On its way" only while a freighter is bringing some of the requested item: not one taking
-  -- cargo back to its provider, nor one driving home empty.
+  if (depot.retrying_deliveries or 0) > 0 then
+    depot.status = logistics.status.delivering
+    return
+  end
+  -- A freighter driving home empty doesn't count as a delivery.
   local out = (collecting and next(trips_of(depot)) ~= nil) or (not collecting and ledger.committed(depot) > 0)
   if not collecting and wanted <= 0 then
     depot.status = out and logistics.status.delivering
@@ -2870,29 +2872,42 @@ local function arrived_at_request(id, trip, depot)
   logistics.service_stop(trip)
 end
 
-local function returned_to_provider(id, trip)
-  local provider = depot_entity(trip.provider)
-  if provider then
-    if trip.fluid then
-      transfer.unload_fluid(trip, provider)
-    else
-      transfer.unload(trip.cargo, inventory(provider))
-    end
+-- Older saves may have a load already on its way back to the provider, even standing
+-- there about to unload. Replace that command and restore the incoming reservation.
+function logistics.resume_delivery(id, trip)
+  local depot = storage.depots[trip.request]
+  -- Older releases kept trips alive across request changes. Storage collectors
+  -- have no item request and still need to bring their haul home.
+  local request = depot and depot.request
+  if not (depot and depot.entity.valid and (depot.role == "storage" or (request and request.item == trip.item))) then
+    transfer.spill(trip)
+    return lose(id, trip)
   end
-  transfer.spill(trip, provider and (loading_tile(provider)) or nil)
-  end_trip(id, trip)
+  lifecycle.mission(trip, TO_REQUEST, promise)
+  lifecycle.prioritize_delivery(trip, depot)
+  trip.origin, trip.plan = nil, nil
+  if not trip.search then
+    drive(trip, target(trip))
+  end
 end
 
--- The way was lost (no road route, or road removed on the way): don't try this provider again
--- for a while, and bring any cargo back to it, or leave it where the freighter stands.
 local function route_failed(id, trip, depot)
+  if depot and trip.state == TO_REQUEST and not cargo_empty(trip) then
+    if trip.service then
+      -- Already at the requester. A failed wait must not send it driving again.
+      lifecycle.wait_to_unload(trip, depot)
+      return logistics.service_stop(trip)
+    end
+    -- A missed turn and a broken road both need a new route from where it stopped.
+    -- Use the staggered road-cut check so a persistent gap cannot retry every tick.
+    lifecycle.prioritize_delivery(trip, depot)
+    lifecycle.move(trip, "waiting-for-road")
+    trip.origin, trip.plan, trip.road_cut = nil, nil, true
+    return logistics.command(trip, { type = defines.command.stop, distraction = defines.distraction.none })
+  end
+  -- An unsuccessful pickup can still put its provider on cooldown.
   if depot then
     depot.cooldowns[trip.provider] = game.tick + RETRY_TICKS
-  end
-  local provider = depot_entity(trip.provider)
-  if trip.state == TO_REQUEST and provider and not cargo_empty(trip) then
-    lifecycle.mission(trip, RETURNING, promise)
-    return drive(trip, (loading_tile(provider)))
   end
   transfer.spill(trip)
   end_trip(id, trip)
@@ -3044,7 +3059,7 @@ function logistics.on_ai_command_completed(event)
   -- A command replaced by a newer one (see replan) is not the end of anything, and a freighter
   -- waiting for a reroute search has nowhere to arrive (unless under ground, whose failed wait is
   -- acted on below).
-  if (trip.search or trip.planning) and trip.movement ~= "underground" then
+  if (trip.search or trip.planning or trip.movement == "waiting-for-road") and trip.movement ~= "underground" then
     return
   end
   upgrade(trip)
@@ -3089,10 +3104,8 @@ function logistics.on_ai_command_completed(event)
     logistics.service_stop(trip)
   elseif trip.state == TO_PROVIDER then
     arrived_at_provider(id, trip, depot)
-  elseif trip.state == TO_REQUEST then
-    arrived_at_request(id, trip, depot)
   else
-    returned_to_provider(id, trip)
+    arrived_at_request(id, trip, depot)
   end
 end
 
@@ -3286,15 +3299,6 @@ local function depot_removed(id)
     upgrade(trip)
     if not trip.drone.valid then
       end_trip(trip_id, trip)
-    elseif trip.provider == id and trip.state == RETURNING then
-      -- Bringing cargo back to a provider that is gone: try the request depot again.
-      if depot_entity(trip.request) then
-        lifecycle.mission(trip, TO_REQUEST, promise)
-        replan(trip)
-      else
-        transfer.spill(trip)
-        end_trip(trip_id, trip)
-      end
     elseif trip.provider == id and trip.state == TO_PROVIDER then
       reroute(trip_id, trip)
     elseif trip.refuel == id then
