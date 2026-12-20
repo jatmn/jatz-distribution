@@ -4,6 +4,8 @@ The latest test result for each area of the mod. When you test an area again, re
 
 ## Space platform freight (December 19, 2026)
 
+On an L-shaped magnetic road, a Vortizer with 100 kJ ran dry returning with a copper plate. On `b5fa03c` it failed the eastbound heading check at tick 710. With the correction it faced east within half a sprite direction throughout the sampled tile and delivered the plate. A longer headless run measured 180° south and 90° east on the two straight sections at a crawl speed of 0.0066 tiles per tick.
+
 Factorio 2.1.25 headless on Linux passed the packaged 0.1.15 development build with and without Space Age. The base game had no maglev settings or prototypes. The Space Age run checked the technology, science cost, two recipe unlocks, English names, bills of materials and startup defaults. Platform assemblers crafted both products. On Nauvis, player settings paste and handcrafting failed for both recipes, including with planetary use enabled.
 
 A separate headless scenario compared 16 deliveries by normal-quality Quinityns on Nauvis and Vortizers on a platform. Both fleets changed speed in transit at levels 1, 4 and 6, reaching 1.2, 1.8 and 2.2 times base speed. Each trip kept its original load. At capacity levels 0, 1 and 10, each fleet delivered 200, 300 and 1,200 iron plates per trip or 750, 1,125 and 4,500 water.

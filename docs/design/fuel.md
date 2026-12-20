@@ -35,6 +35,8 @@ Every leg goes through `set_off`. A tank short of the leg (`FUEL_MARGIN`, plus `
 
 A dry tank (`trip.dry`) slows the unit to `DRY_SPEED` (`LuaEntity::speed`, writable for units in 2.1) and it looks for fuel or crawls on, so a freighter is never stranded.
 
+At crawl speed a Vortizer can turn towards the centre of the next tile without moving sideways. Its sideways step rounds down to zero. Once a second, `check_trip` compares the positions already sampled for fuel. If the Vortizer moved along just one axis, it centres the unit on the other axis within the same tile. A successful correction also updates `trip.at` so the next sample starts there. Factorio still steers through bends.
+
 ## Showing fuel
 
 A freighter out shows its fuel on hover (`LuaEntity::custom_status`), written only on change (`trip.fuel_shown`).
