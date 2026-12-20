@@ -80,6 +80,8 @@ In a [Blueprint Sandboxes](https://mods.factorio.com/mod/blueprint-sandboxes) la
 
 ## Road tunnels
 
+[![A copper shipment leaving the right portal of a tunnel under four belts](../portal/images/road-tunnel.jpg)](../portal/gallery/01c-road-tunnel.png)
+
 Quinityns can drive under buildings and cliffs using road tunnels. Tunnels work like underground belts. Vortizers need a continuous magnetic surface to travel.
 
 - A road tunnel is one tile wide and two deep. Build one at the end of a road, its mouth to the road: the tile in front of it must be road. Build a second one facing it, up to 18 tiles away, at the end of the other road. Each craft makes two.

@@ -1,4 +1,4 @@
-[![The eight-wheel Quinityn on the left and the wheel-free Vortizer with its exposed copper coil on the right](images/freighters.png)](images/freighters.png)
+[![A Quinityn on ordinary road at left and a Vortizer on magnetic road at right](images/freighters.png)](images/freighters.png)
 
 **Heavy freighters. Your roads. A factory that supplies itself.**
 
@@ -12,9 +12,9 @@ Jat'z Distribution is a road logistics system for **Factorio 2.1**, inspired by 
 - **Scale** to hundreds of depots and thousands of freighters, with the work spread evenly over every second.
 - **Run over** biters that get in the way of a ground delivery.
 
-[![Quinityn freighters collecting cargo from provider depots in game](images/jatz-distribution-in-game.gif)](images/jatz-distribution-in-game.gif)
+[![Two deliveries in parallel, a Quinityn carrying copper through a tunnel and a Vortizer carrying sulfur on a space platform](images/jatz-distribution-in-game.gif)](images/jatz-distribution-in-game.gif)
 
-*Watch the Quinityns choose a provider in this 87-second recording. The provider on the left looks closer, but its road winds a long way round. The freighters take the shorter road. Click for full size.*
+*Watch both freighters leave the blue request depots on the right. On the return trip, the Quinityn carries copper plates under four belts and the Vortizer brings sulfur back across the platform.*
 
 **[Player guide](../docs/guide.md)** · **[Report a bug](https://github.com/jatmn/jatz-distribution/issues)** · **[Source code](https://github.com/jatmn/jatz-distribution)**
 
@@ -55,16 +55,16 @@ You'll feel at home: roads, provider and request depots, buffers, fluids and fue
 
 Both fleets use the same 3×3 depots. Turn the loading zone sign toward the road. A ground depot lays ordinary road under its sign if needed. On a platform, pave the sign yourself with magnetic road.
 
-[![Seven depots on ordinary road, item depots on the left, liquid depots and the fuel depot on the right](images/depots-on-road.jpg)](gallery/01-depots-on-road.png)
+[![All eight depots facing the road, with three Quinityns between the rows](images/depots-on-road.jpg)](gallery/01-depots-on-road.png)
 
-*The top row faces north and the bottom row faces south. Look for the loading zone signs along the road. The storage depot was added later.*
+*Across the top, from left to right, are the provider, request, buffer and storage depots. Below the road are fuel, liquid provider, liquid request and liquid buffer. Each sign marks a loading zone.*
 
 | Depot | What it does |
 | --- | --- |
 | **Provider** (red) | Offers its items to freighters |
 | **Request** (blue) | Keeps an item in stock. Holds up to 100 freighters of its own |
 | **Buffer** (green) | Stocks an item from providers, close to where it's needed |
-| **Storage** | Collects unrequested items from item request and buffer depots and offers its stock to freighters |
+| **Storage** (yellow) | Collects unrequested items from item request and buffer depots and offers its stock to freighters |
 | **Fuel** (amber) | Freighters fill up here with any fuel item, or any burnable fluid piped in |
 | **Liquid provider** | Offers fluids to freighters |
 | **Liquid request** | Keeps a fluid in stock. Fluids keep their temperature on the way |
@@ -90,9 +90,17 @@ The Quinityn sets off, loads up and brings the goods home. If a delivery stalls,
 
 ---
 
+## Road tunnels
+
+[![A Quinityn emerging from the right tunnel portal with copper plates after crossing under four belts](images/road-tunnel.jpg)](gallery/01c-road-tunnel.png)
+
+Keep the belts running straight. Place a [road tunnel](../docs/guide.md#road-tunnels) at each end of the gap, with each ramp opening onto the road. A Quinityn can cross under up to 18 tiles of belts, buildings or cliffs.
+
+---
+
 ## Vortizer freighter (Space Age)
 
-[![Night render of a Vortizer on a magnetic road with copper coils and striped edges](gallery/01b-magnetic-road.jpg)](../assets/maglev/masters/night.png)
+[![Blue lights under a Vortizer on a magnetic road at dusk](gallery/01b-magnetic-road.jpg)](gallery/01b-magnetic-road.jpg)
 
 Research [**Maglev freight**](../docs/guide.md#space-platform-freight) to unlock the Vortizer and its magnetic roads. Both are **platform-only by default**. You can enable planetary use in startup settings, but crafting always requires a space platform.
 
@@ -104,13 +112,11 @@ Every recipe uses things you can already make when its research finishes. Click 
 
 **Item and fuel depots** (Freight system)
 
-[![Factoriopedia recipes for the provider, request, buffer and fuel depots](images/recipes-depots.jpg)](images/recipes-depots.jpg)
+[![Factoriopedia recipes for the provider, request, buffer, storage and fuel depots](images/recipes-depots.jpg)](images/recipes-depots.jpg)
 
-The Storage depot takes one steel chest, one transport belt, six iron gears, four electronic circuits and four stone bricks.
+**Quinityn freighter and ordinary road** (Freight system), **road network monitor** and **road tunnels** (separate research)
 
-**Quinityn freighter and ordinary road** (Freight system) and **road network monitor** (separate research)
-
-[![Factoriopedia recipes for the Quinityn freighter, its Space Age carbon version, road and the road network monitor](images/recipes-freighter-road-monitor.jpg)](images/recipes-freighter-road-monitor.jpg)
+[![Factoriopedia recipes for the Quinityn freighter, its Space Age carbon version, road, the road network monitor and a pair of tunnel portals](images/recipes-freighter-road-monitor.jpg)](images/recipes-freighter-road-monitor.jpg)
 
 The 5 coal in a Quinityn fills its first tank. With **Space Age**, the alternative recipe uses 10 carbon for planets without coal. Both recipes make the same eight-wheel Quinityn.
 
@@ -119,6 +125,8 @@ After researching **Road tunnels**, use 20 stone bricks, 10 steel plates and 10 
 **Maglev freight** (Space Age, platform assembly only)
 
 > Originally designed for cargo handling aboard the merchant vessel Vortizer. Rated for continuous industrial service. Passenger evacuation is excluded under the terms of your contract.
+
+[![Factoriopedia recipes for magnetic road and the Vortizer freighter](images/recipes-maglev.jpg)](images/recipes-maglev.jpg)
 
 | Product | Ingredients | Time |
 | --- | --- | --- |
@@ -203,7 +211,7 @@ Vortizers burn fuel too. Give each magnetic network a fuel depot of its own. Try
 - **[Mining Drones](https://mods.factorio.com/mod/Mining_Drones)**, **[Mining Drones 2 Remastered](https://mods.factorio.com/mod/Mining_Drones_Remastered)** and **[Mining Drones Mod](https://mods.factorio.com/mod/Mining_Drones_Mod)**: every mining depot becomes a provider depot for whatever its drones mine.
 - **[Milestones](https://mods.factorio.com/mod/Milestones)** tracks your first Quinityn, 100 Quinityns and 1,000 ordinary road tiles, whichever preset you use.
 
-  ![Milestones announcing it added milestones from Jat'z Distribution](images/milestones.png)
+  ![Milestones Progress panel with goals for one Quinityn, 100 Quinityns and 1,000 road tiles](images/milestones.png)
 - **Overhaul mods:** cargo colors come from game data, not a fixed list, so most items from overhauls such as Bob's and Angel's get a color too. Mods can also declare their items' colors themselves (see below).
 - **Not compatible** with Transport Drones or its forks, since they do the same job. Factorio won't let you enable them together.
 
