@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.1.16](https://github.com/jatmn/jatz-distribution/compare/v0.1.15...v0.1.16) (2026-12-20)
+
+
+### Bug Fixes
+
+* keep bay steering off ordinary freighter commands ([b54d9b5](https://github.com/jatmn/jatz-distribution/commit/b54d9b54dad911c05bca69776cfd5803508cb5bd))
+* keep dry Vortizers facing along straight magnetic roads ([f215dbb](https://github.com/jatmn/jatz-distribution/commit/f215dbb0ea7b89b30a7df18ed2a021283cdb53b3))
+* keep dry Vortizers facing along straight magnetic roads ([473928f](https://github.com/jatmn/jatz-distribution/commit/473928f9a8ace8fa267d5405347c22a21eeb2f1c))
+* keep loaded freighters committed to their requester ([7a8447a](https://github.com/jatmn/jatz-distribution/commit/7a8447afeb364eba2ad9e13772cd04ad74c819b5))
+* keep loaded freighters committed to their requester ([044ef24](https://github.com/jatmn/jatz-distribution/commit/044ef2444769ea14a1bd3ca80a006ab595126499))
+* keep Quinityn validation independent of the sprite packager's root ([0c1d515](https://github.com/jatmn/jatz-distribution/commit/0c1d51559986af11357d708a5c4a630b97a10afa))
+* keep Quinityn validation independent of the sprite packager’s root ([cbd6a52](https://github.com/jatmn/jatz-distribution/commit/cbd6a527541328087be783605b80042107756353))
+* line up freighters for one-tile loading bays ([00fc25a](https://github.com/jatmn/jatz-distribution/commit/00fc25a8fbb7ae3b7b8878960c6e519677359466))
+* line up freighters for one-tile loading bays ([75fbe9d](https://github.com/jatmn/jatz-distribution/commit/75fbe9d3558ad759b7f1a12779facfbe4336fcec))
+* retry a missed final turn into a depot ([c26c7bc](https://github.com/jatmn/jatz-distribution/commit/c26c7bc6ed3c663f4b1f9f5c5ac88922e79f22b1))
+
+
+### Documentation
+
+* explain how to set up both freighter types ([1640ab7](https://github.com/jatmn/jatz-distribution/commit/1640ab7c3868ac509a149edd60e1c5da828a780a))
+* record the Quinityn validator regression check ([5dcbc3e](https://github.com/jatmn/jatz-distribution/commit/5dcbc3e86c58f18f39c546a6becce62ff84ff6e1))
+* refresh in-game media and show road tunnels ([2343bf4](https://github.com/jatmn/jatz-distribution/commit/2343bf4907b51b8172be3ddaab422c6f0bd23b89))
+* refresh in-game media and show road tunnels ([bb80a14](https://github.com/jatmn/jatz-distribution/commit/bb80a14d2d6a1cea0c9e0a0c79ade9d6621924dc))
+
 ## [0.1.15](https://github.com/jatmn/jatz-distribution/compare/v0.1.14...v0.1.15) (2026-12-20)
 
 
