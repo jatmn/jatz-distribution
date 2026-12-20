@@ -14,8 +14,6 @@ Jat'z Distribution is a road logistics system for **Factorio 2.1**, inspired by 
 - **Scale** to hundreds of depots and thousands of freighters, with the work spread evenly over every second.
 - **Run over** biters that get in the way of a ground delivery.
 
-**Building in orbit?** [Set up your first Vortizer delivery](docs/guide.md#space-platform-freight) with three depots and one batch of magnetic road.
-
 [![Quinityn freighters collecting cargo from provider depots in game](portal/images/jatz-distribution-in-game.gif)](portal/images/jatz-distribution-in-game.gif)
 
 *Watch the Quinityns choose a provider in this 87-second recording. The provider on the left looks closer, but its road winds a long way round. The freighters take the shorter road. Click for full size.*
@@ -96,17 +94,11 @@ The Quinityn sets off, loads up and brings the goods home. If a delivery stalls,
 
 ---
 
-## Your first Vortizer delivery
+## Vortizer freighter (Space Age)
 
-With **Space Age**, research **Maglev freight** after Freight system, Space platform, Electric engine and Space science pack. Ship any missing parts up by rocket. Use an assembling machine **on the platform** to make a Vortizer and ten magnetic road tiles.
+[![Night render of a Vortizer on a magnetic road with copper coils and striped edges](portal/gallery/01b-magnetic-road.jpg)](assets/maglev/masters/night.png)
 
-[![A Vortizer on a wide magnetic road with recessed copper coils and striped outer edges at night](portal/gallery/01b-magnetic-road.jpg)](assets/maglev/masters/night.png)
-
-*Night render of a magnetic junction. One tile is wide enough for a Vortizer. On wider roads the caution stripes follow the outside edge.*
-
-Follow the [ten-tile layout](portal/images/platform-route.jpg). Pave each loading zone over platform foundation. Stock the provider with 100 iron plates, the fuel depot with carbon and the platform hub with a Vortizer.
-
-In remote view, open the request depot. Hover over **Freighters**, press **Q** for the ghost and **right-click** the slot to order one Vortizer. A left-click with the ghost orders a full slot. Request 100 iron plates and watch the Vortizer bring them back. The [platform guide](docs/guide.md#space-platform-freight) has the recipes and step-by-step layout.
+Research [**Maglev freight**](docs/guide.md#space-platform-freight) to unlock the Vortizer and its magnetic roads. Both are **platform-only by default**. You can enable planetary use in startup settings, but crafting always requires a space platform.
 
 ---
 

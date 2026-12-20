@@ -26,17 +26,12 @@ blender -b assets/maglev/source/truss.blend --python-exit-code 1 -P assets/magle
 convert .local/freighters.png -strip -define png:compression-level=9 portal/images/freighters.png
 ```
 
-The two Vortizer gallery pictures are Blender renders. The description uses the same JPEGs and links to the full PNGs. After changing the [maglev renders](../assets/maglev/README.md), depot sprites or loading zone sign, regenerate these three pictures from the repository root with ImageMagick 7 and the Lato fonts installed.
+The gallery includes the [daylight](gallery/01a-vortizer.jpg) and [night](gallery/01b-magnetic-road.jpg) renders. The README and description also show the night scene. After updating the [Blender renders](../assets/maglev/README.md), export both JPEGs from the repository root with ImageMagick 7.
 
 ```sh
-bash portal/render-vortizer.sh
+magick assets/maglev/masters/day.png -strip -sampling-factor 4:4:4 -quality 91 portal/gallery/01a-vortizer.jpg
+magick assets/maglev/masters/night.png -strip -sampling-factor 4:4:4 -quality 91 portal/gallery/01b-magnetic-road.jpg
 ```
-
-| Picture | Source |
-| --- | --- |
-| [Vortizer by day](gallery/01a-vortizer.jpg) | [Daylight render](../assets/maglev/masters/day.png) of the cab, copper winding and induction rails |
-| [Magnetic junction at night](gallery/01b-magnetic-road.jpg) | [Night render](../assets/maglev/masters/night.png) of the single lane joining a three-tile road |
-| [First route diagram](images/platform-route.jpg) | South-facing depot sprites, the loading zone sign and magnetic road tiles. Keep the sign positions and quantities in sync with the [walkthrough](../docs/guide.md#space-platform-freight) |
 
 The remaining pictures come from in-game screenshots (Factorio 2.1.24, graphical client, unless noted).
 
@@ -63,7 +58,7 @@ The gallery opens with the ground depots and the two Vortizer renders, followed 
 5. The technology tree.
 6. A freighter driving through biters.
 7. A road tunnel's two portals with a Quinityn going underground.
-8. The platform route in game with a loaded Vortizer returning to the request depot and its fleet slot visible.
+8. A loaded Vortizer on a space platform.
 9. The Maglev freight and shared upgrade technologies with Space Age enabled.
 
 ## Checking and previewing

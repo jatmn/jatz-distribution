@@ -1,6 +1,6 @@
 # Player guide
 
-Start with [a Quinityn delivery on the ground](../README.md#up-and-running-in-five-steps) or [a Vortizer delivery on a space platform](#space-platform-freight). Both fleets use the same depots, fuel and upgrades. Each needs its own roads.
+[Quinityns](../README.md#up-and-running-in-five-steps) use ordinary roads. [Vortizers](#space-platform-freight) use magnetic roads and require Space Age. Both fleets use the same types of depots, fuel and upgrades.
 
 - [Research](#research)
 - [Roads](#roads)
@@ -54,25 +54,14 @@ With [Asphalt Roads Patched](https://mods.factorio.com/mod/AsphaltRoadsPatched) 
 
 > Originally designed for cargo handling aboard the merchant vessel Vortizer. Rated for continuous industrial service. Passenger evacuation is excluded under the terms of your contract.
 
-With Space Age enabled, research **Maglev freight** after Freight system, Space platform, Electric engine and Space science pack. Set up assembling machines aboard the platform. Send up any missing components by rocket. Even if you allow Vortizers on planets, both recipes require a platform. The carbon alternative to the Quinityn recipe still makes a wheeled Quinityn.
+With **Space Age**, research **Maglev freight** after Freight system, Space platform, Electric engine and Space science pack. Vortizers and magnetic roads are for space platforms by default. Both recipes require an assembling machine on a platform, even with planetary use enabled.
 
 | Product | Ingredients | Time |
 | --- | --- | --- |
 | 10 magnetic road tiles | 20 steel plates, 60 copper cables, 5 advanced circuits, 5 batteries | 10 s |
 | 1 Vortizer freighter | 20 low density structures, 10 electric engine units, 10 processing units, 20 batteries, 50 copper cables, 10 carbon | 30 s |
 
-### Move 100 iron plates with one Vortizer
-
-![Diagram of the provider, fuel and request loading zones on tiles 1, 5 and 10 of a straight magnetic road](../portal/images/platform-route.jpg)
-
-1. **Build the lane.** Lay one batch of ten magnetic road tiles in a row on platform foundation. Leave room for the three 3×3 depots above the lane. Place the red provider, amber fuel and blue request depots so their loading zone signs sit on tiles 1, 5 and 10 respectively. A sign beside the lane still needs its own magnetic tile.
-2. **Stock the route.** Use inserters to feed the provider 100 iron plates and the fuel depot 10 carbon. A new Vortizer starts with a full tank. It will stop at the fuel depot on its own when it needs more.
-3. **Order one vehicle.** Put the Vortizer in the platform hub. In remote view, open the blue request depot, hover over its **Freighters** slot and press **Q**. With the Vortizer ghost on your cursor, **right-click the slot once**. Left-clicking with a ghost orders enough to fill the slot, up to 100 vehicles.
-4. **Set the request** to 100 iron plates. The Vortizer heads to the provider, collects the plates and parks at the blue depot after unloading. Take plates out of the depot to send it back for more once the provider restocks.
-
-**Parked but going nowhere?** A platform hub can supply the vehicle before the road is built. Check the marked tile at each end and follow the copper coils all the way between them. Bare foundation, ordinary roads, asphalt and tunnels interrupt the route. Hover over the [status light](#the-status-light) to check the request.
-
-A single tile is wide enough. Wider runs share a striped outside edge. Mining a magnetic tile uncovers the foundation. For fluids, use [liquid depots](#liquid-depots) on the same magnetic road. An asteroid can destroy a Vortizer and its cargo. Keep a spare in the hub so the depot can replace the vehicle.
+Vortizers run only on continuous magnetic road. Pave the marked loading zones over platform foundation and [request a Vortizer](#the-freighter-slot) from the hub. A single lane works for both items and fluids.
 
 ### Startup settings
 

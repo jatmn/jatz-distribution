@@ -12,8 +12,6 @@ Jat'z Distribution is a road logistics system for **Factorio 2.1**, inspired by 
 - **Scale** to hundreds of depots and thousands of freighters, with the work spread evenly over every second.
 - **Run over** biters that get in the way of a ground delivery.
 
-**Building in orbit?** [Set up your first Vortizer delivery](../docs/guide.md#space-platform-freight) with three depots and one batch of magnetic road.
-
 [![Quinityn freighters collecting cargo from provider depots in game](images/jatz-distribution-in-game.gif)](images/jatz-distribution-in-game.gif)
 
 *Watch the Quinityns choose a provider in this 87-second recording. The provider on the left looks closer, but its road winds a long way round. The freighters take the shorter road. Click for full size.*
@@ -92,22 +90,11 @@ The Quinityn sets off, loads up and brings the goods home. If a delivery stalls,
 
 ---
 
-## Your first Vortizer delivery
+## Vortizer freighter (Space Age)
 
-With **Space Age**, research **Maglev freight** after Freight system, Space platform, Electric engine and Space science pack. Ship any missing parts up by rocket. Use an assembling machine **on the platform** to make a Vortizer and ten magnetic road tiles.
+[![Night render of a Vortizer on a magnetic road with copper coils and striped edges](gallery/01b-magnetic-road.jpg)](../assets/maglev/masters/night.png)
 
-[![Diagram of a ten-tile magnetic road with the provider on tile 1, fuel depot on tile 5 and request depot on tile 10](images/platform-route.jpg)](images/platform-route.jpg)
-
-1. **Pave the loading zones.** Lay ten magnetic tiles in a row over platform foundation. Face the three depots toward the road as shown, with their signs on tiles 1, 5 and 10.
-2. **Stock the depots.** Feed 100 iron plates into the red provider and 10 carbon into the amber fuel depot. Put the Vortizer in the platform hub.
-3. **Order one Vortizer.** In remote view, open the blue request depot. Hover over the **Freighters** slot, press **Q** to pick up the ghost and **right-click** the slot once. Left-clicking with the ghost orders enough to fill the slot.
-4. **Request 100 iron plates** at the blue depot. The Vortizer collects the plates, unloads them and parks there until the next request.
-
-For fluids, connect liquid depots to the same magnetic road. Keep every loading zone paved, including the fuel depot's. Ordinary road, asphalt and tunnels can't connect two magnetic lanes.
-
-[![A Vortizer on a wide magnetic road with recessed copper coils and striped outer edges at night](gallery/01b-magnetic-road.jpg)](../assets/maglev/masters/night.png)
-
-*Night render of a magnetic junction. One tile is wide enough for a Vortizer. On wider roads the caution stripes follow the outside edge.*
+Research [**Maglev freight**](../docs/guide.md#space-platform-freight) to unlock the Vortizer and its magnetic roads. Both are **platform-only by default**. You can enable planetary use in startup settings, but crafting always requires a space platform.
 
 ---
 
@@ -137,10 +124,6 @@ After researching **Road tunnels**, use 20 stone bricks, 10 steel plates and 10 
 | --- | --- | --- |
 | 10 magnetic road tiles | 20 steel plates, 60 copper cables, 5 advanced circuits, 5 batteries | 10 s |
 | 1 Vortizer freighter | 20 low density structures, 10 electric engine units, 10 processing units, 20 batteries, 50 copper cables, 10 carbon | 30 s |
-
-[![Daylight view of the Vortizer's exposed copper winding, open frame and three cargo bays](gallery/01a-vortizer.jpg)](../assets/maglev/masters/day.png)
-
-*Vortizer freighter, daylight render. The induction rails under the cab and cargo frame replace the Quinityn's wheels.*
 
 **Liquid depots** (Liquid freight)
 

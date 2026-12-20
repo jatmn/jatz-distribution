@@ -10,7 +10,7 @@ A separate headless scenario compared 16 deliveries by normal-quality Quinityns 
 
 The check mod verified the vehicle icons on all 25 upgrade entries and their effects. The Bonuses panel also showed both vehicles with Vortizers enabled, including with planetary use on. Opting out or disabling Space Age left just the Quinityn in all three places.
 
-The [first platform delivery](guide.md#space-platform-freight) worked in a headless scenario with the provider, fuel and request loading zones on tiles 1, 5 and 10. The hub supplied one Vortizer and kept one spare. With the road built first, the vehicle collected 100 iron plates, delivered them and parked again. With the depots built first, it waited for paving before making the same delivery. Both runs placed the order through the mod API.
+A Vortizer delivered 100 iron plates and parked again whether the hub paved the road before or after supplying the vehicle. On bare foundation, the Vortizer waited for paving.
 
 A platform hub paved 52 tiles and supplied a replacement after a Vortizer was destroyed. The replacement delivered 25 iron plates. An uncommon Vortizer delivered 500 water on a separate three-wide lane. On Nauvis, a depot had a rare Quinityn awaiting pickup when magnetic paving arrived. Its order for one uncommon truck switched to exactly one uncommon Vortizer and the rare Quinityn pickup stayed intact. A break in the route blocked the delivery until repaired. Reloading the same save with planetary use disabled stopped only planetary trips. Disabling the whole feature restored the platform foundation and the original sand on Nauvis.
 
