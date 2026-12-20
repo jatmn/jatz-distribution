@@ -10,11 +10,13 @@ Jat'z Distribution is a road logistics system for **Factorio 2.1**, inspired by 
 - **Haul** two stacks of items or 750 fluid a trip from the start, and up to 12 stacks or 4,500 fluid with research.
 - **Fuel** your fleet with any fuel item or burnable fluid. Freighters top up at fuel depots on their own.
 - **Scale** to hundreds of depots and thousands of freighters, with the work spread evenly over every second.
-- **Run over** the biters in your way. Freighters don't stop for anything.
+- **Run over** biters that get in the way of a ground delivery.
 
-[![Jat'z Distribution in game: setting a request depot's request and freighters, freighters driving the road to the provider depots and back, and the depot panels](images/jatz-distribution-in-game.gif)](images/jatz-distribution-in-game.gif)
+**Building in orbit?** [Set up your first Vortizer delivery](../docs/guide.md#space-platform-freight) with three depots and one batch of magnetic road.
 
-*87 seconds in game, uncut: a request depot sends its freighters along the road to the provider depots, they load and bring the goods home, and the depots' panels show what's going on. Watch which provider they pick: distance is measured along the road, not in a straight line. The provider on the left looks closer, but its road winds a long way round, so the freighters head for the one the road reaches sooner. Click for full size. It's a large animation, so give it a moment to load.*
+[![Quinityn freighters collecting cargo from provider depots in game](images/jatz-distribution-in-game.gif)](images/jatz-distribution-in-game.gif)
+
+*Watch the Quinityns choose a provider in this 87-second recording. The provider on the left looks closer, but its road winds a long way round. The freighters take the shorter road. Click for full size.*
 
 **[Player guide](../docs/guide.md)** · **[Report a bug](https://github.com/jatmn/jatz-distribution/issues)** · **[Source code](https://github.com/jatmn/jatz-distribution)**
 
@@ -42,22 +44,22 @@ You'll feel at home: roads, provider and request depots, buffers, fluids and fue
 - **Cargo you can read at a glance.** A freighter's cargo bays are light grey while empty, then take the color of what it picked up: copper orange, sulfur yellow, water blue. In alt mode, loaded freighters show their cargo's icon.
 - **Cargo stays intact.** Armor keeps its equipment and food keeps track of its spoilage on the way.
 - **You choose who supplies whom.** Set the priority of providers, buffers and storage depots from 1 to 10. All start at 5. Freighters prefer reachable storage, then use the request depot's buffer preference to choose between buffers and providers. A startup setting lets buffers pull from lower-priority buffers, to gather stock centrally.
-- **Road tunnels.** Like underground belts for your roads: freighters drive in at one end and come out at the other, under whatever stands between.
+- **Road tunnels** take Quinityns under buildings and cliffs. Vortizers need continuous magnetic road.
 - **Circuit control built in.** Depots send their stock, their request and their freighters present and wanted on their wires, with signals of their own. Switch provider, request, buffer and storage depots on or off with a circuit condition that reads the network or just the depot's own contents. The **road network monitor** reads what a whole road network holds, or what its request depots still need.
 - **See your whole network.** The **Freighter network** button on the shortcut bar shows your freighters and depots, and every item and fluid: what your depots hold, how many request it, and what is still needed. With Space Age, pick a planet or platform.
 - **Robots welcome, if you want them.** Tick a box to let logistic robots use providers as passive provider chests and buffers as buffer chests. Storage depots can supply robots and accept their surplus through the same four filters their freighters use.
-- **Losses replace themselves.** A request depot that loses a freighter asks construction robots for a new one.
-- **Blueprint everything.** Copy and paste and blueprints keep requests, priorities, circuit conditions and freighter counts, and construction robots bring the trucks.
+- **Replace lost freighters.** Depots order replacements from construction robots on the ground or the hub on a platform. Keep a spare Vortizer in the hub in case an asteroid hits.
+- **Blueprint everything.** Copy and paste and blueprints keep requests, priorities, circuit conditions and freighter counts. The new depot orders the right vehicle for its route.
 
 ---
 
 ## The depots
 
-Every depot is 3×3, can face any direction, and has a worn "no parking: loading zone" marking where freighters load. On ordinary ground a depot lays road under that marking. On space platforms, pave the marked tile yourself.
+Both fleets use the same 3×3 depots. Turn the loading zone sign toward the road. A ground depot lays ordinary road under its sign if needed. On a platform, pave the sign yourself with magnetic road.
 
-[![All seven depots on the road, item depots on the left, liquid depots and the fuel depot on the right](images/depots-on-road.jpg)](gallery/01-depots-on-road.png)
+[![Seven depots on ordinary road, item depots on the left, liquid depots and the fuel depot on the right](images/depots-on-road.jpg)](gallery/01-depots-on-road.png)
 
-*Top row turned north, bottom row facing south with their loading zone markings. Click for full size.*
+*The top row faces north and the bottom row faces south. Look for the loading zone signs along the road. The storage depot was added later.*
 
 | Depot | What it does |
 | --- | --- |
@@ -78,13 +80,34 @@ Item request and buffer depots replace each other in place, as chests do: build 
 
 ## Up and running in five steps
 
-1. **Research Freight system** (after Engine, with red and green science).
-2. **Lay road.** Freighters drive only on road, which you craft like stone path.
-3. **Place a provider depot** and fill it with goods.
-4. **Place a request depot**, open it, choose an item and how many to keep in stock, and put freighters in its freighter slot.
-5. **Place a fuel depot** on the road and load it with coal or any other fuel.
+Start on the ground with the **Quinityn freighter**. The base game has everything you need.
 
-That's it. Freighters set off, load up and bring the goods home. A status light on each request depot shows at a glance whether anything is wrong, and hovering it tells you what. The **[player guide](../docs/guide.md)** covers everything else.
+1. **Research Freight system** (after Engine, with red and green science).
+2. **Lay ordinary road.** Five stone and five iron ore make ten tiles.
+3. **Place a provider depot** and fill it with goods.
+4. **Place a request depot**, choose an item and how many to keep in stock, then put a Quinityn in its **Freighters** slot.
+5. **Place a fuel depot** beside the same road, with its sign on the pavement. Load it with coal or any other fuel.
+
+The Quinityn sets off, loads up and brings the goods home. If a delivery stalls, hover over the status light at the request depot. See the [player guide](../docs/guide.md#the-status-light) for each light's meaning.
+
+---
+
+## Your first Vortizer delivery
+
+With **Space Age**, research **Maglev freight** after Freight system, Space platform, Electric engine and Space science pack. Ship any missing parts up by rocket. Use an assembling machine **on the platform** to make a Vortizer and ten magnetic road tiles.
+
+[![Diagram of a ten-tile magnetic road with the provider on tile 1, fuel depot on tile 5 and request depot on tile 10](images/platform-route.jpg)](images/platform-route.jpg)
+
+1. **Pave the loading zones.** Lay ten magnetic tiles in a row over platform foundation. Face the three depots toward the road as shown, with their signs on tiles 1, 5 and 10.
+2. **Stock the depots.** Feed 100 iron plates into the red provider and 10 carbon into the amber fuel depot. Put the Vortizer in the platform hub.
+3. **Order one Vortizer.** In remote view, open the blue request depot. Hover over the **Freighters** slot, press **Q** to pick up the ghost and **right-click** the slot once. Left-clicking with the ghost orders enough to fill the slot.
+4. **Request 100 iron plates** at the blue depot. The Vortizer collects the plates, unloads them and parks there until the next request.
+
+For fluids, connect liquid depots to the same magnetic road. Keep every loading zone paved, including the fuel depot's. Ordinary road, asphalt and tunnels can't connect two magnetic lanes.
+
+[![A Vortizer on a wide magnetic road with recessed copper coils and striped outer edges at night](gallery/01b-magnetic-road.jpg)](../assets/maglev/masters/night.png)
+
+*Night render of a magnetic junction. One tile is wide enough for a Vortizer. On wider roads the caution stripes follow the outside edge.*
 
 ---
 
@@ -98,24 +121,26 @@ Every recipe uses things you can already make when its research finishes. Click 
 
 The Storage depot takes one steel chest, one transport belt, six iron gears, four electronic circuits and four stone bricks.
 
-**Freighter, road and road network monitor** (Freight system; the monitor has its own research)
+**Quinityn freighter and ordinary road** (Freight system) and **road network monitor** (separate research)
 
 [![Factoriopedia recipes for the Quinityn freighter, its Space Age carbon version, road and the road network monitor](images/recipes-freighter-road-monitor.jpg)](images/recipes-freighter-road-monitor.jpg)
 
-**Road tunnels** (Road tunnels research): 20 stone brick, 10 steel plate and 10 iron gear wheels make a pair.
+The 5 coal in a Quinityn fills its first tank. With **Space Age**, the alternative recipe uses 10 carbon for planets without coal. Both recipes make the same eight-wheel Quinityn.
 
-The 5 coal in a freighter is its first full tank. With **Space Age**, you can make freighters with 10 carbon instead, for planets without coal. Road is cheap slag: 5 stone and 5 iron ore make 10 tiles. It stacks to 250, and a Space Age rocket carries two stacks of it; both are startup settings.
+After researching **Road tunnels**, use 20 stone bricks, 10 steel plates and 10 iron gear wheels to make a pair of portals for your Quinityns.
 
-**Maglev freight** (Space Age)
+**Maglev freight** (Space Age, platform assembly only)
 
-Use an assembling machine on a platform. Send up missing components by rocket.
+> Originally designed for cargo handling aboard the merchant vessel Vortizer. Rated for continuous industrial service. Passenger evacuation is excluded under the terms of your contract.
 
 | Product | Ingredients | Time |
 | --- | --- | --- |
 | 10 magnetic road tiles | 20 steel plates, 60 copper cables, 5 advanced circuits, 5 batteries | 10 s |
 | 1 Vortizer freighter | 20 low density structures, 10 electric engine units, 10 processing units, 20 batteries, 50 copper cables, 10 carbon | 30 s |
 
-Connect the depot loading zones with magnetic road over platform foundation. A single lane works. Wider roads share a striped perimeter. Stock the hub with Vortizer freighters and request them from the receiving depot. They carry items and fluids and use the usual Fuel depots and upgrades. Ordinary roads and tunnels cannot bridge a magnetic route.
+[![Daylight view of the Vortizer's exposed copper winding, open frame and three cargo bays](gallery/01a-vortizer.jpg)](../assets/maglev/masters/day.png)
+
+*Vortizer freighter, daylight render. The induction rails under the cab and cargo frame replace the Quinityn's wheels.*
 
 **Liquid depots** (Liquid freight)
 
@@ -127,7 +152,7 @@ Connect the depot loading zones with magnetic road over platform foundation. A s
 
 | Technology | Requires | Cost | Gives you |
 | --- | --- | --- | --- |
-| **Freight system** | Engine | 200 × red and green, 30 s | Provider, request, buffer, storage and fuel depots, the freighter and road |
+| **Freight system** | Engine | 200 × red and green, 30 s | Provider, request, buffer, storage and fuel depots, the Quinityn and ordinary road |
 | **Liquid freight** | Freight system, Fluid handling | 200 × red and green, 30 s | The three liquid depots |
 | **Road network monitor** | Freight system, Circuit network | 500 × red and green, 30 s | The road network monitor |
 | **Road tunnels** | Freight system, Logistics | 300 × red and green, 30 s | Road tunnels |
@@ -135,6 +160,8 @@ Connect the depot loading zones with magnetic road over platform foundation. A s
 | **Freighter speed** 1–4, then infinite | Freight system | From 200 × red and green | +20% freighter speed per level, freighters already on the road included |
 | **Freighter item capacity** 1–10 | Freight system | From 200 × red and green | +1 stack per trip per level |
 | **Freighter fluid capacity** 1–10 | Liquid freight | From 200 × red and green | +375 fluid per trip per level |
+
+**Both fleets share all three upgrades.** Look for both freighters on the upgrade icons. Your first Vortizer inherits every level already researched. Speed changes even during a trip. Extra item and fluid capacity applies from the next trip.
 
 Upgrade levels add science packs as they climb, from red and green up to utility. The infinite speed levels take every pack through space science, and each costs twice the last.
 
@@ -148,21 +175,23 @@ Wire any depot and it sends what it holds, as a chest or tank does. Request, buf
 | --- | --- | --- | --- |
 | **Depot requested amount** | ![Depot requested amount: the request depot icon with a blue "i"](images/signal-requested.png) | Request and buffer depots, item and liquid | The amount the depot asks for |
 | **Freighters present** | ![Freighters present: the freighter icon with a green check mark](images/signal-freighters.png) | Request, buffer and storage depots | Freighters in its slot plus those out on trips |
-| **Freighters wanted** | ![Freighters wanted: the freighter icon with a plus](images/signal-freighters-wanted.png) | Request, buffer and storage depots | How many it is being brought up to by robots, or else the freighters present |
+| **Freighters wanted** | ![Freighters wanted: the freighter icon with a plus](images/signal-freighters-wanted.png) | Request, buffer and storage depots | Target fleet size including outstanding orders, otherwise the freighters present |
 
 They look like the depot and the freighter with a small mark in the corner. They're not the game's own check mark, plus or info signals, so they never mix with your other wiring. The request is never added to the item's own signal: a depot holding 50 wood with a request for 125 sends 50 wood and a **Depot requested amount** of 125, even with no wood at all. A depot's panel lists what it sends under **Also sends**.
 
 Some uses:
 
 - **Feed a depot only while it's short.** Wire an inserter to the request depot with *wood < Depot requested amount*: it loads wood until the chest holds the request, then stops.
-- **Spot a depot missing freighters.** Light a lamp with *Freighters present < Freighters wanted* while robots are still bringing trucks or replacing lost ones.
-- **Watch a whole fleet.** Several depots on one wire add up, so a combinator reading **Freighters present** from all of them counts every truck on that wire.
+- **Spot a depot missing freighters.** Light a lamp with *Freighters present < Freighters wanted* while the depot waits for a delivery or replacement.
+- **Count both fleets.** Wire depots together to add up **Freighters present** across Quinityns and Vortizers. Each road network monitor follows just the connected road of its own type.
 
 Fuel depots also send the liquid fuel in their tank, and liquid depots send their own tank, never their whole pipe segment, plus, while **Use freighter storage** is ticked, the fluid parked in their freighters. The [player guide](../docs/guide.md#circuit-network) has the details.
 
 ---
 
 ## Fuel that works like fuel
+
+Vortizers burn fuel too. Give each magnetic network a fuel depot of its own. Try carbon from asteroid processing to save rocket space.
 
 - A new freighter comes with a full tank: 20 MJ for a normal freighter, about 2,000 tiles of driving. With Quality, a better freighter's tank holds more.
 - Before every leg of a trip (setting off from home, leaving the provider, or heading for a new provider after a reroute) a freighter checks its tank against that leg's road distance, plus 25% to spare and a 10% reserve.
@@ -181,12 +210,15 @@ Fuel depots also send the liquid fuel in their tank, and liquid depots send thei
 
 ## Compatibility
 
-- Freighters can use plain and marked asphalt as part of the road network when the optional Asphalt Roads Patched mod is installed. [Asphalt Roads Patched](https://mods.factorio.com/mod/AsphaltRoadsPatched)
-- **Space Age** adds the carbon recipe for the Quinityn. **Enable Vortizer freighters** is on by default. **Allow Vortizer freighters on planets** is off by default. Enable it to send the finished items down from a platform and use them on planets. Both recipes always require a platform. **Road stack size** sets the stack size for both ordinary and magnetic roads (250 tiles by default).
+- **[Asphalt Roads Patched](https://mods.factorio.com/mod/AsphaltRoadsPatched)** lets Quinityns use plain and marked asphalt alongside ordinary road.
+- **Space Age** adds two switches under **Settings → Mod settings → Startup**.
+  - **Enable Vortizer freighters** is on by default. Back up your save before turning it off. Disabling it removes magnetic roads, items and vehicles.
+  - **Allow Vortizer freighters on planets** is off by default. Turn it on to use magnetic roads and Vortizers on planets. Both recipes still require a platform. Ship the finished items down and pave the loading zones. Empty a depot's existing fleet before switching road types.
+- **Road stack size** applies to both ordinary and magnetic roads. The default is 250 tiles per stack. **Road rocket capacity (stacks)** applies only to ordinary road and defaults to two stacks.
 - **[Blueprint Sandboxes](https://mods.factorio.com/mod/blueprint-sandboxes)** supports both fleets in personal and force labs. With Space Age and maglev enabled, use platform foundation and magnetic roads to test Vortizer freighters even when planetary use is off.
 - **Quality:** optional. Requests can name a quality, compare qualities or take any quality, whatever the quality of the depots and freighters carrying them. Better freighters carry more, drive faster and hold more fuel; better depots hold more. Changing a depot's quality keeps its settings and freighters; its request stays within what the new depot holds.
 - **[Mining Drones](https://mods.factorio.com/mod/Mining_Drones)**, **[Mining Drones 2 Remastered](https://mods.factorio.com/mod/Mining_Drones_Remastered)** and **[Mining Drones Mod](https://mods.factorio.com/mod/Mining_Drones_Mod)**: every mining depot becomes a provider depot for whatever its drones mine.
-- **[Milestones](https://mods.factorio.com/mod/Milestones):** tracks your first freighter, 100 freighters and 1,000 road, whichever preset you use.
+- **[Milestones](https://mods.factorio.com/mod/Milestones)** tracks your first Quinityn, 100 Quinityns and 1,000 ordinary road tiles, whichever preset you use.
 
   ![Milestones announcing it added milestones from Jat'z Distribution](images/milestones.png)
 - **Overhaul mods:** cargo colors come from game data, not a fixed list, so most items from overhauls such as Bob's and Angel's get a color too. Mods can also declare their items' colors themselves (see below).
@@ -207,7 +239,7 @@ A declared color comes before every other rule, and items made from it follow it
 
 ## Requirements
 
-- Factorio **2.1** (tested on 2.1.24). Only the base game is needed.
+- Factorio **2.1** (tested on 2.1.25). The Quinityn works with the base game. The Vortizer and magnetic roads require Space Age.
 
 **Before you play**
 
@@ -219,7 +251,7 @@ A declared color comes before every other rule, and items made from it follow it
 ## Credits
 
 - **Gameplay:** inspired by [Transport Drones](https://mods.factorio.com/mod/Transport_Drones) by Klonan.
-- **Visual style:** inspired by the Yuoki Industries family of mods. The freighter and depots are original models built in Blender for this mod.
-- **Road item icon and monitor badge:** from [Yuoki Industries - Railways](https://github.com/jatmn/Yuoki-Railways-Factorio-2.0), © YuokiTani and others, used under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+- **Visual style** draws on the Yuoki Industries family of mods. Both freighters and the depots are original models built in Blender for this mod.
+- **Ordinary road item icon and monitor badge** from [Yuoki Industries - Railways](https://github.com/jatmn/Yuoki-Railways-Factorio-2.0), © YuokiTani and others, used under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 - Made by **jatmn**. Enjoying it? [Support jatmn on Ko-fi](https://ko-fi.com/jatmn).
-- Licensed under the **[GNU LGPL v3.0](../COPYING.LESSER)**, the same licence as Transport Drones, except for the road artwork. See [NOTICE](../NOTICE) for every attribution.
+- Licensed under the **[GNU LGPL v3.0](../COPYING.LESSER)**, the same licence as Transport Drones, except for the original slag path artwork. See [NOTICE](../NOTICE) for every attribution.

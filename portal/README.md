@@ -6,7 +6,7 @@ This folder is the mod's page on the [Factorio Mod Portal](https://mods.factorio
 | --- | --- |
 | `summary.txt` | The short summary, shown in mod listings and search. 500 characters at most |
 | `description.md` | The long description on the mod's page, in Markdown |
-| `gallery/` | The screenshot gallery, in filename order (`01-depots-on-road.png`, `02-request-depot.png`, ...). PNG or JPEG, 5 MiB at most each |
+| `gallery/` | The gallery of screenshots and renders in filename order. PNG or JPEG, 5 MiB at most each |
 | `images/` | Pictures used inside `description.md` only. They are not uploaded to the gallery |
 | `README.md` | This file. Not published |
 
@@ -26,7 +26,19 @@ blender -b assets/maglev/source/truss.blend --python-exit-code 1 -P assets/magle
 convert .local/freighters.png -strip -define png:compression-level=9 portal/images/freighters.png
 ```
 
-The other pictures come from in-game screenshots (Factorio 2.1.24, graphical client).
+The two Vortizer gallery pictures are Blender renders. The description uses the same JPEGs and links to the full PNGs. After changing the [maglev renders](../assets/maglev/README.md), depot sprites or loading zone sign, regenerate these three pictures from the repository root with ImageMagick 7 and the Lato fonts installed.
+
+```sh
+bash portal/render-vortizer.sh
+```
+
+| Picture | Source |
+| --- | --- |
+| [Vortizer by day](gallery/01a-vortizer.jpg) | [Daylight render](../assets/maglev/masters/day.png) of the cab, copper winding and induction rails |
+| [Magnetic junction at night](gallery/01b-magnetic-road.jpg) | [Night render](../assets/maglev/masters/night.png) of the single lane joining a three-tile road |
+| [First route diagram](images/platform-route.jpg) | South-facing depot sprites, the loading zone sign and magnetic road tiles. Keep the sign positions and quantities in sync with the [walkthrough](../docs/guide.md#space-platform-freight) |
+
+The remaining pictures come from in-game screenshots (Factorio 2.1.24, graphical client, unless noted).
 
 | Picture | Made from |
 | --- | --- |
@@ -42,7 +54,7 @@ The recipe sheets show the recipes and descriptions as they are in game, so take
 
 Each file in `gallery/` is uploaded once. The portal names images by their SHA-1, so an unchanged file is never uploaded again, and renaming files only changes their order. Removing a file removes it from the live gallery at the next sync. While `gallery/` is empty or missing, the live gallery is left alone, so screenshots uploaded by hand on the portal survive until the folder has some.
 
-The gallery has every depot on the road, each depot's window, the road network monitor and our Factoriopedia row. Screenshots that would still add to it (graphical client, default graphics settings, no debug overlays):
+The gallery opens with the ground depots and the two Vortizer renders, followed by the depot windows, road network monitor and Factoriopedia row. For new screenshots, use the graphical client with default graphics settings and no debug overlays. Useful additions include
 
 1. Freighters at work in a real factory, rather than on lab tiles.
 2. A request depot's window with a request set and freighters out: the "out" count, fuel line and green status light.
@@ -50,7 +62,9 @@ The gallery has every depot on the road, each depot's window, the road network m
 4. A freighter stopping at a fuel depot, with its fuel shown on hover.
 5. The technology tree.
 6. A freighter driving through biters.
-7. A road tunnel's two portals, with a freighter going under ground.
+7. A road tunnel's two portals with a Quinityn going underground.
+8. The platform route in game with a loaded Vortizer returning to the request depot and its fleet slot visible.
+9. The Maglev freight and shared upgrade technologies with Space Age enabled.
 
 ## Checking and previewing
 
