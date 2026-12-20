@@ -96,6 +96,7 @@ Once a second, each requesting depot absorbs freighters into the slot, trims rob
 - `replan` replaces the command, so `behavior_result.deleted` completions are ignored.
 - Killed by enemies, a freighter fails its command at 0 health; it is lost once gone (`on_object_destroyed`).
 - Killed by a script (`LuaEntity::die`), it fails with its health still showing (probed on 2.1.24). So failures wait a tick (`storage.failed_trips`): gone, it is lost; otherwise it lost its way, but only if that command is still its latest (`trip.command_id`), so a freighter sent back meanwhile isn't failed again and its cargo spilled.
+- A fast freighter can overshoot the turn into a one-tile loading bay. If a drive to a provider or request depot fails outside the arrival radius but within one tile of the target, `route_failed` retries that last stretch directly. `trip.approach_retry` records the new command ID so a second failure takes the usual fallback. Only a successful drive starts the service stop.
 - A loaded freighter that can't get home returns its cargo, and spills it only if that fails.
 
 ## Cargo integrity

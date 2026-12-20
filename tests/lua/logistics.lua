@@ -1081,26 +1081,40 @@ end
 
 do -- A newer command replaces a failed one. Re-planned before the next tick, a
   -- freighter keeps its new route; the old failure neither sends it back nor puts its provider on
-  -- cooldown. A failure that is still the latest is acted on as before.
+  -- cooldown. A failed final approach gets just one more try.
   local logistics = reset()
-  local request = supplied(logistics, 5)
+  local request, provider = setup(logistics)
+  local stock = script_inventory(1)
+  stock.insert(stack("a", 10))
+  provider.get_inventory = function()
+    return stock
+  end
   logistics.on_tick()
   answer(logistics, 1, "route")
-  local trip = trips_from(request)[1]
-  -- Loaded by hand, so what it brings is filed again only once it is sent back (checked last).
-  trip.state = "to-request"
-  trip.cargo[1].name, trip.cargo[1].count, trip.cargo[1].valid_for_read = "a", 10, true
+  local trip = trip_of(request)
+  arrive(logistics, trip)
   local fail = defines.behavior_result.fail
   logistics.on_ai_command_completed({ unit_number = trip.drone.unit_number, result = fail })
   logistics.on_depot_changed(request)
   logistics.failed_commands()
   local depot = storage.depots[request.unit_number]
-  local kept_way, kept_off_cooldown = trip.state == "to-request", next(depot.cooldowns) == nil
+  check("re-planned meanwhile, it kept its way home", trip.state == "to-request")
+  check("and its provider wasn't put on cooldown", next(depot.cooldowns) == nil)
+  trip.drone.position = { x = trip.destination.x + 0.4, y = trip.destination.y - 0.7 }
+  local commands = trip.drone.commands
+  local before = #commands
   logistics.on_ai_command_completed({ unit_number = trip.drone.unit_number, result = fail })
   logistics.failed_commands()
-  check("re-planned meanwhile, it kept its way home", kept_way)
-  check("and its provider wasn't put on cooldown", kept_off_cooldown)
-  check("its latest command failing still sends it back", trip.state == "returning")
+  check(
+    "a missed turn at the depot retries the drive without starting service",
+    #commands == before + 1
+      and commands[#commands].destination == trip.destination
+      and trip.state == "to-request"
+      and not trip.service
+      and next(depot.cooldowns) == nil
+  )
+  arrive(logistics, trip, fail)
+  check("a second failure sends it back", trip.state == "returning")
   check("and puts its provider on cooldown", next(depot.cooldowns) ~= nil)
 end
 

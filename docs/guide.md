@@ -179,6 +179,7 @@ A light beside the request shows at a glance whether it can be filled. Hover it 
 ## When roads or depots change
 
 - As soon as you lay road, or build or turn a depot, waiting requests try again. Otherwise they try again after 10 seconds.
+- A freighter that overshoots the last turn into a loading zone tries the turn once more before giving up on the route.
 - Removing road re-routes the freighters whose way it was on within a second or so. A loaded freighter cut off from home takes the cargo back to the provider.
 - Removing a depot destroys every freighter out on a trip for it, even an empty one heading for a pickup. Each explodes where it is and drops any items still aboard. Fluids are lost.
 - Changing or clearing the requested item, fluid or quality filter has the same effect. The depot orders replacements from construction robots or the platform hub. Changing only the amount keeps the trips going.

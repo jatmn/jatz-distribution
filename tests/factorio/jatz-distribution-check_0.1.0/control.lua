@@ -3447,8 +3447,19 @@ local function interfere(surface)
   if armor.blocked and not armor.released then
     armor.waiting = armor.waiting or freighter_of(armor.request)
     if armor.waiting then
-      armor.arrived = armor.arrived or game.tick
-      if game.tick >= armor.arrived + 180 then
+      -- Fail the last tile of the drive by targeting the off-road depot building.
+      -- The same loaded truck must retry the approach and then wait for space.
+      if not armor.arrived and armor.waiting.position.x >= armor.request.position.x - 1 then
+        armor.waiting.commandable.set_command({
+          type = defines.command.go_to_location,
+          destination = armor.request.position,
+          radius = 0.5,
+          distraction = defines.distraction.none,
+          pathfind_flags = { no_break = true },
+        })
+        armor.arrived = game.tick
+      end
+      if armor.arrived and game.tick >= armor.arrived + 180 then
         assert(armor.waiting.valid and freighter_of(armor.request) == armor.waiting, "armor did not wait at the depot")
         armor.request.get_inventory(defines.inventory.chest).clear()
         armor.released = true

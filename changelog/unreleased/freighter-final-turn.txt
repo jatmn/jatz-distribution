@@ -1,0 +1,2 @@
+  Bugfixes:
+    - Fixed fast freighters giving up after missing the last turn into a depot and dropping their cargo back at a full provider.

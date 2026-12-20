@@ -2883,9 +2883,21 @@ local function returned_to_provider(id, trip)
   end_trip(id, trip)
 end
 
--- The way was lost (no road route, or road removed on the way): don't try this provider again
--- for a while, and bring any cargo back to it, or leave it where the freighter stands.
 local function route_failed(id, trip, depot)
+  -- A fast freighter can overshoot the turn into a loading zone and get stuck against
+  -- the corner. Let the pathfinder try the last tile once more from a standstill.
+  local goal = trip.destination
+  if trip.movement == "road" and not trip.service and goal and trip.approach_retry ~= trip.command_id then
+    local here = trip.drone.position
+    local distance_squared = (here.x - goal.x) ^ 2 + (here.y - goal.y) ^ 2
+    if distance_squared > ARRIVAL_RADIUS ^ 2 and distance_squared <= 1 then
+      -- No tunnel hops. Planning from the last depot could start a different route.
+      drive(trip, goal, false, {})
+      trip.approach_retry = trip.command_id
+      return
+    end
+  end
+  -- The way was lost. Put the provider on cooldown and bring any cargo back to it.
   if depot then
     depot.cooldowns[trip.provider] = game.tick + RETRY_TICKS
   end
