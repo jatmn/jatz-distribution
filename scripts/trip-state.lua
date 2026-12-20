@@ -92,6 +92,12 @@ function state.fuel_checked(trip)
   trip.refuel, trip.fuel_check = nil, "checked"
 end
 
+-- A replacement command cancels any unfinished approach to a loading bay.
+function state.command(trip, bay)
+  trip.command_id = (trip.command_id or 0) + 1
+  trip.bay = bay
+end
+
 function state.move(trip, phase, tunnel)
   trip.movement, trip.tunnel = phase, tunnel
 end

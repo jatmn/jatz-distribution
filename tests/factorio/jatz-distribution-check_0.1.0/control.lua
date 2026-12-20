@@ -1028,9 +1028,11 @@ local function setup_deliveries(surface, result)
   -- research undone while it is out (watch_researched) slows it down on the road.
   deliveries.researched = {
     provider = depot(surface, "provider", -65.5, -7.5, nil, "jatz-researched"),
-    request = depot(surface, "request", -53.5, -7.5, 1, "jatz-researched"),
+    request = depot(surface, "request", -56.5, -7.5, 1, "jatz-researched"),
   }
-  lay_road(surface, -66, -6, -54, -6)
+  -- Both signs are one tile off a through road. A fast truck used to pass the turn,
+  -- steer back and forth along the road and sometimes give up on the pickup.
+  lay_road(surface, -71, -5, -51, -5)
   assert(deliveries.researched.provider.insert({ name = "iron-plate", count = 2000 }) == 2000, "researched: stock")
   assert(
     remote.call("jatz-distribution", "set_request", deliveries.researched.request, "iron-plate", 2000),
@@ -2455,8 +2457,20 @@ local function check_freighters_on_road(surface)
         deliveries.tunnel_under = true
       end
     end
-    -- On the road round the series' tunnels: everything there north of its road at y -73.
     local x, y = drone.position.x, drone.position.y
+    if drone.force.name == "jatz-researched" then
+      local pair = deliveries.researched
+      assert(x >= pair.provider.position.x - 0.5, "overshot the provider bay")
+      assert(x <= pair.request.position.x + 0.5, "overshot the request bay")
+      local command = drone.commandable.command
+      if command and command.type == defines.command.stop then
+        assert(surface.get_tile(drone.position).name == "jatz-depot-road", "stopped outside the loading bay")
+        if pair.first_load then
+          assert(math.abs(drone.speed / prototypes.entity[DRONE].speed - 5) < 0.001, "bay speed limit stuck")
+        end
+      end
+    end
+    -- On the road round the series' tunnels: everything there north of its road at y -73.
     if x > 23 and x < 54 and y > -79 and y < -73.3 then
       deliveries.series_round = true
     end
@@ -2491,6 +2505,10 @@ local function watch_researched(surface)
   end
   if not researched.first_load and count(researched.request) > 0 then
     researched.first_load = count(researched.request)
+    -- Run the remaining trips at five times base speed, fast enough to miss even an early turn.
+    local technologies = researched.request.force.technologies
+    technologies[research.speed .. "-" .. research.speed_levels].researched = true
+    technologies[research.speed .. "-" .. (research.speed_levels + 1)].level = 21
   end
 end
 

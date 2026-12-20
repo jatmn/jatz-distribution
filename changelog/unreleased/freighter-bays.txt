@@ -1,0 +1,2 @@
+  Bugfixes:
+    - Fixed freighters steering back and forth past a loading bay one tile off the road and sometimes missing a pickup or delivery.

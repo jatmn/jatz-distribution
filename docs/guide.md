@@ -43,7 +43,7 @@ A freighter already out keeps the load size it set off with. A **Freighters** pa
 **Quinityn freighters** drive on ordinary road. Craft and place it like stone path. You run 50% faster on it. With Space Age, a rocket carries two stacks of ordinary road by default (500 tiles). For Vortizers, use [magnetic road](#space-platform-freight).
 
 - Look for dark, patched pavement edged with crushed stone. The stones overlap nearby concrete but add no driving space. One tile is wide enough for a freighter.
-- A depot lays a road tile under its loading zone sign when the tile needs road, except on space platforms. Road that ends one tile away connects. Removing the depot puts back the ground that was there, unless you laid your own tile over it.
+- A depot lays a road tile under its loading zone sign when the tile needs road, except on space platforms. Road that ends one tile away connects. You can run a road parallel to a row of signs, one tile away. Fast freighters slow down to turn into each bay for pickup or delivery. Removing the depot puts back the ground that was there, unless you laid your own tile over it.
 - Only belts, pipes and train tracks can be built on Jat'z road. Nothing else can, not even depots (only their loading zone sits on road), and road can't be laid under buildings.
 - Road can't be laid through cliffs: use [road tunnels](#road-tunnels).
 - On the map and minimap, road shows light green and freighters violet.

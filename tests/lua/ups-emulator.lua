@@ -143,7 +143,8 @@ defines = setmetatable(
     entity_status_diode = { green = 1, red = 2, yellow = 3 },
     target_type = { entity = 1 },
     behavior_result = { in_progress = 0, fail = 1, success = 2, deleted = 3 },
-    command = { go_to_location = 1, stop = 2 },
+    command = { go_to_location = 1, stop = 2, compound = 3 },
+    compound_command = { logical_and = 0 },
     distraction = { none = 0 },
     events = setmetatable(
       {},
@@ -787,6 +788,11 @@ local function new_surface(index, plan)
         halt()
         drone.version = drone.version + 1
         local event = { unit_number = drone.unit_number, result = defines.behavior_result.success }
+        -- The two bay approaches share a destination. This emulator drives to the
+        -- centre already and does not model turn inertia or arrival radii.
+        if command.type == defines.command.compound then
+          command = command.commands[#command.commands]
+        end
         if command.type == defines.command.go_to_location then
           local path = surface.route(at, command.destination)
           if path then

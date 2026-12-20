@@ -737,6 +737,7 @@ local function reset()
   -- items' stack sizes, scripts/promises.lua which items spoil, and scripts/quality.lua the
   -- qualities and their item ids).
   package.loaded["scripts.road-tiles"] = nil
+  package.loaded["scripts.loading-zone"] = nil
   package.loaded["scripts.freighter-paint"] = nil
   package.loaded["scripts.research"] = nil
   package.loaded["scripts.fuel"] = nil

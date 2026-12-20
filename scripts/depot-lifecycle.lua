@@ -22,7 +22,7 @@ local depot_lifecycle = {}
 
 local logistics, init_storage, index_depot, cancel_search, truck_chest, tank_owner, fuel_tank
 local exists, request_limit, trips_of, upgrade, end_trip, search_again, paint_of
-local DRONE, FUEL, FUEL_TANK, TRUCK_CHEST, LIQUID, FLEET, DRY_SPEED
+local DRONE, FUEL, FUEL_TANK, TRUCK_CHEST, LIQUID, FLEET
 
 function depot_lifecycle.install(owner, shared)
   logistics = owner
@@ -31,7 +31,7 @@ function depot_lifecycle.install(owner, shared)
   exists, request_limit, trips_of = shared.exists, shared.request_limit, shared.trips_of
   upgrade, end_trip, search_again, paint_of = shared.upgrade, shared.end_trip, shared.search_again, shared.paint_of
   DRONE, FUEL, FUEL_TANK, TRUCK_CHEST = shared.drone, shared.fuel, shared.fuel_tank_name, shared.truck_chest_name
-  LIQUID, FLEET, DRY_SPEED = shared.liquid, shared.fleet, shared.dry_speed
+  LIQUID, FLEET = shared.liquid, shared.fleet
 end
 
 -- A cloned depot is a new depot with the original's request; a cloned freighter has no trip.
@@ -183,8 +183,7 @@ function depot_lifecycle.forget_lost_qualities(depot, trip)
       trip.freighter_quality = nil
       local drone = trip.drone
       if drone.valid then
-        local speed = research.freighter_speed(drone.force)
-        drone.speed = trip.dry and speed * DRY_SPEED or speed
+        logistics.update_speed(trip)
       end
     end
     local kept, changed = {}, false
@@ -334,8 +333,7 @@ function depot_lifecycle.on_research_changed(event)
   for _, trip in pairs(storage.trips or {}) do
     local drone = trip.drone
     if drone.valid and drone.force.index == force.index then
-      local speed = research.freighter_speed(force, trip.freighter_quality)
-      drone.speed = trip.dry and speed * DRY_SPEED or speed
+      logistics.update_speed(trip)
     end
   end
 end

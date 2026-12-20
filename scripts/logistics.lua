@@ -492,6 +492,7 @@ local function loading_tile(entity, depot, inspect_only)
     depot.zone = {
       position = position,
       road = road,
+      bay = road and loading_zone.is_bay(surface, x, y, direction, magnetic),
       magnetic = magnetic,
       lab_deck = lab_deck,
       direction = direction,
@@ -1392,18 +1393,55 @@ local function schedule_trip(id, trip)
   list[#list + 1] = trip
 end
 
+-- Faster units carry too much momentum through the last right-angle turn.
+local BAY_SPEED = 0.15
+
+function logistics.travel_speed(trip)
+  local speed = research.freighter_speed(trip.drone.force, trip.freighter_quality)
+  return trip.dry and speed * DRY_SPEED or speed
+end
+
+function logistics.update_speed(trip)
+  local speed = logistics.travel_speed(trip)
+  trip.drone.speed = trip.bay == "turn" and math.min(speed, BAY_SPEED) or speed
+end
+
 -- Give a freighter a new command, counting its commands (`trip.command_id`): a failed command is
 -- acted on the tick after (failed_commands), and only if no newer command has replaced it by then.
 -- Every command a freighter gets goes through here. (A field, not a local: this file has as many
 -- locals as Lua allows.)
-function logistics.command(trip, command)
+function logistics.command(trip, command, bay)
   if trip.movement == "underground" then
     -- Under ground: it comes out at the other end first (out_of_tunnel), which then drives it on
     -- to where it is going by then, or stops it for a search under way.
     return
   end
-  trip.command_id = (trip.command_id or 0) + 1
+  local turning = trip.bay == "turn"
+  lifecycle.command(trip, bay)
+  if turning or bay == "turn" then
+    logistics.update_speed(trip)
+  end
   trip.drone.commandable.set_command(command)
+end
+
+local function go_to(destination, radius)
+  return {
+    type = defines.command.go_to_location,
+    destination = destination,
+    radius = radius,
+    distraction = defines.distraction.none,
+    pathfind_flags = { no_break = true },
+  }
+end
+
+-- A single path starts the turn too late. Re-aim from the lane beside the bay,
+-- then require the unit's centre inside the sign tile before starting service.
+local function turn_into_bay(destination)
+  return {
+    type = defines.command.compound,
+    structure_type = defines.compound_command.logical_and,
+    commands = { go_to(destination, 1.1), go_to(destination, 0.2) },
+  }
 end
 
 -- Every leg starts here, so the fuel driven so far is burned here first: `burn` measures the
@@ -1471,13 +1509,18 @@ local function drive(trip, destination, sampled, plan)
     hop = current and current.hops[current.step]
   end
   lifecycle.road(trip, hop)
-  logistics.command(trip, {
-    type = defines.command.go_to_location,
-    destination = hop and hop.entry or destination,
-    radius = ARRIVAL_RADIUS,
-    distraction = defines.distraction.none,
-    pathfind_flags = { no_break = true },
-  })
+  local depot = not hop
+    and not trip.refuel
+    and storage.depots[trip.state == TO_REQUEST and trip.request or trip.provider]
+  if depot and depot.zone and depot.zone.bay then
+    -- Unit speed is a maximum. Allow 12 ticks of travel to slow down before the turn.
+    local speed = logistics.travel_speed(trip)
+    if speed > BAY_SPEED then
+      return logistics.command(trip, go_to(destination, 1.1 + 12 * speed), "approach")
+    end
+    return logistics.command(trip, turn_into_bay(destination))
+  end
+  logistics.command(trip, go_to(hop and hop.entry or destination, ARRIVAL_RADIUS))
 end
 
 -- Send one of a request depot's freighters, the best (logistics.next_freighter) and of those the one
@@ -2293,7 +2336,7 @@ function burn(trip, per_tile, known_drone)
   if trip.dry and per_tile <= 0 then
     -- Fuel was turned off: nothing to crawl for.
     trip.dry = nil
-    drone.speed = research.freighter_speed(drone.force, trip.freighter_quality)
+    logistics.update_speed(trip)
   end
 end
 
@@ -2370,7 +2413,7 @@ local function check_trip(id, trip, per_tile, capacity, polluters)
     drive(trip, trip.planning.to)
   elseif valid and trip.energy <= 0 and not trip.dry and per_tile > 0 then
     trip.dry = true
-    drone.speed = research.freighter_speed(drone.force, trip.freighter_quality) * DRY_SPEED
+    logistics.update_speed(trip)
     if not (trip.refuel or trip.search or trip.service) then
       fueling.look_for_fuel(id, trip)
     end
@@ -3069,6 +3112,9 @@ function logistics.on_ai_command_completed(event)
     return lose(id, trip)
   elseif trip.drone.health <= 0 then
     return
+  end
+  if event.result == defines.behavior_result.success and trip.bay == "approach" then
+    return logistics.command(trip, turn_into_bay(trip.destination), "turn")
   end
   if event.result == defines.behavior_result.success and not (tunnel or (trip.movement == "exiting-tunnel")) then
     -- Where it is now (a depot's loading zone): its road network is known there. Its plan got it here.
@@ -3895,7 +3941,6 @@ depot_lifecycle.install(logistics, {
   truck_chest_name = TRUCK_CHEST,
   liquid = LIQUID,
   fleet = FLEET,
-  dry_speed = DRY_SPEED,
 })
 
 return logistics
