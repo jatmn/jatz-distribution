@@ -34,5 +34,5 @@
   "tools/package_sprites.py": "5aa837bacd93390fd6dd177938a0338d1a94373d5aedcfa6bea1952c1c3a8abe",
   "tools/render_directions.py": "456d2aa7ff35f1eb156f787aa3b8cef32c1a3073be5656bcdf749cc4fcff6375",
   "tools/render_freighter.py": "58892721a5668c152f85399da61ca651d4d5da7d42c0e15467133159b0a74c11",
-  "tools/validate_assets.py": "b0c23cbc4ddaa07292dcd820a6a4c0e6ea25311a118693db0e240246d75326ec"
+  "tools/validate_assets.py": "eea251ce0c852288bc7067d656c6fcd3a958c6256fa1022924426901e9937ea7"
 }

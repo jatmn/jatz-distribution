@@ -7,12 +7,14 @@ are checked as well, including frame-to-atlas equality.
 """
 import hashlib
 import json
+from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-from package_sprites import LAYERS, ROOT, over
+from package_sprites import LAYERS, over
 
+ROOT = Path(__file__).resolve().parents[1]
 DIRECTIONS = 64
 CELL = 512
 INTERMEDIATES = ("masters/exr", "masters/layers", "masters/shadow-silhouettes", "frames")
