@@ -279,6 +279,8 @@ The worn pavement repeats every 16 tiles. The five crushed-stone transition shee
 
 Blender 4.3.2 on Linux rendered [all 64 headings](../assets/quinityn-freighter/previews/all-64-directions.png) and the [eight wreck views](../assets/quinityn-freighter/remnants/freighter/previews/directions.png). The fan cleared the cargo bays by 0.055 Blender units and the cab by 0.065. The sprite validator checked all 384 atlas cells, including the three neutral paint masks, against the exported frames.
 
+On December 20, the validator at `0c1d515` passed all 384 committed cells on Debian 13 with Python 3.13.5, both standalone and with the sprite packager pointed at the maglev directory. Both runs wrote identical reports under Quinityn and left maglev untouched. This tooling check used no render intermediates, Factorio or graphics backend.
+
 Factorio 2.1.25 headless passed the freighter fixture with all 64 directions and the alternate palette. The packaged mod passed with the base game and Space Age. In both runs the drivable freighter covered 28.5 tiles and the delivery freighter delivered 30 iron plates by road.
 
 The [December 20 check](#in-game-media-december-20-2026) covered the road, cargo colors and driving. The turn through north and day and night shadow checks remain open. Use the packaged mod to check selection and collision boxes. The art fixture inherits the base car’s boxes, which cover only the middle of the truck.
