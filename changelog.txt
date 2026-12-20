@@ -1,4 +1,11 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.1.16
+Date: 2026-12-20
+  Bugfixes:
+    - Fixed freighters steering back and forth past a loading bay one tile off the road and sometimes missing a pickup or delivery.
+    - Loaded freighters keep their cargo and retry the route to the requester after a missed turn or broken road. The requester pauses new pickups until they finish delivering.
+    - Fixed Vortizers facing at an angle as they crawled along straight magnetic roads after running out of fuel.
+---------------------------------------------------------------------------------------------------
 Version: 0.1.15
 Date: 2026-12-19
   Features:

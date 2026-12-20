@@ -1,2 +1,0 @@
-  Bugfixes:
-    - Fixed Vortizers facing at an angle as they crawled along straight magnetic roads after running out of fuel.
