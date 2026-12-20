@@ -2462,12 +2462,22 @@ local function check_freighters_on_road(surface)
       local pair = deliveries.researched
       assert(x >= pair.provider.position.x - 0.5, "overshot the provider bay")
       assert(x <= pair.request.position.x + 0.5, "overshot the request bay")
+      -- Research finishes during the first turn. It must not speed the truck past the bay.
+      if not pair.raised and x < pair.provider.position.x + 1.5 then
+        local technologies = pair.request.force.technologies
+        technologies[research.speed .. "-" .. (research.speed_levels + 1)].level = 21
+        technologies[research.speed .. "-" .. research.speed_levels].researched = true
+        pair.raised = true
+      end
       local command = drone.commandable.command
       if command and command.type == defines.command.stop then
         assert(surface.get_tile(drone.position).name == "jatz-depot-road", "stopped outside the loading bay")
-        if pair.first_load then
-          assert(math.abs(drone.speed / prototypes.entity[DRONE].speed - 5) < 0.001, "bay speed limit stuck")
-        end
+        assert(
+          pair.raised and math.abs(drone.speed / prototypes.entity[DRONE].speed - 5) < 0.001,
+          "bay speed limit stuck"
+        )
+      elseif pair.raised and not pair.first_load and x < pair.provider.position.x + 1.5 and drone.name == DRONE then
+        assert(drone.speed <= 0.151, "speed research broke the bay speed limit")
       end
     end
     -- On the road round the series' tunnels: everything there north of its road at y -73.
@@ -2505,10 +2515,6 @@ local function watch_researched(surface)
   end
   if not researched.first_load and count(researched.request) > 0 then
     researched.first_load = count(researched.request)
-    -- Run the remaining trips at five times base speed, fast enough to miss even an early turn.
-    local technologies = researched.request.force.technologies
-    technologies[research.speed .. "-" .. research.speed_levels].researched = true
-    technologies[research.speed .. "-" .. (research.speed_levels + 1)].level = 21
   end
 end
 

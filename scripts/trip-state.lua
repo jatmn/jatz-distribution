@@ -92,10 +92,15 @@ function state.fuel_checked(trip)
   trip.refuel, trip.fuel_check = nil, "checked"
 end
 
--- A replacement command cancels any unfinished approach to a loading bay.
-function state.command(trip, bay)
-  trip.command_id = (trip.command_id or 0) + 1
-  trip.bay = bay
+function state.turning(trip)
+  return trip.bay == "align" or trip.bay == "turn"
+end
+
+-- Replacing a bay command cancels its phase. Only entering or leaving the turn changes speed.
+function state.set_bay(trip, phase)
+  local turning = state.turning(trip)
+  trip.bay = phase
+  return turning ~= state.turning(trip)
 end
 
 function state.move(trip, phase, tunnel)

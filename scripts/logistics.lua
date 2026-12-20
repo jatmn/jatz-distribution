@@ -1403,7 +1403,7 @@ end
 
 function logistics.update_speed(trip)
   local speed = logistics.travel_speed(trip)
-  trip.drone.speed = trip.bay == "turn" and math.min(speed, BAY_SPEED) or speed
+  trip.drone.speed = lifecycle.turning(trip) and math.min(speed, BAY_SPEED) or speed
 end
 
 -- Give a freighter a new command, counting its commands (`trip.command_id`): a failed command is
@@ -1416,9 +1416,8 @@ function logistics.command(trip, command, bay)
     -- to where it is going by then, or stops it for a search under way.
     return
   end
-  local turning = trip.bay == "turn"
-  lifecycle.command(trip, bay)
-  if turning or bay == "turn" then
+  trip.command_id = (trip.command_id or 0) + 1
+  if (bay or trip.bay) and lifecycle.set_bay(trip, bay) then
     logistics.update_speed(trip)
   end
   trip.drone.commandable.set_command(command)
@@ -1434,14 +1433,9 @@ local function go_to(destination, radius)
   }
 end
 
--- A single path starts the turn too late. Re-aim from the lane beside the bay,
--- then require the unit's centre inside the sign tile before starting service.
-local function turn_into_bay(destination)
-  return {
-    type = defines.command.compound,
-    structure_type = defines.compound_command.logical_and,
-    commands = { go_to(destination, 1.1), go_to(destination, 0.2) },
-  }
+-- Re-aim from the lane beside the sign to make the right-angle turn.
+local function align_with_bay(trip)
+  logistics.command(trip, go_to(trip.destination, 1.1), "align")
 end
 
 -- Every leg starts here, so the fuel driven so far is burned here first: `burn` measures the
@@ -1512,13 +1506,17 @@ local function drive(trip, destination, sampled, plan)
   local depot = not hop
     and not trip.refuel
     and storage.depots[trip.state == TO_REQUEST and trip.request or trip.provider]
+  if depot and not depot.zone and depot.entity.valid then
+    -- After a configuration change a saved leg can still have its destination but no zone.
+    loading_tile(depot.entity, depot)
+  end
   if depot and depot.zone and depot.zone.bay then
     -- Unit speed is a maximum. Allow 12 ticks of travel to slow down before the turn.
     local speed = logistics.travel_speed(trip)
     if speed > BAY_SPEED then
       return logistics.command(trip, go_to(destination, 1.1 + 12 * speed), "approach")
     end
-    return logistics.command(trip, turn_into_bay(destination))
+    return align_with_bay(trip)
   end
   logistics.command(trip, go_to(hop and hop.entry or destination, ARRIVAL_RADIUS))
 end
@@ -3113,8 +3111,13 @@ function logistics.on_ai_command_completed(event)
   elseif trip.drone.health <= 0 then
     return
   end
-  if event.result == defines.behavior_result.success and trip.bay == "approach" then
-    return logistics.command(trip, turn_into_bay(trip.destination), "turn")
+  if trip.bay and event.result == defines.behavior_result.success then
+    if trip.bay == "approach" then
+      return align_with_bay(trip)
+    elseif trip.bay == "align" then
+      -- The freighter's centre must be inside the sign tile before service.
+      return logistics.command(trip, go_to(trip.destination, 0.2), "turn")
+    end
   end
   if event.result == defines.behavior_result.success and not (tunnel or (trip.movement == "exiting-tunnel")) then
     -- Where it is now (a depot's loading zone): its road network is known there. Its plan got it here.

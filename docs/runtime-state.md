@@ -20,7 +20,7 @@ and `scripts/routes.lua` use the same transitions when they start, finish or inv
 | Search | `owner.search` (trip or depot) | absent = idle; `{kind = provider/fuel, phase = pending/retry, token, since}`; only pending owns a token; a trip's pending search may hold `again` (see `ask_again`). The search itself is a separate table, in `storage.searches` by path request or in `storage.road_answers` |
 | Service | `trip.service` | absent = no service stop; `{kind = loading/unloading/refueling, since}`, only while `movement` is `road`; the engine’s timed command controls completion. A blocked unload sets `service.blocked` once and holds one count in `depot.blocked_unloads` until `travel` clears the stop. |
 | Movement | `trip.movement` | `departing`, `road`, `waiting-for-road`, `approaching-tunnel`, `waiting-at-tunnel`, `underground`, `exiting-tunnel`, `ended` |
-| Fast bay approach | `trip.bay` | Absent for ordinary commands. `approach` ends at braking distance, where `turn` starts with a temporary speed limit. Only the completed turn reaches the depot. Replacing the command clears its phase and restores the current research, quality and fuel speed. |
+| Bay approach | `trip.bay` | Absent on through roads. Fast trucks start with `approach` until braking distance. All trucks line up beside the sign (`align`) and enter the tile (`turn`) under the same speed limit. Only the completed turn reaches the depot. Leaving these phases restores the current research, quality and fuel speed. |
 | Delivery retry | `trip.retrying_delivery` | A failed loaded drive sets `road_cut` for the next staggered replan. `prioritize_delivery` cancels pending pickups and counts this trip once in `depot.retrying_deliveries`. Only `finish` releases its count, even after further retries, refueling or partial unloads. |
 | Tunnel | `trip.tunnel` | entry/exit, portal IDs, length and orientation, present only during approach/wait/crossing |
 | Plan | `trip.plan`, `trip.planning` | `plan = {to, hops, step}`: the tunnels to its destination in turn (`tunnels.plan`), absent for no tunnels or unknown; `planning = {to, token, since}` while it waits for road lengths to be measured, cleared by `drive`, `begin_search` and `clear_route_search` |
@@ -75,8 +75,8 @@ belongs to it.
 
 `owns_search` accepts only the current pending token, so an old answer cannot dispatch, change
 cooldowns or replace a newer route. All commands pass through `logistics.command`, which
-calls `trip-state.command` to advance `trip.command_id` and set the bay phase together. While
-`underground` it gives none, and `out_of_tunnel` drives on to
+increments `trip.command_id` and calls `trip-state.set_bay` when starting or replacing a bay
+command. While `underground` it gives none, and `out_of_tunnel` drives on to
 the current destination. Deferred failures use the generation they captured, so a failure from an
 earlier approach cannot complete a newer crossing.
 
