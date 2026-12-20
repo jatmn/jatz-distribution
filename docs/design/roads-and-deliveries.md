@@ -28,6 +28,14 @@ Both Jat'z tiles share [one repeating pavement texture](../../assets/roads/READM
 - Keep `path_resolution_modifier` at the default: at 1 the engine found no path for the 0.8-tile box on a one-tile road.
 - It is repairable by construction robots (the owner's report, November 6, 2026).
 
+## Magnetic roads
+
+`jatz-magnetic-road` carries `jatz_off_road`. Every other tile carries `jatz_off_maglev` when maglev is active. A Vortizer and its route searches collide with that second layer. The road monitor walks each connected set separately. Only the ground network has tunnel links.
+
+The marked loading tile selects the vehicle type on planets. Platforms can request a Vortizer from the hub before paving. In a [Blueprint Sandboxes lab](compatibility.md#blueprint-sandboxes), the marked tile selects the fleet even with planetary use off. A depot keeps its current fleet type while it has any parked or dispatched vehicles. Dispatch waits for matching pavement. Painting and refuelling use the same trip state on both networks. Scripted tile changes carry only the new tile. Replacing a magnetic tile with ordinary paving cuts the magnetic route even though both tiles count as road.
+
+On full opt-out Factorio substitutes grass for the missing tile prototype. The configuration change handler restores the hidden platform foundation and any terrain under tracked planetary and lab paving before the depot and route caches rebuild. Mining during play uses the engine's normal tile restoration.
+
 ## Depots and requests
 
 Roles are in `logistics.depots`. Request and buffer depots fetch configured stock. Buffers and storage also supply items, and storage dispatches a collection fleet. Providers send nothing. A supplier must be the same kind (`depot.fluid`), so items and fluids never meet.

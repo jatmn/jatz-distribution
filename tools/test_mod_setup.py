@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 import unittest
 
-from test_mod import enabled_with, locale_keys
+from test_mod import enabled_with, locale_keys, locale_strings
 
 # The dependencies Factorio 2.1.24 ships for its bundled mods.
 BUNDLED = {
@@ -307,6 +307,32 @@ class LocaleTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertIn(f'entity-name.{name}', keys)
                 self.assertIn(f'entity-description.{name}', keys)
+
+    def test_maglev_translations(self):
+        keys = locale_keys()
+        for section, names in {
+            'technology': ('jatz-maglev',),
+            'mod-setting': ('jatz-maglev', 'jatz-maglev-on-planets', 'jatz-road-stack-size-space-age'),
+            'tile': ('jatz-magnetic-road',),
+            'item': ('jatz-magnetic-road', 'jatz-truss-freighter'),
+            'entity': ('jatz-truss-freighter',),
+        }.items():
+            for name in names:
+                for part in ('name', 'description'):
+                    self.assertIn(f'{section}-{part}.{name}', keys)
+        for key in ('surface-property-name.jatz-space-platform', 'surface-property-unit.jatz-space-platform',
+                    'jatz-request-status.no-magnetic-road', 'jatz-request-status.wrong-fleet'):
+            self.assertIn(key, keys)
+
+    def test_vortizer_startup_labels(self):
+        text = locale_strings()
+        for key in ('jatz-maglev', 'jatz-maglev-on-planets'):
+            label = text[f'mod-setting-name.{key}']
+            self.assertIn(text['item-name.jatz-truss-freighter'], label)
+            self.assertIn('[img=jatz-vortizer-icon]', label)
+        road = text['mod-setting-name.jatz-road-stack-size-space-age']
+        self.assertIn('[item=jatz-road]', road)
+        self.assertIn('[img=jatz-magnetic-road-icon]', road)
 
     def test_roads_and_request_panel_have_text(self):
         keys = locale_keys()

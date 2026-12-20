@@ -15,7 +15,8 @@ local loading_zone = require("scripts.loading-zone")
 
 local depot_road = {}
 
-local ROAD = require("scripts.road-tiles").by_name
+local road_tiles = require("scripts.road-tiles")
+local ROAD = road_tiles.all
 local DEPOT_ROAD = "jatz-depot-road"
 depot_road.name = DEPOT_ROAD
 
@@ -114,6 +115,7 @@ function depot_road.lay(entity)
   local tile = surface.get_tile(x, y)
   if
     not tile.valid
+    or road_tiles.lab_deck(surface, tile)
     or (tile.name ~= DEPOT_ROAD and ROAD[tile.name])
     or tile.name == "out-of-map"
     or tile.collides_with("water_tile")

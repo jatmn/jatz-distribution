@@ -24,6 +24,14 @@ The Storage depot uses the Provider depot's geometry and sprite layers with yell
 
 The Rotary depots keep the 3×3 footprint and the same ground pivot in every view. Blender shortens the raised machinery along the viewing direction and projects its shadow from the model's sun. The game draws the shadow separately at the same scale and shift as the body. Lowering the roof leaves the loading zone, circuit attachments and pipe positions in place.
 
+## Platform foundation and Vortizer freighter
+
+The [maglev artwork](../../assets/maglev/README.md) uses separate sheets for the three paint regions, shadow, body and blue glow. `constants.truss_scale` scales all six together. The Vortizer freighter is a depot unit with no player placement result. The item and recipe keep the ID `jatz-truss-freighter`. All cargo colors use the same localized vehicle name and description.
+
+The two Vortizer switches and the shared road stack setting use GUI sprites from the item icons. Space Age loads these sprites before the startup opt-out check in `prototypes/maglev.lua` so the menu can still show the icons when the items are disabled. Without Space Age the stack setting keeps its ordinary road label and icon.
+
+The optional magnetic tile covers platform foundation. The dedicated `jatz_platform_deck` layer identifies the foundation for the placement condition and keeps ordinary ground coverings off it. Mining the pavement lets the engine restore the underlying foundation. Depots leave platform foundation bare, including simulated decks in [Blueprint Sandboxes](compatibility.md#blueprint-sandboxes) labs.
+
 ## Depot road
 
 A depot lays `jatz-depot-road` under its loading zone when the tile needs road (`scripts/depot-road.lua`), so road a tile away connects. Existing road, including supported asphalt, stays in place. This hidden copy of `jatz-road` mines to nothing, so it can't be farmed; being its own tile marks it as the depot's. Laying and lifting it counts as road laid and removed ([roads and deliveries](roads-and-deliveries.md), [road tunnels](road-tunnels.md)).

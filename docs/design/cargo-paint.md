@@ -13,6 +13,10 @@ A loaded freighter's cargo layer takes its load's color until its trip ends; emp
 
 `jatz-freighter-drone` (empty) keeps the original name for old saves. `-loaded` is slate blue for cargo with no color, 216 `-RGB` paints step each channel by 0.2, and `-underground` is unseen in [road tunnels](road-tunnels.md). The palette is fixed, never derived from installed mods, so a mod change can't remove a prototype a freighter on the road uses.
 
+## Vortizer paint
+
+The Vortizer uses the same 216 loaded colors. Its empty and unknown cargo bays use the model's slate blue. `paint.truss` maps each visible ground freighter name to its magnetic counterpart. The glow pass follows the skids through every heading and lies outside the paint channels.
+
 ## Colors from data
 
 A fluid's paint is its `base_color`. An item's is the first of: a color a mod declares ([item-colors mod data](../../README.md#for-mod-authors-cargo-colors); the owner's request, November 6, 2026), `colors.own`, its ore's `map_color`, a barrel's fluid, then its first coloring recipe (not recycling; only for its `main_product`).

@@ -57,25 +57,46 @@ local LIQUID = constants.liquid_technology_icon
 local MONITOR = constants.monitor_technology_icon
 local TUNNEL = constants.tunnel_technology_icon
 local FLUID_BADGE = "__base__/graphics/icons/fluid/water.png"
-local function icons(icon, overlay, badge)
-  local layers = { { icon = icon, icon_size = constants.technology_icon_size } }
+local function icons(icon, partner, size)
+  size = size or constants.technology_icon_size
+  if not partner then
+    return { { icon = icon, icon_size = size } }
+  end
+  -- Both trucks face southeast. Offset them across that diagonal, leaving the
+  -- top left and bottom right clear for water and the upgrade badge.
+  local unit = size / 64
+  return {
+    { icon = icon, icon_size = size, scale = 0.32, shift = { -5 * unit, 4 * unit } },
+    { icon = partner, icon_size = size, scale = 0.32, shift = { 5 * unit, -4 * unit }, draw_background = true },
+  }
+end
+
+local function upgrade_icons(overlay, badge)
+  local maglev = data.raw.technology["jatz-maglev"]
+  local layers = icons(FREIGHTER, maglev and maglev.icon)
   if badge then
     layers[#layers + 1] = { icon = badge, icon_size = 64, scale = 0.75, shift = { -40, -40 }, draw_background = true }
   end
-  if overlay then
-    layers[#layers + 1] = {
-      icon = "__core__/graphics/icons/technology/constants/" .. overlay .. ".png",
-      icon_size = 128,
-      scale = 0.5,
-      shift = { 50, 50 },
-      floating = true,
-    }
-  end
+  layers[#layers + 1] = {
+    icon = "__core__/graphics/icons/technology/constants/" .. overlay .. ".png",
+    icon_size = 128,
+    scale = 0.5,
+    shift = { 50, 50 },
+    floating = true,
+  }
   return layers
 end
 
--- A scripted effect: the technology GUI shows its description beside the item icon.
+-- The smaller effect row uses the same arrangement with the item icons.
 local function nothing(icon, description)
+  local vortizer = data.raw.item[constants.truss]
+  if vortizer then
+    return {
+      type = "nothing",
+      effect_description = description,
+      icons = icons(icon, vortizer.icon, constants.icon_size),
+    }
+  end
   return { type = "nothing", effect_description = description, icon = icon, icon_size = constants.icon_size }
 end
 
@@ -150,19 +171,13 @@ end
 
 local percent = tostring(math.floor(research.speed_bonus * 100 + 0.5))
 local speed_effect = nothing(constants.freighter_icon, { "modifier-description.jatz-freighter-speed", percent })
-upgrades(
-  research.speed,
-  research.speed_levels,
-  research.system,
-  icons(FREIGHTER, "constant-movement-speed"),
-  speed_effect
-)
+upgrades(research.speed, research.speed_levels, research.system, upgrade_icons("constant-movement-speed"), speed_effect)
 -- Then one level after another for ever, each costing twice the last.
 local infinite_level = research.speed_levels + 1
 technologies[#technologies + 1] = {
   type = "technology",
   name = research.speed .. "-" .. infinite_level,
-  icons = icons(FREIGHTER, "constant-movement-speed"),
+  icons = upgrade_icons("constant-movement-speed"),
   upgrade = true,
   effects = { speed_effect },
   prerequisites = { research.speed .. "-" .. research.speed_levels },
@@ -183,7 +198,7 @@ upgrades(
   research.item_capacity,
   research.capacity_levels,
   research.system,
-  icons(FREIGHTER, "constant-capacity"),
+  upgrade_icons("constant-capacity"),
   item_effect
 )
 local fluid_effect = nothing(
@@ -194,7 +209,7 @@ upgrades(
   research.fluid_capacity,
   research.fluid_capacity_levels,
   research.liquid,
-  icons(FREIGHTER, "constant-capacity", FLUID_BADGE),
+  upgrade_icons("constant-capacity", FLUID_BADGE),
   fluid_effect
 )
 

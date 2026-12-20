@@ -2,6 +2,33 @@
 
 The latest test result for each area of the mod. When you test an area again, replace its entry rather than adding another; superseded rounds stay in git history. Screenshots and reports from before November 3, 2026 are kept in the private `jatz-distribution-archive` repository.
 
+## Space platform freight (December 19, 2026)
+
+Factorio 2.1.25 headless on Linux passed the packaged 0.1.15 development build with and without Space Age. The base game had no maglev settings or prototypes. The Space Age run checked the technology, science cost, two recipe unlocks, English names, bills of materials and startup defaults. Platform assemblers crafted both products. On Nauvis, player settings paste and handcrafting failed for both recipes, including with planetary use enabled.
+
+A separate headless scenario compared 16 deliveries by normal-quality Quinityns on Nauvis and Vortizers on a platform. Both fleets changed speed in transit at levels 1, 4 and 6, reaching 1.2, 1.8 and 2.2 times base speed. Each trip kept its original load. At capacity levels 0, 1 and 10, each fleet delivered 200, 300 and 1,200 iron plates per trip or 750, 1,125 and 4,500 water.
+
+The check mod verified the vehicle icons on all 25 upgrade entries and their effects. The Bonuses panel also showed both vehicles with Vortizers enabled, including with planetary use on. Opting out or disabling Space Age left just the Quinityn in all three places.
+
+A Vortizer delivered 100 iron plates and parked again whether the hub paved the road before or after supplying the vehicle. On bare foundation, the Vortizer waited for paving.
+
+A platform hub paved 52 tiles and supplied a replacement after a Vortizer was destroyed. The replacement delivered 25 iron plates. An uncommon Vortizer delivered 500 water on a separate three-wide lane. On Nauvis, a depot had a rare Quinityn awaiting pickup when magnetic paving arrived. Its order for one uncommon truck switched to exactly one uncommon Vortizer and the rare Quinityn pickup stayed intact. A break in the route blocked the delivery until repaired. Reloading the same save with planetary use disabled stopped only planetary trips. Disabling the whole feature restored the platform foundation and the original sand on Nauvis.
+
+Headless translation checks resolved **Enable Vortizer freighters** and **Allow Vortizer freighters on planets** with the Vortizer icon. **Road stack size** showed both icon references with Space Age. Both sprites stayed available after opt-out. Without Space Age, the ordinary road setting kept its original label and icon. The two road items matched at 1, 80, 250 and 10,000 tiles per stack. Magnetic road kept its original weight.
+
+The packaged item, recipe and vehicle translated to **Vortizer freighter** with the approved description. All 218 vehicle variants shared the vehicle keys. Both suites also passed with Blueprint Sandboxes 3.3.0 loaded. Before the fix, a force lab with magnetic paving showed a Quinityn in the slot and on the pipette. Right-clicking with two Vortizers left both in hand. The corrected panel requested one Vortizer in remote view and accepted one from the cursor in god mode. Without the mod, a surface with the same name kept a Quinityn.
+
+In a personal lab with planetary use off, a Vortizer parked on bare foundation and delivered 25 iron plates after paving. The same delivery passed with Blueprint Sandboxes building the road from tile ghosts. An ordinary depot in the same lab still ordered a Quinityn.
+
+The six sprite sheets passed clipping and layer checks across all 64 headings. The owner approved the daylight and night artwork shown in Blender renders. Graphical inspection in Factorio is still pending and was waived for the draft.
+
+The standard in-game benchmark delivered 265,200 items per minute with 1,512 vehicles out on both `4881bb9` and the feature branch. The table gives medians over three runs per version.
+
+| Build | Mean update | 99th percentile | Slowest tick |
+| --- | --- | --- | --- |
+| `4881bb9` | 1.208 ms | 3.255 ms | 5.983 ms |
+| With shared research icons | 1.220 ms (+1.0%) | 2.958 ms | 7.247 ms |
+
 ## Depot panel refresh (December 8, 2026)
 
 Branch `cursor/panel-refresh-0a5a` (PR #170), rebased onto `main` after #177 split the depot GUI into `scripts/depot-gui-circuit.lua` and `scripts/depot-gui-fleet.lua`. Lua 5.2.4. No Factorio binary in this environment, so the headless GUI scenario was not re-run.

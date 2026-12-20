@@ -6,27 +6,34 @@ This folder is the mod's page on the [Factorio Mod Portal](https://mods.factorio
 | --- | --- |
 | `summary.txt` | The short summary, shown in mod listings and search. 500 characters at most |
 | `description.md` | The long description on the mod's page, in Markdown |
-| `gallery/` | The screenshot gallery, in filename order (`01-depots-on-road.png`, `02-request-depot.png`, ...). PNG or JPEG, 5 MiB at most each |
+| `gallery/` | The gallery of screenshots and renders in filename order. PNG or JPEG, 5 MiB at most each |
 | `images/` | Pictures used inside `description.md` only. They are not uploaded to the gallery |
 | `README.md` | This file. Not published |
 
 ## Writing the description
 
-Link to files in this repository with paths relative to this folder, such as `images/quinityn-freighter.png`, `../docs/guide.md#fuel` or `../assets/depots/provider/3/previews/four-directions.png`, so the page previews correctly on GitHub. For the portal, `tools/portal_page.py` turns them into GitHub URLs pinned to the release tag: pictures (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`) as raw image URLs, other files as GitHub pages. Each release's page keeps showing that release's pictures even after they change on `main`.
+Link to files in this repository with paths relative to this folder, such as `images/freighters.png`, `../docs/guide.md#fuel` or `../assets/depots/provider/3/previews/four-directions.png`, so the page previews correctly on GitHub. For the portal, `tools/portal_page.py` turns them into GitHub URLs pinned to the release tag: pictures (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`) as raw image URLs, other files as GitHub pages. Each release's page keeps showing that release's pictures even after they change on `main`.
 
 - Use inline links (`[text](path)`). Reference-style links and paths with spaces are refused, since they wouldn't be rewritten.
 - Every linked file must be committed, or GitHub can't serve it.
 - The portal doesn't render HTML, so use Markdown only.
 - Keep pictures for the description reasonably small (well under 1 MB where possible): every visitor downloads them.
 
-`images/quinityn-freighter.png` is the freighter's hero render, `assets/quinityn-freighter/masters/hero-default-palette.png`, trimmed and scaled for the page:
+The README and portal share `images/freighters.png`. Render it from the repository root with Blender 4.3.2 and ImageMagick whenever either freighter changes. The script brings the Quinityn into the Vortizer's lighting rig without saving either master.
 
 ```sh
-convert assets/quinityn-freighter/masters/hero-default-palette.png -trim +repage -resize 760x760 \
-  -depth 8 -strip -define png:compression-level=9 portal/images/quinityn-freighter.png
+blender -b assets/maglev/source/truss.blend --python-exit-code 1 -P assets/maglev/tools/render_fleet.py
+convert .local/freighters.png -strip -define png:compression-level=9 portal/images/freighters.png
 ```
 
-Make it again whenever the freighter's art changes. The other pictures come from in-game screenshots (Factorio 2.1.24, graphical client):
+The gallery includes the [daylight](gallery/01a-vortizer.jpg) and [night](gallery/01b-magnetic-road.jpg) renders. The README and description also show the night scene. After updating the [Blender renders](../assets/maglev/README.md), export both JPEGs from the repository root with ImageMagick 7.
+
+```sh
+magick assets/maglev/masters/day.png -strip -sampling-factor 4:4:4 -quality 91 portal/gallery/01a-vortizer.jpg
+magick assets/maglev/masters/night.png -strip -sampling-factor 4:4:4 -quality 91 portal/gallery/01b-magnetic-road.jpg
+```
+
+The remaining pictures come from in-game screenshots (Factorio 2.1.24, graphical client, unless noted).
 
 | Picture | Made from |
 | --- | --- |
@@ -42,7 +49,7 @@ The recipe sheets show the recipes and descriptions as they are in game, so take
 
 Each file in `gallery/` is uploaded once. The portal names images by their SHA-1, so an unchanged file is never uploaded again, and renaming files only changes their order. Removing a file removes it from the live gallery at the next sync. While `gallery/` is empty or missing, the live gallery is left alone, so screenshots uploaded by hand on the portal survive until the folder has some.
 
-The gallery has every depot on the road, each depot's window, the road network monitor and our Factoriopedia row. Screenshots that would still add to it (graphical client, default graphics settings, no debug overlays):
+The gallery opens with the ground depots and the two Vortizer renders, followed by the depot windows, road network monitor and Factoriopedia row. For new screenshots, use the graphical client with default graphics settings and no debug overlays. Useful additions include
 
 1. Freighters at work in a real factory, rather than on lab tiles.
 2. A request depot's window with a request set and freighters out: the "out" count, fuel line and green status light.
@@ -50,7 +57,9 @@ The gallery has every depot on the road, each depot's window, the road network m
 4. A freighter stopping at a fuel depot, with its fuel shown on hover.
 5. The technology tree.
 6. A freighter driving through biters.
-7. A road tunnel's two portals, with a freighter going under ground.
+7. A road tunnel's two portals with a Quinityn going underground.
+8. A loaded Vortizer on a space platform.
+9. The Maglev freight and shared upgrade technologies with Space Age enabled.
 
 ## Checking and previewing
 

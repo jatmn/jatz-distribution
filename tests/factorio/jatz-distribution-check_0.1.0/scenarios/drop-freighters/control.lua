@@ -365,6 +365,41 @@ local function check_ghost_panels(player, surface)
   storage.ghost_depot_position = tank.position
 end
 
+-- A Blueprint Sandboxes force lab has neither a planet nor a platform. Without
+-- the optional mod even a lookalike surface must keep the ordinary fleet.
+local function check_lab_slot(player)
+  local lab = game.create_surface("bpsb-lab-f-player", { width = 64, height = 64 })
+  lab.generate_with_lab_tiles = true
+  lab.request_to_generate_chunks({ 0, 0 }, 2)
+  lab.force_generate_chunk_requests()
+  lab.set_tiles({ { name = "space-platform-foundation", position = { 8, 0 } } })
+  lab.set_tiles({ { name = "jatz-magnetic-road", position = { 8, 0 } } })
+  local depot = lab.create_entity({ name = "jatz-request-depot", position = { 8.5, -1.5 }, force = player.force })
+  logistics.add(depot)
+  local expected = script.active_mods["blueprint-sandboxes"] and "jatz-truss-freighter" or FREIGHTER
+  local event = { player_index = player.index, entity = depot }
+  script.get_event_handler(defines.events.on_gui_opened)(event)
+  local frame = player.gui.relative.jatz_request_frame
+  local slot = frame.children[1].section_freighters.freighter_row.jatz_request_freighters
+  assert(slot.sprite == "item/" .. expected and slot.elem_tooltip.name == expected, "wrong lab freighter icon")
+  local click = { player_index = player.index, element = slot, button = defines.mouse_button_type.right }
+  local handle = script.get_event_handler(defines.events.on_gui_click)
+  player.clear_cursor()
+  script.get_event_handler(defines.events.on_gui_hover)(click)
+  script.get_event_handler("jatz-pipette")(click)
+  assert(player.cursor_ghost.name.name == expected, "wrong lab pipette ghost")
+  handle(click)
+  local proxy = lab.find_entities_filtered({ name = "item-request-proxy" })[1]
+  assert(proxy.item_requests[1].name == expected and proxy.item_requests[1].count == 1, "wrong lab robot order")
+  player.clear_cursor()
+  player.cursor_stack.set_stack({ name = expected, count = 2 })
+  handle(click)
+  assert(player.cursor_stack.count == 1 and logistics.freighter_counts(depot) == 1, "lab slot rejected a freighter")
+  assert(logistics.requested_freighters(depot) == 0, "manual insertion did not satisfy the lab request")
+  script.get_event_handler(defines.events.on_gui_closed)(event)
+  frame.destroy()
+end
+
 script.on_event(defines.events.on_tick, function(event)
   local player = game.get_player(1)
   if not player then
@@ -379,6 +414,9 @@ script.on_event(defines.events.on_tick, function(event)
     check_ghost_panels(player, surface)
     local pockets, cursor = player.get_main_inventory(), player.cursor_stack
     pockets.clear()
+    if prototypes.item["jatz-truss-freighter"] then
+      check_lab_slot(player)
+    end
     cursor.set_stack({ name = FREIGHTER, count = 5 })
     local function drop(entity, item)
       gui.on_player_main_inventory_changed({ player_index = 1 }) -- Count before the drop.

@@ -16,7 +16,30 @@ local asphalt = mods.AsphaltRoadsPatched and "Arci-asphalt"
 if asphalt then
   data:extend({ { type = "collision-layer", name = constants.road_obstacle_layer } })
 end
+local magnetic = data.raw.tile[constants.magnetic_road]
+if magnetic then
+  -- The engine preserves a covered foundation and restores it on mining. Keep the
+  -- original ban on ordinary paving, including other mods' ground coverings.
+  local foundation = data.raw.tile["space-platform-foundation"]
+  foundation.allows_being_covered = true
+  foundation.collision_mask = table.deepcopy(foundation.collision_mask)
+  foundation.collision_mask.layers.jatz_platform_deck = true
+  for kind in pairs(defines.prototypes.item) do
+    for _, item in pairs(data.raw[kind] or {}) do
+      local place = item.place_as_tile
+      if place and place.result ~= magnetic.name and not place.invert then
+        place.condition = table.deepcopy(place.condition or { layers = {} })
+        place.condition.layers.jatz_platform_deck = true
+      end
+    end
+  end
+end
 for name, tile in pairs(data.raw.tile) do
+  if magnetic and tile ~= magnetic then
+    tile.collision_mask = tile.collision_mask or { layers = {} }
+    tile.collision_mask.layers = tile.collision_mask.layers or {}
+    tile.collision_mask.layers[constants.off_maglev_layer] = true
+  end
   -- Markings (including rotations) merge into the base asphalt. Keep their native placement
   -- rules by leaving their ground collision masks alone.
   if not (roads[name] or (asphalt and (name == asphalt or tile.transition_merges_with_tile == asphalt))) then

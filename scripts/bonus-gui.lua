@@ -8,6 +8,7 @@
 -- have. scripts/request-gui.lua passes it the opened event and registers its force change handler,
 -- scripts/logistics.lua research finished, undone or reset (control.lua keeps one handler per event).
 local research = require("scripts.research")
+local roads = require("scripts.road-tiles")
 
 local bonus_gui = {}
 
@@ -49,7 +50,11 @@ local function show(player)
     anchor = { gui = defines.relative_gui_type.bonus_gui, position = defines.relative_gui_position.right },
   })
   local inner = frame.add({ type = "frame", style = "inside_shallow_frame_with_padding", direction = "vertical" })
-  inner.add({ type = "sprite", sprite = "item/jatz-quinityn-freighter" })
+  local fleet = inner.add({ type = "flow", direction = "horizontal" })
+  fleet.add({ type = "sprite", sprite = "item/jatz-quinityn-freighter" })
+  if roads.enabled then
+    fleet.add({ type = "sprite", sprite = "item/" .. roads.truss })
+  end
   for _, line in ipairs(lines) do
     inner.add({ type = "label", caption = line })
   end

@@ -310,10 +310,19 @@ end)
 -- Road laid or removed, by anyone: freighters re-plan, and waiting requests try again at once.
 -- A tile placed over a depot's road makes that spot the player's; a depot's road mined by hand
 -- puts back the ground it covered.
-local ROADS = road_tiles.by_name
+local ROADS = road_tiles.all
 local function on_tiles_built(event)
-  local removed = false
+  local removed, changed_kind = false, false
   for _, tile in pairs(event.tiles) do
+    if event.tile.name == road_tiles.magnetic or tile.old_tile.name == road_tiles.magnetic then
+      road_tiles.track(event.surface_index, tile.position, event.tile.name == road_tiles.magnetic)
+    end
+    if
+      ROADS[tile.old_tile.name]
+      and (tile.old_tile.name == road_tiles.magnetic) ~= (event.tile.name == road_tiles.magnetic)
+    then
+      changed_kind = true
+    end
     removed = removed or ROADS[tile.old_tile.name] or false
     if tile.old_tile.name == depot_road.name then
       depot_road.covered(event.surface_index, tile.position)
@@ -321,12 +330,15 @@ local function on_tiles_built(event)
   end
   local added = ROADS[event.tile.name] or false
   asphalt_obstacles.tiles_built(event.surface_index, event.tiles, event.tile.name)
-  roads_changed(event.surface_index, added, removed and not added, event.tiles)
+  roads_changed(event.surface_index, added, changed_kind or (removed and not added), event.tiles)
 end
 local function on_tiles_mined(event)
   local removed = false
   for _, tile in pairs(event.tiles) do
     removed = removed or ROADS[tile.old_tile.name] or false
+    if tile.old_tile.name == road_tiles.magnetic then
+      road_tiles.track(event.surface_index, tile.position, false)
+    end
     if tile.old_tile.name == depot_road.name then
       depot_road.mined(event.surface_index, tile.position)
     end
@@ -353,9 +365,18 @@ end
 -- Another tile set over a depot's road by a script is that script's: the depot won't restore it.
 script.on_event(defines.events.script_raised_set_tiles, function(event)
   local added, other = false, false
+  local tracked = storage.magnetic_paving and storage.magnetic_paving[event.surface_index]
+  local platform = road_tiles.enabled and game.surfaces[event.surface_index].platform ~= nil or false
   for _, tile in pairs(event.tiles) do
+    local magnetic = tile.name == road_tiles.magnetic
+    if magnetic or tracked then
+      -- A script gives no old tile. Either kind can replace the other, cutting its route.
+      local replaced = road_tiles.track(event.surface_index, tile.position, magnetic)
+      other = other or magnetic or replaced or false
+    end
     if ROADS[tile.name] then
       added = true
+      other = other or platform
     else
       other = true
     end
@@ -410,6 +431,9 @@ local function on_surface_removed(event)
   tunnels.on_surface_removed(surface_index)
   road_monitor.on_surface_removed(surface_index)
   depot_road.on_surface_removed(surface_index)
+  if storage.magnetic_paving then
+    storage.magnetic_paving[surface_index] = nil
+  end
   asphalt_obstacles.on_surface_removed(surface_index)
 end
 script.on_event(defines.events.on_surface_deleted, on_surface_removed)
@@ -449,7 +473,8 @@ script.on_init(function()
   research.init()
   setup()
 end)
-script.on_configuration_changed(function()
+script.on_configuration_changed(function(event)
+  road_tiles.restore_paving(event)
   research.on_configuration_changed()
   setup()
   -- Panels open in the save show today's qualities (after setup: removed ones are forgotten there).
