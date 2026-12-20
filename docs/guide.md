@@ -1,6 +1,6 @@
 # Player guide
 
-[Quinityns](../README.md#up-and-running-in-five-steps) use ordinary roads. [Vortizers](#space-platform-freight) use magnetic roads and require Space Age. Both fleets use the same types of depots, fuel and upgrades.
+[Quinityns](../README.md#up-and-running-in-five-steps) use ordinary roads. [Vortizers](#space-platform-freight) use magnetic roads and require Space Age. The two road networks stay separate even where they touch. Both fleets use the same types of depots, fuel and upgrades.
 
 - [Research](#research)
 - [Roads](#roads)
@@ -102,7 +102,7 @@ Within a second, a freighter sets off for a provider depot that has the item. It
 
 If the depot fills up while a freighter is on the road, it unloads what fits and waits at the loading zone. It tries again every second. The depot sends no new pickups until all waiting freighters have unloaded.
 
-Look at the three cargo bays behind the cab to spot a loaded freighter. The lids and side doors are light grey when empty and take on the cargo's color when loaded, such as blue for water, orange for copper or yellow for sulfur. Cargo without an obvious color keeps the truck's slate blue.
+An empty Quinityn has light grey cargo bays. An empty Vortizer has slate-blue bays. Both change color when loaded, turning blue for water, orange for copper or yellow for sulfur. Cargo with no known color uses slate blue. Turn on alt mode to see the cargo icon.
 
 ### Full loads only
 
