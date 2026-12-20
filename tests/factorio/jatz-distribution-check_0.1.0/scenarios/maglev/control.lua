@@ -38,7 +38,7 @@ local function setup(player)
   platform.apply_starter_pack()
   local surface = platform.surface
   local tiles = {}
-  for x = 5, 23 do
+  for x = 5, 30 do
     for y = -4, 11 do
       tiles[#tiles + 1] = { name = "space-platform-foundation", position = { x, y } }
     end
@@ -174,6 +174,23 @@ script.on_event(defines.events.on_tick, function(event)
     assert(call("add_freighters", liquid, 1, "uncommon") == 1)
     assert(call("set_request", liquid, "water", 500))
     storage.liquid = liquid
+
+    -- Ten tiles of fuel for a nine-tile trip each way. The Vortizer runs dry on the return leg.
+    local bend = {}
+    for y = 0, 5 do
+      bend[#bend + 1] = { name = ROAD, position = { 24, y } }
+    end
+    for x = 25, 28 do
+      bend[#bend + 1] = { name = ROAD, position = { x, 5 } }
+    end
+    surface.set_tiles(bend)
+    local dry = depot(surface, "request", 28, 5)
+    assert(depot(surface, "provider", 24).insert({ name = "copper-plate", count = 1 }) == 1)
+    assert(call("add_freighters", dry, 1) == 1)
+    assert(call("set_freighter_fuel", dry, 100000) == 1)
+    assert(call("set_request", dry, "copper-plate", 1))
+    storage.dry = dry
+
     if settings.startup["jatz-maglev-on-planets"].value then
       local ground = storage.ground
       for _, e in pairs(ground.find_entities({ { 6, -4 }, { 23, 2 } })) do
@@ -213,6 +230,7 @@ script.on_event(defines.events.on_tick, function(event)
     end
     assert(surface.get_tile(14, 0).order_deconstruction("player"))
   elseif tick == 1550 then
+    assert(storage.east and storage.dry.get_item_count("copper-plate") == 1, "missing dry delivery")
     assert(surface.get_tile(14, 0).name == "space-platform-foundation", "mining removed the foundation")
     for name, machine in pairs(storage.machines) do
       assert(machine.get_output_inventory().get_item_count(name) > 0, "did not craft " .. name)
@@ -225,7 +243,13 @@ script.on_event(defines.events.on_tick, function(event)
   if tick % 10 == 0 and tick < 1320 then
     for _, truck in pairs(surface.find_entities_filtered({ type = "unit", force = "player" })) do
       assert(surface.get_tile(truck.position).name == ROAD, "left magnetic road")
-      if truck.position.y < 2 then
+      if truck.position.x > 23 then
+        -- Half a sprite direction either side of east on the straight after the bend.
+        if truck.speed < truck.prototype.speed and truck.position.x > 26.5 and truck.position.x < 27.5 then
+          assert(math.abs(truck.orientation - 0.25) < 1 / 128, "dry Vortizer driving at an angle")
+          storage.east = true
+        end
+      elseif truck.position.y < 2 then
         if not storage.lost then
           assert(truck.name == MAGLEV and truck.die(), "could not destroy the first Vortizer")
           storage.lost = true

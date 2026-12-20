@@ -2324,7 +2324,23 @@ local function check_trip(id, trip, per_tile, capacity, polluters)
   local drone = trip.drone
   local valid = drone.valid
   if valid then
+    local last = trip.at
     burn(trip, per_tile, drone)
+    -- At crawl speed the sideways step towards the lane centre can round to zero.
+    -- Factorio keeps turning towards each waypoint even while driving straight.
+    -- Correct only the stalled axis, leaving turns and forward travel to the unit.
+    if trip.dry and trip.maglev and last then
+      local x, y = trip.at.x, trip.at.y
+      local centre
+      if x == last.x and y ~= last.y and x % 1 ~= 0.5 then
+        centre = { x = math.floor(x) + 0.5, y = y }
+      elseif y == last.y and x ~= last.x and y % 1 ~= 0.5 then
+        centre = { x = x, y = math.floor(y) + 0.5 }
+      end
+      if centre and drone.teleport(centre) then
+        trip.at = centre
+      end
+    end
     show_fuel(trip, per_tile, capacity, id)
     local surface_index = drone.surface_index
     local entry = polluters[surface_index]
