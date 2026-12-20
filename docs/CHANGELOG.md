@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.1.15](https://github.com/jatmn/jatz-distribution/compare/v0.1.14...v0.1.15) (2026-12-20)
+
+
+### Features
+
+* add Space Age maglev freighters and magnetic roads ([51b738a](https://github.com/jatmn/jatz-distribution/commit/51b738a272ff8914b1c75c4a7927af873e052dcc))
+* add Vortizer freighters and magnetic roads for Space Age ([9e3ee3a](https://github.com/jatmn/jatz-distribution/commit/9e3ee3ab0709406564d948c3fec2edc1e954a9c3))
+* show both freighters on shared research and the README ([408843d](https://github.com/jatmn/jatz-distribution/commit/408843df2118ab5ad6bdf84387cbe91a586fdbd4))
+
+
+### Bug Fixes
+
+* count only matching robot pickups after a fleet switch ([7c2b674](https://github.com/jatmn/jatz-distribution/commit/7c2b674307f1d3a6fc200c91169d4d0c5fcc9fc3))
+* preserve magnetic road terrain and match depot orders to the fleet ([f303724](https://github.com/jatmn/jatz-distribution/commit/f303724a10b4f39e03eff85fdb4a2bf7dd84cbfc))
+* show Vortizer icons in settings and share the road stack size ([1f0ad48](https://github.com/jatmn/jatz-distribution/commit/1f0ad485d72ddfd0c4287b4f5625a250a4d9178c))
+* support Vortizer freighters in Blueprint Sandboxes labs ([c8318d3](https://github.com/jatmn/jatz-distribution/commit/c8318d39eb30d152456bdfc7a53f1d08520e5bfa))
+* wait for depot space and destroy active freighters when requests change ([#188](https://github.com/jatmn/jatz-distribution/issues/188)) ([73b112a](https://github.com/jatmn/jatz-distribution/commit/73b112a561a559b4d8d109a029791ce75a84f9b5))
+
+
+### Documentation
+
+* allow Bun’s installer in the pinned npm command ([51caeb3](https://github.com/jatmn/jatz-distribution/commit/51caeb3d9193eabaed60122b5624fe2b8399c60a))
+* show how to run Vortizer deliveries on the Mod Portal and in the guide ([361b295](https://github.com/jatmn/jatz-distribution/commit/361b2958ba9937f73eb5919585424151bcb66393))
+* simplify the Vortizer introduction and remove the mock delivery ([1d047f5](https://github.com/jatmn/jatz-distribution/commit/1d047f577a70bf8ac333014a3e0039c6613c5a8b))
+
+
+### Tests
+
+* preserve release artifacts when the Bun ZIP writer fails ([1e6962e](https://github.com/jatmn/jatz-distribution/commit/1e6962eafce6d0f8341af4bd2cf4959bb2ff41a9))
+
+
+### Build
+
+* pin the ZIP writer and test host compression changes ([f60adc8](https://github.com/jatmn/jatz-distribution/commit/f60adc824b5000962e5a884a26daac9fbff264b5))
+* write reproducible mod archives with Bun 1.5 ([4881bb9](https://github.com/jatmn/jatz-distribution/commit/4881bb92ac7607dde2d21a4ed98d53ee07326b4e))
+* write reproducible mod archives with Bun 1.5 ([971588a](https://github.com/jatmn/jatz-distribution/commit/971588a8aec8fd6c660a513875aab116950a91fb))
+
+
+### Maintenance
+
+* **deps:** bump googleapis/release-please-action from 5.0.0 to 5.0.2 ([89f77a4](https://github.com/jatmn/jatz-distribution/commit/89f77a43de27d33cf8ae5a513075fbc52b0ae04b))
+* **deps:** bump googleapis/release-please-action from 5.0.0 to 5.0.2 ([83fc215](https://github.com/jatmn/jatz-distribution/commit/83fc2157ece4f8a2af1a176fae94646042824402))
+* **deps:** bump the codeql-action group with 2 updates ([0ae12b6](https://github.com/jatmn/jatz-distribution/commit/0ae12b6da113e1ec827bdb9d0afefbfd75fa1be4))
+* **deps:** bump the codeql-action group with 2 updates ([83c5ae0](https://github.com/jatmn/jatz-distribution/commit/83c5ae03dc8bc603ede6bbb9ab96b3ccc15569de))
+
 ## [0.1.14](https://github.com/jatmn/jatz-distribution/compare/v0.1.13...v0.1.14) (2026-12-12)
 
 
