@@ -83,6 +83,9 @@ Once a second, each requesting depot absorbs freighters into the slot, trims rob
 ## The trip
 
 - Every command goes through `logistics.command` (counted in `trip.command_id`), with `distraction = none`.
+- For pickups and deliveries, `loading_zone.is_bay` recognises a sign with no matching road to either side and a lane across the next tile out. The result shares the loading tile's cache and invalidation. If a saved route resumes after a configuration change cleared that cache, the final leg rebuilds it. A drive to a tunnel mouth or a Fuel depot keeps its ordinary command.
+- A fast unit aiming directly at a bay starts turning too late and can oscillate past the opening. Above 0.15 tiles per tick, `drive` gives it 12 ticks of travel to slow to that speed before the turn. The unit's speed setting limits its top speed, so changing it at the corner leaves too much momentum.
+- At any speed two ordinary movement commands aim at the same sign. The first radius (1.1 tiles) puts the freighter beside the opening. On success the second command (0.2 tiles) puts its centre on the sign, allowing for the unit's collision box. The turn limit holds across both commands even when research finishes. Only the final arrival starts the usual one-second stop.
 - A freighter loads only what its depot still needs and has room for, if the request is unchanged and promises ahead leave some (`logistics.honoured`).
 - At home, unload what fits. If cargo remains, update the incoming ledger, cancel the depot’s pending pickup search and repeat the stop command. Dispatch stays paused at this depot until its last blocked stop ends.
 

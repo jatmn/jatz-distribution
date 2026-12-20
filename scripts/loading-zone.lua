@@ -6,6 +6,7 @@
 -- ground layer can sit above. So, as Factorio does under any placed building, decoratives whose
 -- footprint overlaps the loading zone tile are removed when a depot is built or turned.
 local orientation = require("prototypes.orientation")
+local roads = require("scripts.road-tiles")
 
 local loading_zone = {}
 
@@ -54,6 +55,24 @@ function loading_zone.tile_centre(entity)
   -- Read once: every read of a position makes a new table.
   local position = entity.position
   return position.x + shift[1], position.y + shift[2]
+end
+
+local function paved(surface, x, y, magnetic)
+  local tile = surface.get_tile(x, y)
+  return tile.valid and (magnetic and tile.name == roads.magnetic or not magnetic and roads.by_name[tile.name])
+end
+
+-- A one-tile bay has no road beside the sign. The lane runs across the next tile out.
+function loading_zone.is_bay(surface, x, y, direction, magnetic)
+  local shift = orientation.loading_zone_shift[DIRECTION_NAMES[direction]]
+  local dx, dy = shift[1] / 2, shift[2] / 2
+  x, y = math.floor(x), math.floor(y)
+  if paved(surface, x - dy, y + dx, magnetic) or paved(surface, x + dy, y - dx, magnetic) then
+    return false
+  end
+  x, y = x + dx, y + dy
+  return paved(surface, x, y, magnetic)
+    and (paved(surface, x - dy, y + dx, magnetic) or paved(surface, x + dy, y - dx, magnetic))
 end
 
 -- Remove every decorative whose footprint overlaps the depot's loading zone tile.

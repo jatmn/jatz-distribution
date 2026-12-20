@@ -92,6 +92,17 @@ function state.fuel_checked(trip)
   trip.refuel, trip.fuel_check = nil, "checked"
 end
 
+function state.turning(trip)
+  return trip.bay == "align" or trip.bay == "turn"
+end
+
+-- Replacing a bay command cancels its phase. Only entering or leaving the turn changes speed.
+function state.set_bay(trip, phase)
+  local turning = state.turning(trip)
+  trip.bay = phase
+  return turning ~= state.turning(trip)
+end
+
 function state.move(trip, phase, tunnel)
   trip.movement, trip.tunnel = phase, tunnel
 end

@@ -47,7 +47,9 @@ Factorio 2.1.28 headless on Linux passed the packaged mod in the base game and S
 
 The Lua 5.2 tests covered repeated route failures, a late pickup search answer, priority until unloading finishes, interrupted fluid stops and continued delivery after the provider disappears. A saved provider return resumed delivery when the request matched and ended when the requested item had changed.
 
-The standard in-game benchmark delivered 265,200 items per minute before and after. Median update time was 1.208 ms before and 1.195 ms after across three runs each.
+On `7a8447a`, the researched truck overshot a provider bay one tile off the road in both the base game and Space Age. With the approach fix it stopped on the marked tiles nine tiles apart and delivered five loads of 400 plates. The force raised its speed to five times base during the first turn. The approach limit held until the truck stopped and it regained its full speed at every stop. The Lua tunnel test also checked that the last leg still slows for the bay after a configuration change during a crossing.
+
+In a separate headless sweep of 26 speed levels and ten spacings from 3 to 39 tiles, the old drive logged 18 failed commands and left nine deliveries unfinished after 1,800 ticks. With the fix, all 260 deliveries finished without a failed command. Every stop was within half a tile of the sign's centre. Closing the request bay for 360 ticks during the turn kept the truck and its cargo waiting until the tile was restored.
 
 ## Release tooling (December 8, 2026)
 

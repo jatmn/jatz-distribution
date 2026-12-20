@@ -169,6 +169,25 @@ return function(h)
     check("the current tunnel completion still brings it out", trip.movement == "exiting-tunnel")
   end
 
+  do -- A configuration change forgets the zone while the truck still has its destination.
+    local logistics = reset()
+    local request = tunnelled(logistics, true)
+    local surface = h.surface()
+    function surface.get_tile(x, y)
+      local beside = y == 2 and (x == 39 or x == 41)
+      return { valid = true, name = beside and "grass-1" or "jatz-road" }
+    end
+    logistics.on_tick()
+    answer(logistics, 1, "none")
+    local trip = trip_of(request)
+    arrive(logistics, trip)
+    logistics.add_all()
+    arrive(logistics, trip)
+    arrive(logistics, trip)
+    local drive = trip.drone.commands[#trip.drone.commands]
+    check("the last leg still slows for the provider bay", drive.destination.x == 40.5 and drive.radius > 1)
+  end
+
   do -- Upgrade a saved loading stop, then complete it through the ordinary event path.
     local logistics = reset()
     local request, provider = supplied(logistics, 1)
