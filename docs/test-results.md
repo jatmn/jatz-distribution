@@ -22,7 +22,7 @@ The packaged item, recipe and vehicle translated to **Vortizer freighter** with 
 
 In a personal lab with planetary use off, a Vortizer parked on bare foundation and delivered 25 iron plates after paving. The same delivery passed with Blueprint Sandboxes building the road from tile ghosts. An ordinary depot in the same lab still ordered a Quinityn.
 
-The six sprite sheets passed clipping and layer checks across all 64 headings. The owner approved the daylight and night artwork shown in Blender renders. Graphical inspection in Factorio is still pending and was waived for the draft.
+The six sprite sheets passed clipping and layer checks across all 64 headings. The owner approved the daylight and night artwork shown in Blender renders. The [platform delivery](../portal/gallery/01a-vortizer.jpg) and [magnetic road at dusk](../portal/gallery/01b-magnetic-road.jpg) were captured in the full client during the [December 20 check](#in-game-media-december-20-2026).
 
 The standard in-game benchmark delivered 265,200 items per minute with 1,512 vehicles out on both `4881bb9` and the feature branch. The table gives medians over three runs per version.
 
@@ -99,7 +99,7 @@ Issue #148 on `feat/depot-settings-sections` (PR #150), based on `342a4aa`. Lua 
 - `tests/lua/control-events.lua` verifies the Concept C `inside_shallow_frame` / `subheader_frame` / `repeated_subheader_frame` section ordering and empty-section omission across all eight depot types plus the Mining Drones depot, legacy untagged panel rebuilds on `refresh()`, and strict Factorio 2.1 `LuaStyle` spacing validation on GUI elements.
 - Road network monitor regressions verify that `connect()` includes storage depots in both `supply` and `providers` readings, that switching readings updates both the combinator output and the live `Output signals` grid immediately (confirming buffer-only signals drop from the grid), and that virtual signals (`virtual-signal/<name>` sprites and `prototypes.virtual_signal` tooltips) and omitted-type item signals render cleanly.
 - All 16 `tools/test_mod_setup.py` tests, 7 `tools/test_emulate_ups.py` tests, 14 `tools/test_releases.py` tests, 7 `tools/test_portal_page.py` tests, and locale rich-text/placeholder checks passed. Engine-free UPS emulation (`tools/emulate_ups.py --base origin/main`, preset `standard`) measured +0.0% across all metrics; no local Factorio binary was available on this host to run `tools/benchmark_ups.py --factorio`.
-- **Still needed:** graphical-client visual check of all sectioned depot settings panels, the refreshed Road network monitor window, and updated tooltips.
+- The [December 20 captures](#in-game-media-december-20-2026) show the depot panels and monitor. Interactive tooltip checks remain open.
 
 ## Depot circuit outputs (December 4, 2026)
 
@@ -266,28 +266,8 @@ Blender 4.3.2 on Linux. The geometry and junction inspectors passed for all seve
 
 | Check | Result |
 | --- | --- |
-| All eight roles in four rotations, clearance behind them, pipe covers, shadows, cargo openings and ghosts | Pending graphical review. The 2.1.23 demo rejected the fixture map. |
-| Circuit attachments and wires on the new supports | Pending graphical review |
-
-The screenshots below, in the README and on the Mod Portal page show the earlier designs. The following graphical results apply only to that artwork.
-
-**November 3, 2026.** Tested artwork commit `b3159d0`. Environment: Factorio 2.1.24 (build 87808) full client, Windows 11, Direct3D 11, AMD Radeon 780M.
-
-![All seven depots in four rotations, in game](images/depots-all-rotations.jpg)
-
-| Check | Result |
-| --- | --- |
-| All seven designs in all four rotations | Passed |
-| Pipes: all 20 vanilla pipe connections join the building; the 172 unused edge positions stay unconnected; covers and connector overlap match the vanilla assembler | Passed |
-| Placement: 28 held placements, 112 rotation steps, 28 blueprint ghosts, adjacent fit, overlap rejection | Passed |
-| Save and reload, with a second launch | Passed |
-| Independent role, clamp and housing colors; grayscale masks | Passed |
-| Shadows (including at night), cargo openings, freighter and player beside every loading face | Passed |
-| Liquid Buffer bolted pipe adapters, at play zoom and in four housing colors | Passed |
-| Fuel depot hopper interior (hidden behind a closed hatch) | Untested |
-| Automated dispatch, cargo transfer and one-way fluid flow | Not implemented yet |
-
-![Paint layers changed one at a time](images/depots-paint-channels.jpg)
+| All eight roles in four rotations | [Captured in Factorio 2.1.28](images/depots-all-rotations.jpg) |
+| Clearance, pipe connections, shadows, ghosts and circuit attachments | Full graphical checklist pending |
 
 ## Pavement and Shutter freighter (December 11, 2026)
 
@@ -297,4 +277,14 @@ Blender 4.3.2 on Linux rendered [all 64 headings](../assets/quinityn-freighter/p
 
 Factorio 2.1.25 headless passed the freighter fixture with all 64 directions and the alternate palette. The packaged mod passed with the base game and Space Age. In both runs the drivable freighter covered 28.5 tiles and the delivery freighter delivered 30 iron plates by road.
 
-**Graphical review pending.** The 2.1.23 demo rejected the fixture map. Check the turn through north, load colors, driving and day and night shadows in the [full client](testing.md#freighter). Use the packaged mod to check selection and collision boxes. The art fixture inherits the base car’s boxes, which cover only the middle of the truck.
+The [December 20 check](#in-game-media-december-20-2026) covered the road, cargo colors and driving. The turn through north and day and night shadow checks remain open. Use the packaged mod to check selection and collision boxes. The art fixture inherits the base car’s boxes, which cover only the middle of the truck.
+
+## In-game media (December 20, 2026)
+
+Factorio 2.1.28 on Windows, Space Age, 0.1.16 development package built from `f215dbb`. The [recording](../portal/images/jatz-distribution-in-game.gif) shows both trips at game speed. A [Quinityn](images/freighter-driving.jpg) delivered 200 copper plates between two roads joined only by a [tunnel under four belts](../portal/gallery/01c-road-tunnel.png). A Vortizer delivered 100 sulfur on a platform.
+
+The [gallery](../portal/gallery/) shows all eight depot panels, a request with a freighter out, the water flush warning, the wired road network monitor and the Factoriopedia rows. These checks used scripted openings in the graphical client. Mouse interaction and save reloads were outside this pass.
+
+[All four loading directions](images/depots-all-rotations.jpg) run left to right from north through east, south and west. The [paint comparison](images/depots-paint-channels.jpg) uses the same row order of provider, request, buffer, storage, fuel, liquid provider, liquid request and liquid buffer. Each row starts with the normal colors, then shows magenta on the role, clamps and housing in turn.
+
+The [Quinityn palette comparison](images/freighter-palettes.jpg) shows the default, alternate, white and black palettes above separate cab, trim and cargo tests and a second alternate palette. These color tests use a private fixture with the packaged sprite layers.

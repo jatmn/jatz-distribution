@@ -6,7 +6,7 @@ This folder is the mod's page on the [Factorio Mod Portal](https://mods.factorio
 | --- | --- |
 | `summary.txt` | The short summary, shown in mod listings and search. 500 characters at most |
 | `description.md` | The long description on the mod's page, in Markdown |
-| `gallery/` | The gallery of screenshots and renders in filename order. PNG or JPEG, 5 MiB at most each |
+| `gallery/` | The gallery of screenshots in filename order. PNG or JPEG, 5 MiB at most each |
 | `images/` | Pictures used inside `description.md` only. They are not uploaded to the gallery |
 | `README.md` | This file. Not published |
 
@@ -19,29 +19,18 @@ Link to files in this repository with paths relative to this folder, such as `im
 - The portal doesn't render HTML, so use Markdown only.
 - Keep pictures for the description reasonably small (well under 1 MB where possible): every visitor downloads them.
 
-The README and portal share `images/freighters.png`. Render it from the repository root with Blender 4.3.2 and ImageMagick whenever either freighter changes. The script brings the Quinityn into the Vortizer's lighting rig without saving either master.
+## Capturing the page
 
-```sh
-blender -b assets/maglev/source/truss.blend --python-exit-code 1 -P assets/maglev/tools/render_fleet.py
-convert .local/freighters.png -strip -define png:compression-level=9 portal/images/freighters.png
-```
+These pictures come from Factorio 2.1.28 with Space Age and the packaged mod. Use the [isolated graphical client](../docs/testing.md#screenshots) with debug overlays off. When the vehicles, depots or roads change, recapture the shared header and recording, the gallery and its smaller inline copies, and the [README pictures](../docs/images/).
 
-The gallery includes the [daylight](gallery/01a-vortizer.jpg) and [night](gallery/01b-magnetic-road.jpg) renders. The README and description also show the night scene. After updating the [Blender renders](../assets/maglev/README.md), export both JPEGs from the repository root with ImageMagick 7.
-
-```sh
-magick assets/maglev/masters/day.png -strip -sampling-factor 4:4:4 -quality 91 portal/gallery/01a-vortizer.jpg
-magick assets/maglev/masters/night.png -strip -sampling-factor 4:4:4 -quality 91 portal/gallery/01b-magnetic-road.jpg
-```
-
-The remaining pictures come from in-game screenshots (Factorio 2.1.24, graphical client, unless noted).
-
-| Picture | Made from |
+| Picture | How to capture it |
 | --- | --- |
-| `jatz-distribution-in-game.gif` | The whole 87-second gameplay recording, uncropped, scaled from 3440 to 1600 px wide at 10 fps so panel text stays readable (`ffmpeg -vf "fps=10,scale=1600:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=160:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle"`). About 26 MB |
-| `depots-on-road.jpg`, `fuel-depot-flush.jpg` | `gallery/01-depots-on-road.png` and `gallery/09-fuel-depot-flush.png`, 1000 px wide, JPEG quality 88 to 90 |
-| `recipes-*.jpg` | Factoriopedia screenshots of each recipe, cropped to the right-hand panel and set side by side (`montage -tile x1`), JPEG quality 92 |
-| `milestones.png` | The chat message Milestones prints when it loads our milestones |
-| `signal-requested.png`, `signal-freighters.png`, `signal-freighters-wanted.png` | The three depot signals in a signal list (Factorio 2.1.25, graphical client), each slot cropped to 39 px and doubled without smoothing (`convert -crop 39x39+X+Y -filter point -resize 200%`). Take them again if the signal icons change |
+| `freighters.png` | Pair close-ups of a Quinityn on ordinary road and a Vortizer on magnetic road. Frame each vehicle separately. |
+| `jatz-distribution-in-game.gif` | Record both deliveries every five ticks. Stack the ground route above the platform route and encode a looping GIF at 12 fps. The current 200 frames show a Quinityn crossing under four belts and a Vortizer hauling sulfur. |
+| `depots-on-road.jpg`, `road-tunnel.jpg`, `fuel-depot-flush.jpg` | Resize gallery shots 01, 01c and 09 to 1,000–1,080 px wide. Keep the full-size originals linked. |
+| `recipes-*.jpg` | Open each recipe in Factoriopedia. Crop the right panel from the title through the crafting time and place related recipes side by side. Include the Space Age recipes. |
+| `milestones.png` | Crop the Progress group in Milestones 1.5.2 with the Space Age preset. |
+| `signal-*.png` | Crop each 40 px in-game signal slot and double it without smoothing. |
 
 The recipe sheets show the recipes and descriptions as they are in game, so take them again whenever a recipe, a crafting time or an entity description changes.
 
@@ -49,17 +38,9 @@ The recipe sheets show the recipes and descriptions as they are in game, so take
 
 Each file in `gallery/` is uploaded once. The portal names images by their SHA-1, so an unchanged file is never uploaded again, and renaming files only changes their order. Removing a file removes it from the live gallery at the next sync. While `gallery/` is empty or missing, the live gallery is left alone, so screenshots uploaded by hand on the portal survive until the folder has some.
 
-The gallery opens with the ground depots and the two Vortizer renders, followed by the depot windows, road network monitor and Factoriopedia row. For new screenshots, use the graphical client with default graphics settings and no debug overlays. Useful additions include
+The gallery opens with all eight depots, a Vortizer on a platform in daylight, a close-up at dusk and a Quinityn leaving a road tunnel. The remaining shots show all eight depot windows, the fuel flush warning, the road network monitor and the Factoriopedia rows. Open the request panel during a trip so the status light, load rules, fuel and number of freighters out are visible.
 
-1. Freighters at work in a real factory, rather than on lab tiles.
-2. A request depot's window with a request set and freighters out: the "out" count, fuel line and green status light.
-3. Loaded freighters in different cargo colors, with alt mode on to show their cargo icons.
-4. A freighter stopping at a fuel depot, with its fuel shown on hover.
-5. The technology tree.
-6. A freighter driving through biters.
-7. A road tunnel's two portals with a Quinityn going underground.
-8. A loaded Vortizer on a space platform.
-9. The Maglev freight and shared upgrade technologies with Space Age enabled.
+Other useful views include cargo icons in alt mode, a refuelling stop with the fuel tooltip, a Quinityn driving through biters and the shared upgrade technologies with Space Age enabled.
 
 ## Checking and previewing
 
