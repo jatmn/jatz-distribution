@@ -3,7 +3,6 @@
 """Exercise the actual authorization entrypoint without credentials or model calls."""
 from copy import deepcopy
 from io import BytesIO
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -26,13 +25,6 @@ EVENT = {
     'comment': {'id': 123, 'user': {'id': 12479882}, 'body': '@pullfrog review this PR'},
     'issue': {'number': 7, 'pull_request': {'url': 'https://api.github.com/repos/jatmn/jatz-distribution/pulls/7'}},
 }
-
-
-def helper_version():
-    spec = importlib.util.spec_from_file_location('pullfrog_command', HELPER)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.PULLFROG_VERSION
 
 
 def workflow_action_version():
@@ -62,7 +54,7 @@ class OwnerCommandTests(unittest.TestCase):
             expected_event['is_pr'] = True
         self.assertEqual(payload['event'], expected_event)
 
-    def run_command(self, event, **overrides):
+    def run_command(self, event, helper=HELPER, **overrides):
         with tempfile.TemporaryDirectory(prefix='pullfrog-test-') as directory:
             event_path = Path(directory) / 'event.json'
             output_path = Path(directory) / 'output'
@@ -77,7 +69,7 @@ class OwnerCommandTests(unittest.TestCase):
                 'GITHUB_OUTPUT': str(output_path),
                 **overrides,
             }
-            result = subprocess.run([sys.executable, str(HELPER)], env=env,
+            result = subprocess.run([sys.executable, str(helper)], env=env,
                                     capture_output=True, text=True, check=False)
             output = output_path.read_text() if output_path.exists() else ''
             return result, output, str(event_path)
@@ -160,9 +152,26 @@ class OwnerCommandTests(unittest.TestCase):
         self.assertIn(event_path, payload['prompt'])
         self.assertIn('comment.body', payload['prompt'])
 
-    def test_helper_version_matches_pinned_action(self):
-        # Pullfrog checks the payload version against the action it runs in.
-        self.assertEqual(helper_version(), workflow_action_version())
+    def test_updating_only_the_action_pins_updates_the_payload(self):
+        # Dependabot edits nothing but the pins; Pullfrog checks the payload version against them.
+        workflow = WORKFLOW.read_text(encoding='utf-8')
+        pin = re.compile(r'(pullfrog/pullfrog@)[0-9a-f]{40} # v\S+')
+        for pins, expected in ((2, '9.8.7'), (1, None)):
+            with self.subTest(pins=pins), tempfile.TemporaryDirectory(prefix='pullfrog-test-') as directory:
+                helper = Path(directory) / 'tools' / HELPER.name
+                updated = Path(directory) / WORKFLOW.relative_to(HELPER.parents[1])
+                helper.parent.mkdir()
+                updated.parent.mkdir(parents=True)
+                helper.write_bytes(HELPER.read_bytes())
+                updated.write_text(pin.sub(rf'\g<1>{"0" * 40} # v9.8.7', workflow, count=pins), encoding='utf-8')
+                result, output, _ = self.run_command(EVENT, helper=helper)
+                if expected:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    payload = json.loads(output.splitlines()[0].removeprefix('payload='))
+                    self.assertEqual(payload['version'], expected)
+                else:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(output, '')
 
     def test_invalid_comment_identity_fails_closed(self):
         for invalid_id in (None, True, -1, '123', 2**53):
