@@ -14,9 +14,17 @@ from urllib.request import Request, urlopen
 OWNER = 'jatmn'
 OWNER_ID = 12479882
 REPOSITORY = 'jatmn/jatz-distribution'
-# Matches the action bootstrap in .github/workflows/pullfrog.yml.
-PULLFROG_VERSION = '0.1.153'
+WORKFLOW = Path(__file__).resolve().parents[1] / '.github' / 'workflows' / 'pullfrog.yml'
 MAX_PAYLOAD_BYTES = 64 * 1024
+
+
+def pullfrog_version():
+    """Read the version from the workflow's action pins, the only copy Dependabot updates."""
+    versions = set(re.findall(r'uses:\s*pullfrog/pullfrog@[0-9a-f]{40}\s*#\s*v(\S+)',
+                              WORKFLOW.read_text(encoding='utf-8')))
+    if len(versions) != 1:
+        raise ValueError(f'Expected one Pullfrog version in {WORKFLOW}, found {sorted(versions)}')
+    return versions.pop()
 
 
 def main():
@@ -52,7 +60,7 @@ def main():
            f'{number}#issuecomment-{comment_id}')
     payload = {
         '~pullfrog': True,
-        'version': PULLFROG_VERSION,
+        'version': pullfrog_version(),
         'triggerer': OWNER,
         'prompt': (
             f'The repository owner issued this command in {REPOSITORY}:\n{body}\n\n'
