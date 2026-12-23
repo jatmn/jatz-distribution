@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.17](https://github.com/jatmn/jatz-distribution/compare/v0.1.16...v0.1.17) (2026-12-23)
+
+
+### Bug Fixes
+
+* **ci:** read the Pullfrog payload version from the action pin ([1bd620f](https://github.com/jatmn/jatz-distribution/commit/1bd620f4839adc020d26696ad80ca2e632699061))
+
+
+### Maintenance
+
+* **deps:** bump pullfrog/pullfrog from 0.1.153 to 0.1.183 ([607a5cc](https://github.com/jatmn/jatz-distribution/commit/607a5ccbd918851863db368a5a90a47553e6b6dd))
+
 ## [0.1.16](https://github.com/jatmn/jatz-distribution/compare/v0.1.15...v0.1.16) (2026-12-20)
 
 
